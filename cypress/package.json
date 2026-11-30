@@ -19,7 +19,7 @@
     "cypress-on-fix": "^1.1.0",
     "ts-loader": "^9.6.2",
     "typescript": "^6.0.0",
-    "webpack": "^5.111.1"
+    "webpack": "^5.113.0"
   },
   "cypress-cucumber-preprocessor": {
     "nonGlobalStepDefinitions": true
