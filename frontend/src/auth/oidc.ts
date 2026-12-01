@@ -242,12 +242,14 @@ export const cleanCallbackParams = (location: Location = window.location): void 
  * Map app provider keys to BC Gov SSO kc_idp_hint values.
  * Defensive mapping: unknown providers are passed through lower-cased.
  *
- * TODO(S3b): verify BCSC hint for this client (bcsc vs other alias).
+ * IDIR uses the CSS standard-realm broker alias `azureidir` (not `idir`);
+ * see nr-waste-plus and PR #2641 Playwright exploration evidence.
+ * TODO(S4): verify BCSC hint for this client (bcsc vs client-specific broker alias).
  */
 export const resolveIdpHint = (provider: string): string => {
   const normalized = provider.toLowerCase();
   const hints: Record<string, string> = {
-    idir: "idir",
+    idir: "azureidir",
     bceidbusiness: "bceidbusiness",
     bcsc: "bcsc",
   };
