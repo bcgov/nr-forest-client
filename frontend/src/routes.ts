@@ -300,7 +300,7 @@ export const routes = [
   },
   {
     path: "/dashboard",
-    alias: "/callback",
+    alias: ["/callback", "/authCallback"],
     name: "loading",
     component: UserLoadingPage,
     props: true,

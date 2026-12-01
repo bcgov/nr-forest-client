@@ -25,7 +25,7 @@ export const mockAuthEnabled: boolean =
 export const oidcConfig = {
   authority: keycloakAuthority,
   client_id: keycloakClientId,
-  redirect_uri: `${frontendUrl}/dashboard`,
+  redirect_uri: `${frontendUrl}/authCallback`,
   post_logout_redirect_uri: `${frontendUrl}/logout`,
   scope: "openid profile email",
   response_type: "code" as const,

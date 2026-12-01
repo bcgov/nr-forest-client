@@ -258,7 +258,7 @@ export const signIn = async (provider: string): Promise<void> => {
   if (mockAuthEnabled) {
     const overrides = readMockOverrides();
     seedMockUser(provider, overrides);
-    window.location.assign("/dashboard");
+    window.location.assign("/authCallback");
     return;
   }
   await getUserManager().signinRedirect({
