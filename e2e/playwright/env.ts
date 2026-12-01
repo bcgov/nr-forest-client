@@ -28,4 +28,24 @@ export const credentials = () => ({
       process.env.UAT_EDITOR_TOTP_SECRET ??
       process.env.CYPRESS_editor_totp_secret,
   },
+  bceid: {
+    username:
+      process.env.BCEID_USERNAME ??
+      process.env.UAT_BCEID_USERNAME ??
+      process.env.CYPRESS_bceid_username,
+    password:
+      process.env.BCEID_PASSWORD ??
+      process.env.UAT_BCEID_PASSWORD ??
+      process.env.CYPRESS_bceid_password,
+  },
+  bcsc: {
+    username:
+      process.env.BCSC_USERNAME ??
+      process.env.UAT_BCSC_USERNAME ??
+      process.env.CYPRESS_bcsc_username,
+    password:
+      process.env.BCSC_PASSWORD ??
+      process.env.UAT_BCSC_PASSWORD ??
+      process.env.CYPRESS_bcsc_password,
+  },
 });

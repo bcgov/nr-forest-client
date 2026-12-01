@@ -208,12 +208,9 @@ test.describe("IDIR login (deployed instance)", () => {
         (url) => /\/(search|dashboard|clients|submissions)/.test(url.pathname),
         { timeout: 60_000 },
       );
-      await expect(
-        page
-          .getByRole("heading", { name: /My profile|Client search|Client/i })
-          .first()
-          .or(page.locator("[data-id='logout-btn']").first()),
-      ).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator("[data-id='logout-btn']").first()).toBeVisible({
+        timeout: 30_000,
+      });
     });
   });
 });
