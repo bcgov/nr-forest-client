@@ -1,4 +1,5 @@
 {
+  "_comment": "TODO(S3c): Legacy FAM/Cognito stub mappings. S3a/S3b migrated frontend auth to Keycloak/oidc-client-ts. These mappings are kept for backward-compatible local/stub flows until S4/S5 replace stub auth with Keycloak-shaped endpoints or VITE_MOCK_AUTH flows.",
   "mappings": [
     {
       "name": "OAuth2 Authorize for IDIR - Selected Role - Redirect",

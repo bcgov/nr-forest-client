@@ -15,8 +15,7 @@ import {
  * Frontend session adapter over oidc-client-ts.
  *
  * Preserves the app-facing contract used by router, fetch, and components while
- * migrating the underlying auth protocol from Cognito/Amplify to BC Gov SSO
- * (Keycloak standard realm, OIDC PKCE).
+ * using BC Gov SSO (Keycloak standard realm, OIDC PKCE) as the auth protocol.
  *
  * TODO(S3b): confirm claim mapping from SSO/CSS token samples (S1).
  * TODO(S3b): confirm bearer token type expected by backend (access vs id token).

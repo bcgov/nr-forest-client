@@ -25,6 +25,12 @@ describe("Client Details Page", () => {
       let hasLoggedOut = false;
       if (hasLoggedIn && testRole !== currentRole) {
         cy.clearAllCookies();
+        cy.window().then((win) => {
+          win.sessionStorage.removeItem("nr-fc:mock-user");
+          Object.keys(win.sessionStorage)
+            .filter((key) => key.startsWith("nr-fc:oidc:"))
+            .forEach((key) => win.sessionStorage.removeItem(key));
+        });
         hasLoggedOut = true;
       }
       if (!hasLoggedIn || hasLoggedOut) {
