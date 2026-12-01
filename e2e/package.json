@@ -1,0 +1,21 @@
+{
+  "name": "nr-forest-client-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "pw:test": "playwright test --pass-with-no-tests",
+    "pw:ui": "playwright test --ui",
+    "pw:report": "playwright show-report",
+    "pw:typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "^26.0.0",
+    "dotenv": "^18.0.0",
+    "typescript": "~5.9"
+  }
+}
