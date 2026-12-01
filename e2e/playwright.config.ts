@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { defineBddConfig } from "playwright-bdd";
 import * as dotenv from "dotenv";
 
 dotenv.config();
@@ -9,8 +10,12 @@ const baseURL =
   process.env.E2E_BASE_URL ??
   "http://localhost:3000";
 
+const bddTestDir = defineBddConfig({
+  features: "features/**/*.feature",
+  steps: "steps/**/*.ts",
+});
+
 export default defineConfig({
-  testDir: "./tests",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
@@ -24,6 +29,12 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
+      testDir: "./tests",
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "bdd",
+      testDir: bddTestDir,
       use: { ...devices["Desktop Chrome"] },
     },
   ],

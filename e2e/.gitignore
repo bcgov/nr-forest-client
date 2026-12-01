@@ -5,3 +5,4 @@ reports/
 .auth/
 .env
 blob-report/
+.features-gen/

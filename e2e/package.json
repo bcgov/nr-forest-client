@@ -7,8 +7,9 @@
     "node": ">=22.19.0"
   },
   "scripts": {
-    "pw:test": "playwright test --pass-with-no-tests",
-    "pw:ui": "playwright test --ui",
+    "bddgen": "bddgen",
+    "pw:test": "bddgen && playwright test --pass-with-no-tests",
+    "pw:ui": "bddgen && playwright test --ui",
     "pw:report": "playwright show-report",
     "pw:typecheck": "tsc --noEmit -p tsconfig.json"
   },
@@ -16,6 +17,7 @@
     "@playwright/test": "1.65.1",
     "@types/node": "^26.0.0",
     "dotenv": "^18.0.0",
+    "playwright-bdd": "^9.2.1",
     "typescript": "~5.9"
   }
 }
