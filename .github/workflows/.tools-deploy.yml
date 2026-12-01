@@ -13,7 +13,7 @@ jobs:
       packages: write
     steps:
       - name: Build (legacydb)
-        uses: bcgov/actions/builder@01c3fa1c94c8ccea526ce718b40d8a93bb0a2279 # v0.16.0
+        uses: bcgov/actions/builder@92b2d30258fc67af14cdaa1b6ffddbf6dce86118 # v0.17.0
         with:
           package: legacydb
           tag_fallback: latest
@@ -21,7 +21,7 @@ jobs:
             legacydb/
 
       - name: Build (backend)
-        uses: bcgov/actions/builder@01c3fa1c94c8ccea526ce718b40d8a93bb0a2279 # v0.16.0
+        uses: bcgov/actions/builder@92b2d30258fc67af14cdaa1b6ffddbf6dce86118 # v0.17.0
         with:
           package: backend
           tag_fallback: latest
@@ -34,7 +34,7 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - name: Scale down services
-        uses: bcgov/actions-openshift/oc-runner@b2757e12d08b7d3bf2c5df7cd58b4cdaf6b3ea71 # v0.11.1
+        uses: bcgov/actions-openshift/oc-runner@28318bca9a41c2b87533eeac7079b9ed1d7e8e73 # v0.12.0
         with:
           oc_namespace: ${{ secrets.oc_namespace }}
           oc_token: ${{ secrets.oc_token }}
@@ -70,7 +70,7 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - name: Initializing Deployment
-        uses: bcgov/actions-openshift/deployer@b2757e12d08b7d3bf2c5df7cd58b4cdaf6b3ea71 # v0.11.1
+        uses: bcgov/actions-openshift/deployer@28318bca9a41c2b87533eeac7079b9ed1d7e8e73 # v0.12.0
         with:
           file: legacydb/openshift.deploy.yml
           oc_namespace: d2723f-tools
@@ -95,7 +95,7 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - name: Create the PR database
-        uses: bcgov/actions-openshift/oc-runner@b2757e12d08b7d3bf2c5df7cd58b4cdaf6b3ea71 # v0.11.1
+        uses: bcgov/actions-openshift/oc-runner@28318bca9a41c2b87533eeac7079b9ed1d7e8e73 # v0.12.0
         with:
           oc_namespace: d2723f-tools
           oc_server: ${{ secrets.oc_server }}
@@ -120,7 +120,7 @@ jobs:
             fi
 
       - name: Create the PR user
-        uses: bcgov/actions-openshift/oc-runner@b2757e12d08b7d3bf2c5df7cd58b4cdaf6b3ea71 # v0.11.1
+        uses: bcgov/actions-openshift/oc-runner@28318bca9a41c2b87533eeac7079b9ed1d7e8e73 # v0.12.0
         with:
           oc_namespace: d2723f-tools
           oc_server: ${{ secrets.oc_server }}
@@ -145,7 +145,7 @@ jobs:
             fi
 
       - name: Migrate the PR database
-        uses: bcgov/actions-openshift/oc-runner@b2757e12d08b7d3bf2c5df7cd58b4cdaf6b3ea71 # v0.11.1
+        uses: bcgov/actions-openshift/oc-runner@28318bca9a41c2b87533eeac7079b9ed1d7e8e73 # v0.12.0
         with:
           oc_namespace: d2723f-tools
           oc_server: ${{ secrets.oc_server }}
@@ -163,7 +163,7 @@ jobs:
     steps:
       - name: Start the Legacy Service
         continue-on-error: true
-        uses: bcgov/actions-openshift/oc-runner@b2757e12d08b7d3bf2c5df7cd58b4cdaf6b3ea71 # v0.11.1
+        uses: bcgov/actions-openshift/oc-runner@28318bca9a41c2b87533eeac7079b9ed1d7e8e73 # v0.12.0
         with:
           oc_namespace: ${{ secrets.oc_namespace }}
           oc_token: ${{ secrets.oc_token }}

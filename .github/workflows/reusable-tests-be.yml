@@ -14,7 +14,7 @@ jobs:
       checks: write
     runs-on: ubuntu-26.04
     steps:
-      - uses: bcgov/actions/test-and-analyse@01c3fa1c94c8ccea526ce718b40d8a93bb0a2279 # v0.16.0
+      - uses: bcgov/actions/test-and-analyse@92b2d30258fc67af14cdaa1b6ffddbf6dce86118 # v0.17.0
         name: Backend Coverage
         with:
           language: java
@@ -34,7 +34,7 @@ jobs:
           triggers: |
             backend/
 
-      - uses: bcgov/actions/test-and-analyse@01c3fa1c94c8ccea526ce718b40d8a93bb0a2279 # v0.16.0
+      - uses: bcgov/actions/test-and-analyse@92b2d30258fc67af14cdaa1b6ffddbf6dce86118 # v0.17.0
         name: Legacy Coverage
         with:
           language: java
@@ -56,7 +56,7 @@ jobs:
             legacy/pom.xml
             legacy/config/
 
-      - uses: bcgov/actions/test-and-analyse@01c3fa1c94c8ccea526ce718b40d8a93bb0a2279 # v0.16.0
+      - uses: bcgov/actions/test-and-analyse@92b2d30258fc67af14cdaa1b6ffddbf6dce86118 # v0.17.0
         name: Processor Coverage
         with:
           language: java
@@ -76,7 +76,7 @@ jobs:
           triggers: |
             processor/
 
-      - uses: bcgov/actions/test-and-analyse@01c3fa1c94c8ccea526ce718b40d8a93bb0a2279 # v0.16.0
+      - uses: bcgov/actions/test-and-analyse@92b2d30258fc67af14cdaa1b6ffddbf6dce86118 # v0.17.0
         name: API Coverage
         with:
           language: java
