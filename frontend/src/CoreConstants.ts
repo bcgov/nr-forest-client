@@ -13,35 +13,25 @@ export const nodeEnv: string = checkEnv("VITE_NODE_ENV");
 
 export const appVersion: string = version;
 
-export const cognitoRegion: string = checkEnv("VITE_AWS_COGNITO_REGION");
-export const cognitoDomain: string = checkEnv("VITE_AWS_COGNITO_DOMAIN");
-export const cognitoClientId: string = checkEnv("VITE_AWS_COGNITO_CLIENT_ID");
-export const cognitoPoolId: string = checkEnv("VITE_AWS_COGNITO_POOL_ID");
-export const cognitoLogoutChainUrl: string = checkEnv(
-  "VITE_AWS_COGNITO_LOGOUT_CHAIN_URL"
-);
-export const cognitoEnvironment: string = checkEnv(
-  "VITE_AWS_COGNITO_ENVIRONMENT"
-);
+// BC Gov SSO / Keycloak (standard realm, public PKCE S256).
+// VITE_KEYCLOAK_URL is the realm issuer/authority URL, e.g.
+// https://dev.loginproxy.gov.bc.ca/auth/realms/standard
+export const keycloakAuthority: string = checkEnv("VITE_KEYCLOAK_URL");
+export const keycloakClientId: string = checkEnv("VITE_KEYCLOAK_CLIENT_ID");
+export const zone: string = checkEnv("VITE_ZONE");
+export const mockAuthEnabled: boolean =
+  `${checkEnv("VITE_MOCK_AUTH")}`.toLowerCase() === "true";
 
-export const awsconfig = {
-  Auth: {
-    Cognito: {
-      userPoolId: `${cognitoPoolId}`,
-      userPoolClientId: `${cognitoClientId}`,
-      loginWith: {
-        oauth: {
-          domain:
-            nodeEnv === "test"
-              ? backendUrl.replace("http://", "").replace(":8080", ":8081")
-              : `${cognitoDomain}.auth.${cognitoRegion}.amazoncognito.com`,
-          scopes: ["openid", "profile", "email"],
-          redirectSignIn: [`${frontendUrl}/dashboard`],
-          redirectSignOut: [`${frontendUrl}/logout`],
-          responseType: "code",
-        },
-        username: "true",
-      },
-    },
-  },
+export const oidcConfig = {
+  authority: keycloakAuthority,
+  client_id: keycloakClientId,
+  redirect_uri: `${frontendUrl}/dashboard`,
+  post_logout_redirect_uri: `${frontendUrl}/logout`,
+  scope: "openid profile email",
+  response_type: "code" as const,
 };
+
+// Backward-compatible aliases while migration completes (remove in S3b/S9).
+// TODO(S3b): remove Cognito-named exports after all consumers migrate.
+export const cognitoEnvironment: string = zone;
+export const cognitoClientId: string = keycloakClientId;
