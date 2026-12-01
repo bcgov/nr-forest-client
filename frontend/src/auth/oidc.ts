@@ -242,16 +242,17 @@ export const cleanCallbackParams = (location: Location = window.location): void 
  * Map app provider keys to BC Gov SSO kc_idp_hint values.
  * Defensive mapping: unknown providers are passed through lower-cased.
  *
- * IDIR uses the CSS standard-realm broker alias `azureidir` (not `idir`);
- * see nr-waste-plus and PR #2641 Playwright exploration evidence.
- * TODO(S4): verify BCSC hint for this client (bcsc vs client-specific broker alias).
+ * - IDIR uses the CSS standard-realm broker alias `azureidir` (not `idir`).
+ * - BCeID Business uses `bceidbusiness`.
+ * - BC Services Card uses this integration's CSS client ID, not `bcsc`
+ *   (BC Gov SSO docs "Do Skip the Keycloak Default Login Page").
  */
 export const resolveIdpHint = (provider: string): string => {
   const normalized = provider.toLowerCase();
   const hints: Record<string, string> = {
     idir: "azureidir",
     bceidbusiness: "bceidbusiness",
-    bcsc: "bcsc",
+    bcsc: oidcConfig.clientId,
   };
   return hints[normalized] ?? normalized;
 };
