@@ -1,5 +1,6 @@
 import type { SessionProperties, Submitter } from "@/dto/CommonTypesDto";
 import { buildProviderAuthority, toTitleCase } from "@/services/ForestClientService";
+import { keycloakClientId } from "@/CoreConstants";
 import {
   cleanCallbackParams,
   getAccessToken,
@@ -161,6 +162,13 @@ class ForestClientUserSession implements SessionProperties {
     ]);
 
     if (rawProvider.startsWith("ca.bc.gov.flnr.fam.")) {
+      return "bcsc";
+    }
+    // BC Gov SSO standard realm: BCSC uses the integration client ID as idp hint/identity_provider.
+    if (
+      rawProvider.toLowerCase() === "bcsc" ||
+      (keycloakClientId && rawProvider === keycloakClientId)
+    ) {
       return "bcsc";
     }
     return rawProvider;

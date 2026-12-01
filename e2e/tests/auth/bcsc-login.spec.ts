@@ -20,6 +20,7 @@ test.describe("BCSC login (deployed instance)", () => {
   }) => {
     const { username, password } = credentials().bcsc;
     test.skip(!username || !password, "BCSC credentials are not configured.");
+    page.on("pageerror", (e) => console.log("[pageerror]", e.message));
 
     await reached("landing page (ref=individual auto-login)", async () => {
       await page.goto("/landing?ref=individual", { timeout: 30_000 });
@@ -78,6 +79,10 @@ test.describe("BCSC login (deployed instance)", () => {
       while (Date.now() < deadline) {
         const current = new URL(page.url());
         if (appUrl(current)) break;
+        if (current.pathname === "/error" || current.pathname.includes("unauthorized")) {
+          console.log("[bcsc-debug] landed on error page", current.pathname);
+          break;
+        }
         if (/idtest\.gov\.bc\.ca/.test(page.url())) {
           const reviewContinue = page.getByRole("button", { name: "Continue" });
           if (await reviewContinue.isVisible().catch(() => false)) {

@@ -187,6 +187,29 @@ describe("ForestClientUserSession", () => {
       expect(session.loadAuthorities()).toEqual(["BCSC_USER"]);
     });
 
+    it("normalizes BC Gov standard-realm BCSC identity_provider (client ID) to bcsc", async () => {
+      const session = await loadSession({ keycloakClientId: "my-bcsc-client-id" });
+      oidcMocks.getOidcUser.mockResolvedValue(
+        makeOidcUser(
+          baseProfile({
+            "custom:idp_name": undefined,
+            identity_provider: "my-bcsc-client-id",
+            "custom:idp_username": "BCSCUSER",
+            "custom:idp_display_name": "Smith, Jane",
+            given_name: "Jane",
+            family_name: "Smith",
+            "cognito:groups": undefined,
+          }),
+        ),
+      );
+
+      await session.loadUser();
+
+      expect(session.user?.provider).toBe("bcsc");
+      expect(session.user?.userId).toBe("bcsc\\BCSCUSER");
+      expect(session.loadAuthorities()).toEqual(["BCSC_USER"]);
+    });
+
     it("falls back to custom:idp_user_id when custom:idp_username is missing", async () => {
       const session = await loadSession();
       oidcMocks.getOidcUser.mockResolvedValue(
