@@ -66,7 +66,7 @@ jobs:
     permissions:
       contents: write
       pages: write
-      issues: write
+      security-events: write
     uses: ./.github/workflows/reporting.yml
 
   deploy-prod:
