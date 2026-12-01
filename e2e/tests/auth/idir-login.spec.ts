@@ -121,8 +121,12 @@ const finishPostMfaPrompts = async (page: Page, user: string): Promise<void> => 
   const deadline = Date.now() + 60_000;
   while (Date.now() < deadline) {
     await assertNoEntraError(page);
-    if (/\/(search|dashboard|clients|submissions)/.test(new URL(page.url()).pathname)) {
+    const p = new URL(page.url()).pathname;
+    if (/\/(search|dashboard|clients|submissions)/.test(p)) {
       return;
+    }
+    if (p === "/error" || p.includes("unauthorized")) {
+      throw new Error(`App redirected to ${p} after IDIR login`);
     }
     if (await pickAccount.isVisible().catch(() => false)) {
       await accountTile.click();

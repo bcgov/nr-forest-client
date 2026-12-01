@@ -160,16 +160,24 @@ class ForestClientUserSession implements SessionProperties {
       "identity_provider",
       "idp",
     ]);
+    const normalized = rawProvider.toLowerCase();
 
-    if (rawProvider.startsWith("ca.bc.gov.flnr.fam.")) {
+    if (normalized.startsWith("ca.bc.gov.flnr.fam.")) {
       return "bcsc";
     }
     // BC Gov SSO standard realm: BCSC uses the integration client ID as idp hint/identity_provider.
-    if (
-      rawProvider.toLowerCase() === "bcsc" ||
-      (keycloakClientId && rawProvider === keycloakClientId)
-    ) {
+    if (normalized === "bcsc" || (keycloakClientId && rawProvider === keycloakClientId)) {
       return "bcsc";
+    }
+    // BC Gov SSO standard realm IDP aliases.
+    if (normalized === "azureidir" || normalized === "idir") {
+      return "idir";
+    }
+    if (normalized === "bceidbusiness" || normalized === "bceidboth") {
+      return "bceidbusiness";
+    }
+    if (normalized === "bceidbasic") {
+      return "bceidbasic";
     }
     return rawProvider;
   };

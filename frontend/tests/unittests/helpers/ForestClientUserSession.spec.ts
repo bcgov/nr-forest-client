@@ -210,6 +210,26 @@ describe("ForestClientUserSession", () => {
       expect(session.loadAuthorities()).toEqual(["BCSC_USER"]);
     });
 
+    it("normalizes BC Gov standard-realm azureidir identity_provider to idir", async () => {
+      const session = await loadSession();
+      oidcMocks.getOidcUser.mockResolvedValue(
+        makeOidcUser(
+          baseProfile({
+            "custom:idp_name": undefined,
+            identity_provider: "azureidir",
+            "custom:idp_username": "JDOE",
+            "cognito:groups": ["CLIENT_EDITOR"],
+          }),
+        ),
+      );
+
+      await session.loadUser();
+
+      expect(session.user?.provider).toBe("idir");
+      expect(session.user?.userId).toBe("idir\\JDOE");
+      expect(session.loadAuthorities()).toEqual(["IDIR_USER", "CLIENT_EDITOR"]);
+    });
+
     it("falls back to custom:idp_user_id when custom:idp_username is missing", async () => {
       const session = await loadSession();
       oidcMocks.getOidcUser.mockResolvedValue(
