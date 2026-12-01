@@ -81,6 +81,57 @@ class GrantedAuthoritiesConverterTest {
     );
   }
 
+  @Test
+  @DisplayName(
+      "convert should normalize ca.bc.gov.flnr.fam.* to ROLE_BCSC_USER (BL-005 characterization)")
+  void shouldNormalizeFamIdpToBcscUserRole() {
+    assertAuthorities(
+        Map.of("custom:idp_name", "ca.bc.gov.flnr.fam.dev"),
+        List.of("ROLE_BCSC_USER")
+    );
+
+    assertAuthorities(
+        Map.of("custom:idp_name", "ca.bc.gov.flnr.fam.prod"),
+        List.of("ROLE_BCSC_USER")
+    );
+  }
+
+  @Test
+  @DisplayName(
+      "convert should combine FAM-normalized BCSC role with cognito groups "
+          + "(BL-005 characterization)")
+  void shouldCombineFamNormalizedBcscRoleWithCognitoGroups() {
+    Map<String, Object> claims = new HashMap<>();
+    claims.put("custom:idp_name", "ca.bc.gov.flnr.fam.test");
+    claims.put("cognito:groups", List.of("client_admin"));
+
+    assertAuthorities(
+        claims,
+        List.of("ROLE_CLIENT_ADMIN", "ROLE_BCSC_USER")
+    );
+  }
+
+  @Test
+  @DisplayName(
+      "convert should map bceidbusiness idp to ROLE_BCEIDBUSINESS_USER (BL-005 parity)")
+  void shouldMapBceidBusinessIdpToRole() {
+    assertAuthorities(
+        Map.of("custom:idp_name", "bceidbusiness"),
+        List.of("ROLE_BCEIDBUSINESS_USER")
+    );
+  }
+
+  @Test
+  @DisplayName(
+      "convert should fall back to ROLE_NONE_USER when custom:idp_name is missing "
+          + "(BL-005 characterization)")
+  void shouldFallbackToNoneUserWhenIdpNameMissing() {
+    assertAuthorities(
+        Map.of("other-claim", "value"),
+        List.of("ROLE_NONE_USER")
+    );
+  }
+
   private void assertAuthorities(Map<String, Object> claims, List<String> expectedAuthorities) {
     List<String> actualAuthorities = sut.convert(createJwt(claims))
         .stream()

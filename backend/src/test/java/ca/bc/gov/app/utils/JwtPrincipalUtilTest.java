@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -88,6 +89,68 @@ class JwtPrincipalUtilTest {
     assertEquals(value,
         JwtPrincipalUtil.getBusinessName(createJwtAuthenticationTokenWithAttributes(claims)));
     assertEquals(value, JwtPrincipalUtil.getBusinessName(createJwt(claims)));
+  }
+
+  @ParameterizedTest(name = "BL-005 businessId parity for {0}")
+  @CsvSource({
+      "idir, ''",
+      "bceidbusiness, 'business-123'",
+      "ca.bc.gov.flnr.fam.dev, ''",
+      "ca.bc.gov.flnr.fam.test, 'bcsc-business-456'"
+  })
+  @DisplayName("getBusinessId extracts custom:idp_business_id across IDPs (BL-005 characterization)")
+  void shouldExtractBusinessIdAcrossIdps(String idpName, String expectedBusinessId) {
+    // Characterizes current behavior: businessId is read from custom:idp_business_id regardless
+    // of provider. BCSC/FAM tokens may or may not carry it; extraction is claim-driven.
+    // NOTE: TestConstants.getClaims("bcsc") sets custom:idp_name to "idir" (anomaly) and
+    // omits custom:idp_business_id - do not use it as a BCSC/FAM parity fixture.
+    Map<String, Object> claims = new HashMap<>();
+    claims.put("custom:idp_name", idpName);
+    claims.put("custom:idp_business_id", expectedBusinessId);
+
+    assertEquals(expectedBusinessId,
+        JwtPrincipalUtil.getBusinessId(createJwtAuthenticationTokenWithAttributes(claims)));
+    assertEquals(expectedBusinessId,
+        JwtPrincipalUtil.getBusinessId(createJwt(claims)));
+  }
+
+  @ParameterizedTest(name = "BL-005 businessName parity for {0}")
+  @CsvSource({
+      "idir, ''",
+      "bceidbusiness, 'Example Inc.'",
+      "ca.bc.gov.flnr.fam.dev, ''",
+      "ca.bc.gov.flnr.fam.test, 'BCSC Business'"
+  })
+  @DisplayName(
+      "getBusinessName extracts custom:idp_business_name across IDPs (BL-005 characterization)")
+  void shouldExtractBusinessNameAcrossIdps(String idpName, String expectedBusinessName) {
+    // Characterizes current behavior: businessName is read from custom:idp_business_name
+    // regardless of provider. BCSC/FAM tokens may or may not carry it; extraction is claim-driven.
+    Map<String, Object> claims = new HashMap<>();
+    claims.put("custom:idp_name", idpName);
+    claims.put("custom:idp_business_name", expectedBusinessName);
+
+    assertEquals(expectedBusinessName,
+        JwtPrincipalUtil.getBusinessName(createJwtAuthenticationTokenWithAttributes(claims)));
+    assertEquals(expectedBusinessName,
+        JwtPrincipalUtil.getBusinessName(createJwt(claims)));
+  }
+
+  @Test
+  @DisplayName(
+      "BL-005: getBusinessId/getBusinessName return empty when claims absent across IDPs "
+          + "(characterization)")
+  void shouldReturnEmptyBusinessFieldsWhenClaimsAbsent() {
+    // BCSC/FAM tokens commonly omit business id/name; extraction must remain empty-string stable.
+    for (String idpName : List.of("idir", "bceidbusiness", "ca.bc.gov.flnr.fam.dev")) {
+      Map<String, Object> claims = Map.of("custom:idp_name", idpName);
+
+      assertEquals("", JwtPrincipalUtil.getBusinessId(createJwtAuthenticationTokenWithAttributes(claims)));
+      assertEquals("", JwtPrincipalUtil.getBusinessId(createJwt(claims)));
+      assertEquals("",
+          JwtPrincipalUtil.getBusinessName(createJwtAuthenticationTokenWithAttributes(claims)));
+      assertEquals("", JwtPrincipalUtil.getBusinessName(createJwt(claims)));
+    }
   }
 
   @ParameterizedTest(name = "For email {0} email is {1}")
@@ -228,5 +291,16 @@ class JwtPrincipalUtilTest {
           )
       );
   }
-  
+
+  @ParameterizedTest
+  @DisplayName("getGroups(Jwt) should return expected group list (BL-005 parity)")
+  @MethodSource("provideGroupsTestData")
+  void shouldGetGroupsFromJwt(Map<String, Object> tokenAttributes, Set<String> expectedGroups) {
+      Jwt jwt = tokenAttributes == null ? null : createJwt(tokenAttributes);
+
+      Set<String> actualGroups = JwtPrincipalUtil.getGroups(jwt);
+
+      assertEquals(expectedGroups, actualGroups);
+  }
+
 }
