@@ -3,7 +3,6 @@
  */
 import { createRouter, createWebHistory, type RouteMeta } from "vue-router";
 import { useLocalStorage } from "@vueuse/core";
-import { Hub } from "aws-amplify/utils";
 
 import SubmissionList from "@/pages/SubmissionListPage.vue";
 import SubmissionReview from "@/pages/SubmissionReviewPage.vue";
@@ -515,14 +514,8 @@ router.beforeEach(async (to, from, next) => {
   }
 });
 
-Hub.listen("auth", async ({ payload }) => {
-  switch (payload.event) {
-    case "signInWithRedirect":
-      await ForestClientUserSession.loadUser();
-      break;
-  }
-});
-
+// OIDC redirect callbacks are handled by ForestClientUserSession.loadUser()
+// which is invoked by the router guard before each navigation.
 declare module "vue-router" {
   interface IdirRoles {
     idirRoles: Array<string> | boolean;

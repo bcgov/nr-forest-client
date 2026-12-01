@@ -6,16 +6,8 @@ const sessionMock = vi.hoisted(() => ({
   loadAuthorities: vi.fn(),
 }));
 
-const hubMock = vi.hoisted(() => ({
-  listen: vi.fn(),
-}));
-
 vi.mock("@/helpers/ForestClientUserSession", () => ({
   default: sessionMock,
-}));
-
-vi.mock("aws-amplify/utils", () => ({
-  Hub: hubMock,
 }));
 
 vi.mock("@/CoreConstants", () => ({
@@ -49,7 +41,6 @@ const loadRoutesModule = async () => {
   vi.doMock("@/helpers/ForestClientUserSession", () => ({
     default: sessionMock,
   }));
-  vi.doMock("aws-amplify/utils", () => ({ Hub: hubMock }));
   vi.doMock("@/CoreConstants", () => ({ featureFlags: {} }));
 
   vi.doMock("@/pages/SubmissionListPage.vue", stubPage);

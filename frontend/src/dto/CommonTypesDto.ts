@@ -165,6 +165,8 @@ export interface SessionProperties {
   logOut: () => void;
   isLoggedIn: () => boolean;
   loadDetails: () => Submitter | undefined;
+  loadUser: () => Promise<void>;
+  loadAuthorities: () => string[];
 };
 
 type ProgressNotificationKind = "disabled" | "error" | "navigate";

@@ -1,71 +1,94 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-const awsMocks = vi.hoisted(() => ({
-  fetchAuthSession: vi.fn(),
-  signInWithRedirect: vi.fn(),
+const oidcMocks = vi.hoisted(() => ({
+  getOidcUser: vi.fn(),
+  isRedirectCallback: vi.fn(),
+  handleSigninCallback: vi.fn(),
+  signIn: vi.fn(),
   signOut: vi.fn(),
 }));
 
-vi.mock("aws-amplify/auth", () => ({
-  fetchAuthSession: awsMocks.fetchAuthSession,
-  signInWithRedirect: awsMocks.signInWithRedirect,
-  signOut: awsMocks.signOut,
+vi.mock("@/auth/oidc", () => ({
+  getOidcUser: oidcMocks.getOidcUser,
+  isRedirectCallback: oidcMocks.isRedirectCallback,
+  handleSigninCallback: oidcMocks.handleSigninCallback,
+  signIn: oidcMocks.signIn,
+  signOut: oidcMocks.signOut,
+  getAccessToken: (user: any) => user?.access_token ?? undefined,
+  getIdToken: (user: any) => user?.id_token ?? undefined,
+  getUserProfile: (user: any) => (user?.profile ?? {}) as Record<string, unknown>,
 }));
 
 type SessionConstants = {
-  cognitoEnvironment?: string;
-  cognitoClientId?: string;
   nodeEnv?: string;
+  keycloakAuthority?: string;
+  keycloakClientId?: string;
+  zone?: string;
 };
 
 const defaultConstants: Required<SessionConstants> = {
-  cognitoEnvironment: "DEV",
-  cognitoClientId: "test-client-id",
   nodeEnv: "test",
+  keycloakAuthority: "https://dev.loginproxy.gov.bc.ca/auth/realms/standard",
+  keycloakClientId: "test-client-id",
+  zone: "DEV",
 };
 
 const loadSession = async (constants: SessionConstants = {}) => {
   vi.resetModules();
 
   vi.doMock("@/CoreConstants", () => ({
-    ...defaultConstants,
-    ...constants,
+    nodeEnv: constants.nodeEnv ?? defaultConstants.nodeEnv,
+    keycloakAuthority:
+      constants.keycloakAuthority ?? defaultConstants.keycloakAuthority,
+    keycloakClientId:
+      constants.keycloakClientId ?? defaultConstants.keycloakClientId,
+    zone: constants.zone ?? defaultConstants.zone,
+    mockAuthEnabled: false,
+    oidcConfig: {
+      authority:
+        constants.keycloakAuthority ?? defaultConstants.keycloakAuthority,
+      client_id:
+        constants.keycloakClientId ?? defaultConstants.keycloakClientId,
+      redirect_uri: "http://localhost:3000/dashboard",
+      post_logout_redirect_uri: "http://localhost:3000/logout",
+      scope: "openid profile email",
+      response_type: "code",
+    },
+    frontendUrl: "http://localhost:3000",
+    backendUrl: "http://localhost:8080",
   }));
 
-  vi.doMock("aws-amplify/auth", () => ({
-    fetchAuthSession: awsMocks.fetchAuthSession,
-    signInWithRedirect: awsMocks.signInWithRedirect,
-    signOut: awsMocks.signOut,
-  }));
+  vi.doMock("@/auth/oidc", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("@/auth/oidc")>();
+    return {
+      ...actual,
+      getOidcUser: oidcMocks.getOidcUser,
+      isRedirectCallback: oidcMocks.isRedirectCallback,
+      handleSigninCallback: oidcMocks.handleSigninCallback,
+      signIn: oidcMocks.signIn,
+      signOut: oidcMocks.signOut,
+    };
+  });
 
   const mod = await import("@/helpers/ForestClientUserSession");
   return mod.default as typeof import("@/helpers/ForestClientUserSession").default;
 };
 
-const makeJwt = (payload: Record<string, unknown>) => {
-  const encodedPayload = btoa(JSON.stringify(payload))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/g, "");
-  return `header.${encodedPayload}.signature`;
-};
+const makeOidcUser = (profile: Record<string, unknown>, overrides: Record<string, unknown> = {}) => ({
+  access_token: "access-token",
+  id_token: "id-token",
+  token_type: "Bearer",
+  session_state: "session-state",
+  state: "state",
+  profile,
+  expires_at: Math.floor(Date.now() / 1000) + 3600,
+  expired: false,
+  scopes: ["openid", "profile", "email"],
+  toStorageString: () => "",
+  ...overrides,
+});
 
-const setIdTokenCookie = (clientId: string, userId: string, token: string) => {
-  const base = `CognitoIdentityServiceProvider.${clientId}`;
-  document.cookie = `${base}.LastAuthUser=${encodeURIComponent(userId)}`;
-  document.cookie = `${base}.${encodeURIComponent(userId)}.idToken=${token}`;
-};
-
-const clearAuthCookies = () => {
-  document.cookie.split(";").forEach((cookie) => {
-    const name = cookie.split("=")[0]?.trim();
-    if (name) {
-      document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
-    }
-  });
-};
-
-const basePayload = (overrides: Record<string, unknown> = {}) => ({
+const baseProfile = (overrides: Record<string, unknown> = {}) => ({
   "custom:idp_display_name": "Doe, John",
   "custom:idp_name": "idir",
   "custom:idp_username": "JDOE",
@@ -82,13 +105,16 @@ const basePayload = (overrides: Record<string, unknown> = {}) => ({
 describe("ForestClientUserSession", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    clearAuthCookies();
+    oidcMocks.getOidcUser.mockResolvedValue(null);
+    oidcMocks.isRedirectCallback.mockReturnValue(false);
+    oidcMocks.handleSigninCallback.mockResolvedValue(undefined);
+    oidcMocks.signIn.mockResolvedValue(undefined);
+    oidcMocks.signOut.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
-    clearAuthCookies();
   });
 
   describe("public/de-facto contract", () => {
@@ -107,11 +133,10 @@ describe("ForestClientUserSession", () => {
     });
   });
 
-  describe("loadUser (test env / cookie token path)", () => {
-    it("loads user details, provider authority, and cognito groups from token payload", async () => {
-      const session = await loadSession({ nodeEnv: "test" });
-      const payload = basePayload();
-      setIdTokenCookie("test-client-id", "user-1", makeJwt(payload));
+  describe("loadUser (OIDC profile path)", () => {
+    it("loads user details, provider authority, and roles/groups from profile", async () => {
+      const session = await loadSession();
+      oidcMocks.getOidcUser.mockResolvedValue(makeOidcUser(baseProfile()));
 
       await session.loadUser();
 
@@ -141,16 +166,19 @@ describe("ForestClientUserSession", () => {
     });
 
     it("normalizes ca.bc.gov.flnr.fam.* provider to bcsc and maps BCSC authority", async () => {
-      const session = await loadSession({ nodeEnv: "test" });
-      const payload = basePayload({
-        "custom:idp_name": "ca.bc.gov.flnr.fam.dev",
-        "custom:idp_username": "BCSCUSER",
-        "custom:idp_display_name": "Smith, Jane",
-        given_name: "Jane",
-        family_name: "Smith",
-        "cognito:groups": undefined,
-      });
-      setIdTokenCookie("test-client-id", "user-1", makeJwt(payload));
+      const session = await loadSession();
+      oidcMocks.getOidcUser.mockResolvedValue(
+        makeOidcUser(
+          baseProfile({
+            "custom:idp_name": "ca.bc.gov.flnr.fam.dev",
+            "custom:idp_username": "BCSCUSER",
+            "custom:idp_display_name": "Smith, Jane",
+            given_name: "Jane",
+            family_name: "Smith",
+            "cognito:groups": undefined,
+          }),
+        ),
+      );
 
       await session.loadUser();
 
@@ -160,20 +188,24 @@ describe("ForestClientUserSession", () => {
     });
 
     it("falls back to custom:idp_user_id when custom:idp_username is missing", async () => {
-      const session = await loadSession({ nodeEnv: "test" });
-      const payload = basePayload({
-        "custom:idp_username": undefined,
-        "custom:idp_user_id": "idp-user-id",
-      });
-      setIdTokenCookie("test-client-id", "user-1", makeJwt(payload));
+      const session = await loadSession();
+      oidcMocks.getOidcUser.mockResolvedValue(
+        makeOidcUser(
+          baseProfile({
+            "custom:idp_username": undefined,
+            "custom:idp_user_id": "idp-user-id",
+          }),
+        ),
+      );
 
       await session.loadUser();
 
       expect(session.user?.userId).toBe("idir\\idp-user-id");
     });
 
-    it("clears user when no token is available", async () => {
-      const session = await loadSession({ nodeEnv: "test" });
+    it("clears user when no OIDC user is available", async () => {
+      const session = await loadSession();
+      oidcMocks.getOidcUser.mockResolvedValue(null);
 
       await session.loadUser();
 
@@ -183,20 +215,23 @@ describe("ForestClientUserSession", () => {
     });
 
     it("parses formatted address and maps business name when present", async () => {
-      const session = await loadSession({ nodeEnv: "test" });
-      const payload = basePayload({
-        address: {
-          formatted: JSON.stringify({
-            street_address: "123 main st",
-            locality: "victoria",
-            country: "CA",
-            region: "BC",
-            postal_code: "V8V1A1",
+      const session = await loadSession();
+      oidcMocks.getOidcUser.mockResolvedValue(
+        makeOidcUser(
+          baseProfile({
+            address: {
+              formatted: JSON.stringify({
+                street_address: "123 main st",
+                locality: "victoria",
+                country: "CA",
+                region: "BC",
+                postal_code: "V8V1A1",
+              }),
+            },
+            "custom:idp_business_name": "My Business",
           }),
-        },
-        "custom:idp_business_name": "My Business",
-      });
-      setIdTokenCookie("test-client-id", "user-1", makeJwt(payload));
+        ),
+      );
 
       await session.loadUser();
 
@@ -214,14 +249,17 @@ describe("ForestClientUserSession", () => {
 
   describe("provider/name mapping behavior", () => {
     it("splits IDIR display name into first/last when name parts need parsing", async () => {
-      const session = await loadSession({ nodeEnv: "test" });
-      const payload = basePayload({
-        "custom:idp_name": "idir",
-        "custom:idp_display_name": "Doe, John MIN:EX",
-        given_name: undefined,
-        family_name: undefined,
-      });
-      setIdTokenCookie("test-client-id", "user-1", makeJwt(payload));
+      const session = await loadSession();
+      oidcMocks.getOidcUser.mockResolvedValue(
+        makeOidcUser(
+          baseProfile({
+            "custom:idp_name": "idir",
+            "custom:idp_display_name": "Doe, John MIN:EX",
+            given_name: undefined,
+            family_name: undefined,
+          }),
+        ),
+      );
 
       await session.loadUser();
 
@@ -230,14 +268,17 @@ describe("ForestClientUserSession", () => {
     });
 
     it("splits BCeID business display name by space when first/last are missing", async () => {
-      const session = await loadSession({ nodeEnv: "test" });
-      const payload = basePayload({
-        "custom:idp_name": "bceidbusiness",
-        "custom:idp_display_name": "John Doe",
-        given_name: undefined,
-        family_name: undefined,
-      });
-      setIdTokenCookie("test-client-id", "user-1", makeJwt(payload));
+      const session = await loadSession();
+      oidcMocks.getOidcUser.mockResolvedValue(
+        makeOidcUser(
+          baseProfile({
+            "custom:idp_name": "bceidbusiness",
+            "custom:idp_display_name": "John Doe",
+            given_name: undefined,
+            family_name: undefined,
+          }),
+        ),
+      );
 
       await session.loadUser();
 
@@ -247,51 +288,45 @@ describe("ForestClientUserSession", () => {
   });
 
   describe("token behavior", () => {
-    it("sets token from cookie in test env loadUserToken path", async () => {
-      const session = await loadSession({ nodeEnv: "test" });
-      const token = makeJwt(basePayload());
-      setIdTokenCookie("test-client-id", "user-1", token);
+    it("sets token from OIDC access token", async () => {
+      const session = await loadSession();
+      oidcMocks.getOidcUser.mockResolvedValue(
+        makeOidcUser(baseProfile(), { access_token: "my-access-token" }),
+      );
 
       await session.loadUser();
 
-      expect(session.token).toBe(token);
+      expect(session.token).toBe("my-access-token");
     });
 
-    it("uses fetchAuthSession in non-test env and still sets token from cookie", async () => {
-      const session = await loadSession({ nodeEnv: "production" });
-      const token = makeJwt(basePayload({ "custom:idp_name": "idir" }));
-      setIdTokenCookie("test-client-id", "user-1", token);
-
-      awsMocks.fetchAuthSession.mockResolvedValue({
-        tokens: {
-          idToken: {
-            payload: basePayload({ "custom:idp_name": "idir" }),
-          },
-        },
-      });
+    it("handles redirect callback when no stored user exists", async () => {
+      const session = await loadSession();
+      oidcMocks.getOidcUser.mockResolvedValue(null);
+      oidcMocks.isRedirectCallback.mockReturnValue(true);
+      oidcMocks.handleSigninCallback.mockResolvedValue(
+        makeOidcUser(baseProfile(), { access_token: "callback-token" }),
+      );
 
       await session.loadUser();
 
-      expect(awsMocks.fetchAuthSession).toHaveBeenCalled();
-      expect(session.token).toBe(token);
+      expect(oidcMocks.handleSigninCallback).toHaveBeenCalled();
+      expect(session.token).toBe("callback-token");
       expect(session.isLoggedIn()).toBe(true);
     });
   });
 
   describe("login/logout behavior", () => {
-    it("delegates login to signInWithRedirect with uppercased cognito provider", async () => {
-      const session = await loadSession({ cognitoEnvironment: "dev" });
+    it("delegates login to OIDC signin with provider key", async () => {
+      const session = await loadSession();
 
       session.logIn("idir");
 
-      expect(awsMocks.signInWithRedirect).toHaveBeenCalledWith({
-        provider: { custom: "DEV-IDIR" },
-      });
+      expect(oidcMocks.signIn).toHaveBeenCalledWith("idir");
     });
 
-    it("clears session state, calls signOut, and redirects to / in test env", async () => {
-      const session = await loadSession({ nodeEnv: "test" });
-      setIdTokenCookie("test-client-id", "user-1", makeJwt(basePayload()));
+    it("clears session state, calls OIDC signOut, and redirects to / in test env", async () => {
+      const session = await loadSession();
+      oidcMocks.getOidcUser.mockResolvedValue(makeOidcUser(baseProfile()));
       await session.loadUser();
 
       const originalLocation = window.location;
@@ -305,7 +340,7 @@ describe("ForestClientUserSession", () => {
       expect(session.user).toBeUndefined();
       expect(session.token).toBeUndefined();
       expect(session.authorities).toEqual([]);
-      expect(awsMocks.signOut).toHaveBeenCalled();
+      expect(oidcMocks.signOut).toHaveBeenCalled();
       expect(window.location.href).toBe("/");
 
       Object.defineProperty(window, "location", {
@@ -319,10 +354,11 @@ describe("ForestClientUserSession", () => {
     it("schedules a refresh at 90% of remaining token lifetime and does not schedule duplicates", async () => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date("2026-01-01T00:00:00.000Z"));
-      const session = await loadSession({ nodeEnv: "test" });
+      const session = await loadSession();
       const exp = Math.floor(Date.now() / 1000) + 1000;
-      const payload = basePayload({ exp });
-      setIdTokenCookie("test-client-id", "user-1", makeJwt(payload));
+      oidcMocks.getOidcUser.mockResolvedValue(
+        makeOidcUser(baseProfile({ exp }), { expires_at: exp }),
+      );
 
       const setIntervalSpy = vi.spyOn(globalThis, "setInterval");
 

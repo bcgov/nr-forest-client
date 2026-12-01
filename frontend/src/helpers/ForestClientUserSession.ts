@@ -1,12 +1,27 @@
 import type { SessionProperties, Submitter } from "@/dto/CommonTypesDto";
 import { buildProviderAuthority, toTitleCase } from "@/services/ForestClientService";
+import { nodeEnv } from "@/CoreConstants";
 import {
-  fetchAuthSession,
-  signInWithRedirect,
+  getAccessToken,
+  getOidcUser,
+  getUserProfile,
+  handleSigninCallback,
+  isRedirectCallback,
+  signIn,
   signOut,
-} from "aws-amplify/auth";
-import { cognitoEnvironment, nodeEnv, cognitoClientId } from "@/CoreConstants";
+} from "@/auth/oidc";
 
+/**
+ * Frontend session adapter over oidc-client-ts.
+ *
+ * Preserves the app-facing contract used by router, fetch, and components while
+ * migrating the underlying auth protocol from Cognito/Amplify to BC Gov SSO
+ * (Keycloak standard realm, OIDC PKCE).
+ *
+ * TODO(S3b): confirm claim mapping from SSO/CSS token samples (S1).
+ * TODO(S3b): confirm bearer token type expected by backend (access vs id token).
+ * TODO(S3b): add silent renew / refresh strategy if needed beyond 90% interval.
+ */
 class ForestClientUserSession implements SessionProperties {
   public user: Submitter | undefined;
   public token: string | undefined;
@@ -14,9 +29,8 @@ class ForestClientUserSession implements SessionProperties {
   sessionRefreshIntervalId: any;
 
   logIn = (provider: string): void => {
-    signInWithRedirect({
-      provider: { custom: `${cognitoEnvironment}-${provider}`.toUpperCase() },
-    });
+    // Keep sync signature for existing callers; sign-in redirect is async.
+    void signIn(provider);
   };
 
   logOut = (): void => {
@@ -24,10 +38,12 @@ class ForestClientUserSession implements SessionProperties {
     this.token = undefined;
     this.authorities = [];
 
-    if (this.sessionRefreshIntervalId)
+    if (this.sessionRefreshIntervalId) {
       clearInterval(this.sessionRefreshIntervalId);
+      this.sessionRefreshIntervalId = undefined;
+    }
 
-    signOut();
+    void signOut();
 
     if (nodeEnv === "test") {
       window.location.href = "/";
@@ -47,102 +63,191 @@ class ForestClientUserSession implements SessionProperties {
   };
 
   /**
-   * Loads the user information from the user token and updates the user object.
-   * If the user token is not available, sets the user object to undefined.
-   * @returns A Promise that resolves to void.
+   * Loads user information from the OIDC user/profile and updates session state.
+   * Handles redirect callback when code/state are present in the URL.
    */
   loadUser = async (): Promise<void> => {
-    const { idToken } = await this.loadUserToken();
-    if (idToken) {
-      const parsedUser: any = idToken.payload;
-      const address = parsedUser["address"];
-      const streetAddress =
-        address !== undefined ? JSON.parse(address.formatted) : {};
+    try {
+      let oidcUser = await getOidcUser();
 
-      const provider = parsedUser["custom:idp_name"].startsWith(
-        "ca.bc.gov.flnr.fam."
-      )
-        ? "bcsc"
-        : parsedUser["custom:idp_name"];
-
-      this.user = {
-        name: toTitleCase(parsedUser["custom:idp_display_name"]),
-        provider: provider,
-        userId: `${provider}\\${
-          parsedUser["custom:idp_username"] ?? parsedUser["custom:idp_user_id"]
-        }`,
-        businessId: parsedUser["custom:idp_business_id"] ?? "",
-        birthdate: parsedUser["birthdate"],
-        address: {
-          locationName: "",
-          streetAddress: toTitleCase(streetAddress.street_address),
-          city: toTitleCase(streetAddress.locality),
-          country: {
-            value: streetAddress.country,
-            text: "",
-          },
-          province: {
-            value: streetAddress.region,
-            text: "",
-          },
-          postalCode: streetAddress.postal_code,
-        },
-        email: parsedUser.email,
-        ...this.processName(parsedUser, parsedUser["custom:idp_name"]),
-      };
-      // add the user type to the authorities
-      this.authorities = [buildProviderAuthority(provider)];
-
-      // add the groups to the authorities
-      if (parsedUser["cognito:groups"]) {
-        if (parsedUser["cognito:groups"]) {
-          const groups: string[] | undefined = parsedUser["cognito:groups"];
-          groups?.forEach((group) => this.authorities.push(group));
-        }
+      if (!oidcUser && isRedirectCallback()) {
+        oidcUser = (await handleSigninCallback()) ?? null;
       }
 
-      // get the token expiration time, minus 10% to refresh the token before it expires
-      const timeDifference = (idToken.payload.exp * 1000 - Date.now()) * 0.9;
-      // if the refresh interval is not set, set it
-      if (!this.sessionRefreshIntervalId && timeDifference) {
-        this.sessionRefreshIntervalId = setInterval(
-          () => this.loadUser(),
-          timeDifference
-        );
+      if (!oidcUser || oidcUser.expired) {
+        this.clearUserState();
+        return;
       }
-    } else {
-      this.user = undefined;
+
+      const profile = getUserProfile(oidcUser);
+      const parsedUser = this.parseUser(profile);
+
+      this.user = parsedUser;
+      this.token = getAccessToken(oidcUser);
+
+      this.setAuthorities(parsedUser, profile);
+      this.scheduleRefresh(oidcUser.expires_at);
+    } catch {
+      // Defensive: auth failures should leave the app in a logged-out state.
+      this.clearUserState();
+    }
+  };
+
+  private clearUserState = (): void => {
+    this.user = undefined;
+    this.token = undefined;
+    this.authorities = [];
+  };
+
+  private setAuthorities = (
+    parsedUser: Submitter,
+    profile: Record<string, unknown>,
+  ): void => {
+    this.authorities = [buildProviderAuthority(parsedUser.provider)];
+
+    // Backward-compatible: Cognito groups.
+    const groups = this.readStringArray(profile["cognito:groups"]);
+    // Forward-compatible placeholders: common SSO claim shapes (S1 to confirm).
+    const clientRoles = this.readStringArray(profile["client_roles"]);
+    const roles = this.readStringArray(profile["roles"]);
+
+    [...groups, ...clientRoles, ...roles].forEach((value) => {
+      if (!this.authorities.includes(value)) {
+        this.authorities.push(value);
+      }
+    });
+  };
+
+  private scheduleRefresh = (expiresAt: number | undefined): void => {
+    if (!expiresAt || this.sessionRefreshIntervalId) {
+      return;
+    }
+    const timeDifference = (expiresAt * 1000 - Date.now()) * 0.9;
+    if (timeDifference > 0) {
+      this.sessionRefreshIntervalId = setInterval(
+        () => void this.loadUser(),
+        timeDifference,
+      );
+    }
+  };
+
+  private parseUser = (payload: Record<string, unknown>): Submitter => {
+    const provider = this.resolveProvider(payload);
+    const displayName = this.readString(payload, [
+      "custom:idp_display_name",
+      "display_name",
+      "name",
+    ]);
+
+    return {
+      name: toTitleCase(displayName),
+      provider,
+      userId: `${provider}\\${this.resolveUserId(payload)}`,
+      businessId: this.readString(payload, [
+        "custom:idp_business_id",
+        "business_guid",
+        "bceid_business_guid",
+      ]),
+      birthdate: (this.readString(payload, ["birthdate"]) || undefined) as unknown as string,
+      address: this.parseAddress(payload),
+      email: this.readString(payload, ["email"]),
+      ...this.processName(payload, provider, displayName),
+    };
+  };
+
+  private resolveProvider = (payload: Record<string, unknown>): string => {
+    const rawProvider = this.readString(payload, [
+      "custom:idp_name",
+      "identity_provider",
+      "idp",
+    ]);
+
+    if (rawProvider.startsWith("ca.bc.gov.flnr.fam.")) {
+      return "bcsc";
+    }
+    return rawProvider;
+  };
+
+  private resolveUserId = (payload: Record<string, unknown>): string => {
+    return this.readString(payload, [
+      "custom:idp_username",
+      "custom:idp_user_id",
+      "idp_username",
+      "idp_userid",
+      "preferred_username",
+      "sub",
+    ]);
+  };
+
+  private parseAddress = (payload: Record<string, unknown>) => {
+    const formattedAddress = this.readFormattedAddress(payload);
+    const streetAddress = formattedAddress.street_address ?? "";
+    const locality = formattedAddress.locality ?? "";
+    const country = formattedAddress.country;
+    const region = formattedAddress.region;
+    const postalCode = formattedAddress.postal_code;
+
+    return {
+      locationName: "",
+      streetAddress: toTitleCase(streetAddress),
+      city: toTitleCase(locality),
+      country: {
+        value: country,
+        text: "",
+      },
+      province: {
+        value: region,
+        text: "",
+      },
+      postalCode,
+    };
+  };
+
+  private readFormattedAddress = (
+    payload: Record<string, unknown>,
+  ): Record<string, string> => {
+    const address = payload["address"];
+    if (!address || typeof address !== "object") {
+      return {};
+    }
+    const formatted = (address as Record<string, unknown>)["formatted"];
+    if (typeof formatted !== "string" || !formatted) {
+      return {};
+    }
+    try {
+      const parsed = JSON.parse(formatted);
+      return typeof parsed === "object" && parsed ? parsed : {};
+    } catch {
+      return {};
     }
   };
 
   private processName = (
-    payload: any,
-    provider: string
+    payload: Record<string, unknown>,
+    provider: string,
+    displayName: string,
   ): { firstName: string; lastName: string; businessName: string } => {
-    const additionalInfo = { firstName: "", lastName: "", businessName: "" };
-    if (payload.given_name) {
-      additionalInfo.firstName = payload.given_name;
-    }
-
-    if (payload.family_name) {
-      additionalInfo.lastName = payload.family_name;
-    }
-
-    if (payload["custom:idp_business_name"]) {
-      additionalInfo.businessName = payload["custom:idp_business_name"];
-    }
+    const additionalInfo = {
+      firstName: this.readString(payload, ["given_name", "first_name"]),
+      lastName: this.readString(payload, ["family_name", "last_name"]),
+      businessName: this.readString(payload, [
+        "custom:idp_business_name",
+        "business_name",
+        "bceid_business_name",
+      ]),
+    };
 
     if (
       provider === "bceidbusiness" ||
       (additionalInfo.firstName === "" && additionalInfo.lastName === "")
     ) {
-      const name = payload["custom:idp_display_name"];
+      const name = displayName;
       const nameParts: string[] = name.includes(",")
         ? name.split(",")
         : name.split(" ");
 
       if (provider === "idir" && nameParts.length >= 2) {
-        // For IDIR, split by comma and then by space for the first name as the value will be Lastname, Firsname MIN:XX
+        // For IDIR, "Lastname, Firstname MIN:XX"
         additionalInfo.lastName = nameParts[0].trim();
         additionalInfo.firstName = nameParts[1]
           .trim()
@@ -150,7 +255,6 @@ class ForestClientUserSession implements SessionProperties {
           .slice(0, -1)
           .join(" ");
       } else if (nameParts.length >= 2) {
-        // For others, assume space separates the first and last names
         additionalInfo.firstName = nameParts[0].trim();
         additionalInfo.lastName = nameParts.slice(1).join(" ");
       }
@@ -159,51 +263,22 @@ class ForestClientUserSession implements SessionProperties {
     return additionalInfo;
   };
 
-  private splitAtSpace = (name: string): string[] => {
-    const nameArray = name.split(" ");
-    const nameArrayWithoutSpaces = nameArray.filter((name) => name !== "");
-    return nameArrayWithoutSpaces;
-  };
-
-  private loadUserToken = async (): Promise<any> => {
-    if (nodeEnv !== "test") {
-      const cognitoTokens = (await fetchAuthSession()).tokens ?? {};
-      this.setUserTokenFromCookie();
-      return Promise.resolve(cognitoTokens);
-    } else {
-      // This is for test only
-      this.setUserTokenFromCookie();
-      if (this.token) {
-        const jwtBody = this.token
-          ? JSON.parse(atob(this.token.split(".")[1]))
-          : null;
-        return Promise.resolve({ idToken: { payload: jwtBody } });
-      } else {
-        return Promise.resolve({ idToken: null });
+  private readString(payload: Record<string, unknown>, keys: string[]): string {
+    for (const key of keys) {
+      const value = payload[key];
+      if (typeof value === "string" && value) {
+        return value;
       }
     }
-  };
+    return "";
+  }
 
-  private getCookie = (name: string): string => {
-    const cookie = document.cookie
-      .split(";")
-      .find((cookie) => cookie.trim().startsWith(name));
-    return cookie ? cookie.split("=")[1] : "";
-  };
-
-  private setUserTokenFromCookie = (): void => {
-    const baseCookieName = `CognitoIdentityServiceProvider.${cognitoClientId}`;
-    const userId = encodeURIComponent(
-      this.getCookie(`${baseCookieName}.LastAuthUser`)
-    );
-    if (userId) {
-      const idTokenCookieName = `${baseCookieName}.${userId}.idToken`;
-      const idToken = this.getCookie(idTokenCookieName);
-      this.token = idToken;
-    } else {
-      this.token = undefined;
+  private readStringArray(value: unknown): string[] {
+    if (Array.isArray(value)) {
+      return value.filter((item): item is string => typeof item === "string");
     }
-  };
+    return [];
+  }
 }
 
 export default new ForestClientUserSession();
