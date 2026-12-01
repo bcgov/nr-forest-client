@@ -52,7 +52,8 @@ jobs:
           commands: |
             # This removes a new pluggable database, user and service for the PR
             for i in {1..5}; do
-              POD_NAME=$(oc get pods -l app=nr-forest-client-tools -l deployment=nr-forest-client-tools-legacydb -o jsonpath='{.items[0].metadata.name}')
+              POD_NAMES=$(oc get pods -l app=nr-forest-client-tools -l deployment=nr-forest-client-tools-legacydb -o jsonpath='{.items[*].metadata.name}')
+              POD_NAME="${POD_NAMES%% *}"
               if [ -n "$POD_NAME" ]; then
                 echo "Pod found: $POD_NAME"
                 oc exec $POD_NAME -- /opt/oracle/removeDatabase "THE" "PR_${{ github.event.number }}"
@@ -65,6 +66,7 @@ jobs:
 
             if [ -z "$POD_NAME" ]; then
               echo "Failed to find the pod after 5 attempts."
+              exit 1
             fi
 
       - name: Remove completed pods and jobs (cronjobs)

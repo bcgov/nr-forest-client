@@ -103,7 +103,8 @@ jobs:
           commands: |
             # This creates a new pluggable database for the PR
             for i in {1..5}; do
-              POD_NAME=$(oc get pods -l app=nr-forest-client-tools  -l deployment=nr-forest-client-tools-legacydb -o jsonpath='{.items[0].metadata.name}')
+              POD_NAMES=$(oc get pods -l app=nr-forest-client-tools -l deployment=nr-forest-client-tools-legacydb -o jsonpath='{.items[*].metadata.name}')
+              POD_NAME="${POD_NAMES%% *}"
               if [ -n "$POD_NAME" ]; then
                 echo "Pod found: $POD_NAME"
                 oc exec $POD_NAME -- /opt/oracle/createDatabase PR_${{ github.event.number }}
@@ -128,7 +129,8 @@ jobs:
           commands: |
             # This creates a new pluggable database for the PR
             for i in {1..5}; do
-              POD_NAME=$(oc get pods -l app=nr-forest-client-tools -l deployment=nr-forest-client-tools-legacydb -o jsonpath='{.items[0].metadata.name}')
+              POD_NAMES=$(oc get pods -l app=nr-forest-client-tools -l deployment=nr-forest-client-tools-legacydb -o jsonpath='{.items[*].metadata.name}')
+              POD_NAME="${POD_NAMES%% *}"
               if [ -n "$POD_NAME" ]; then
                 echo "Pod found: $POD_NAME"
                 oc exec $POD_NAME -- /opt/oracle/createAppUser "THE" "${{ secrets.ORACLEDB_PASSWORD }}" "PR_${{ github.event.number }}"

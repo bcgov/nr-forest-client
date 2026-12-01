@@ -65,6 +65,8 @@ jobs:
           job_name: User Journeys
 
       - name: Check for Cypress Screenshots and Videos
+        id: check_artifacts
+        if: always()
         run: |
           if [ -d "cypress/cypress/screenshots" ] && [ "$(ls -A cypress/cypress/screenshots)" ]; then
             echo "Screenshots folder is not empty, uploading artifacts."            
@@ -83,7 +85,6 @@ jobs:
             echo "Videos folder is empty or does not exist."
             echo "videos=false" >> "$GITHUB_OUTPUT"
           fi
-        id: check_artifacts
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         name: Upload Cypress Screenshots
