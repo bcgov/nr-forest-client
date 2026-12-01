@@ -16,7 +16,9 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          jwk-set-uri: ${JWK_SET_URI:https://cognito-idp.${ca.bc.gov.nrs.security.region}.amazonaws.com/${ca.bc.gov.nrs.security.user-pool}/.well-known/jwks.json}
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:https://test.loginproxy.gov.bc.ca/auth/realms/standard}
+          jwk-set-uri: ${KEYCLOAK_ISSUER_URI:https://test.loginproxy.gov.bc.ca/auth/realms/standard}/protocol/openid-connect/certs
+          client-id: ${KEYCLOAK_CLIENT_ID:client-forest-client-management-6732}
   r2dbc:
     url: r2dbc:postgresql://${ca.bc.gov.nrs.postgres.host}/${ca.bc.gov.nrs.postgres.database}
     username: ${ca.bc.gov.nrs.postgres.username}
