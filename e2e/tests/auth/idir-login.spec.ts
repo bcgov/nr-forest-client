@@ -1,0 +1,219 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { baseURL, credentials } from "../../playwright/env";
+import { fillSecret } from "../../playwright/auth/secrets";
+import { freshTotp } from "../../playwright/auth/totp";
+
+const REJECTION = /account or password is incorrect|sign-in was blocked/i;
+const MFA_FAILURE =
+  /sorry, we're having trouble verifying your account|we couldn't verify your account/i;
+const OTC_FIELD = 'input[name="otc"], #idTxtBx_SAOTCC_OTC';
+
+const REJECTED_MESSAGE = "Entra rejected the IDIR credentials.";
+const NO_TOTP_MESSAGE =
+  "Entra MFA prompt present but IDIR_TOTP_SECRET is not configured.";
+const MFA_FAILED_MESSAGE =
+  "Entra could not verify the IDIR account: no verification-code control was offered at the MFA step.";
+const MFA_STUCK_MESSAGE =
+  "Entra MFA stage not recognised within 30 s: no verification-code field, alternate-method control, rejection or app redirect appeared.";
+
+const reached = async (stage: string, action: () => Promise<void>): Promise<void> => {
+  test.info().annotations.push({ type: "auth-stage", description: stage });
+  await test.step(stage, action);
+};
+
+const assertNoEntraError = async (page: Page): Promise<void> => {
+  if (await page.getByText(REJECTION).first().isVisible().catch(() => false)) {
+    throw new Error(REJECTED_MESSAGE);
+  }
+  if (await page.getByText(MFA_FAILURE).first().isVisible().catch(() => false)) {
+    throw new Error(MFA_FAILED_MESSAGE);
+  }
+};
+
+const completeTotpChallenge = async (
+  page: Page,
+  secret: string | undefined,
+): Promise<void> => {
+  const codeInput = page.locator(OTC_FIELD).first();
+  const otherWay = page.locator("#signInAnotherWay").first();
+  const useCode = page
+    .getByRole("button", { name: /use a verification code/i })
+    .first();
+  const rejection = page.getByText(REJECTION).first();
+  const mfaFailure = page.getByText(MFA_FAILURE).first();
+  const backToApp = page.waitForURL(
+    (url) => !/loginproxy|microsoftonline|logon|login\.microsoftonline/.test(url.href),
+    { timeout: 30_000 },
+  );
+
+  let stage = await Promise.race([
+    rejection
+      .waitFor({ state: "visible", timeout: 30_000 })
+      .then(() => "rejected" as const),
+    mfaFailure
+      .waitFor({ state: "visible", timeout: 30_000 })
+      .then(() => "mfa-failed" as const),
+    codeInput
+      .waitFor({ state: "visible", timeout: 30_000 })
+      .then(() => "code" as const),
+    otherWay
+      .waitFor({ state: "visible", timeout: 30_000 })
+      .then(() => "other" as const),
+    useCode
+      .waitFor({ state: "visible", timeout: 30_000 })
+      .then(() => "use-code" as const),
+    backToApp.then(() => "done" as const),
+  ]).catch(() => "none" as const);
+  backToApp.catch(() => undefined);
+
+  if (stage === "rejected") throw new Error(REJECTED_MESSAGE);
+  if (stage === "mfa-failed") {
+    if (await codeInput.isVisible().catch(() => false)) {
+      stage = "code";
+    } else if (await useCode.isVisible().catch(() => false)) {
+      stage = "use-code";
+    } else {
+      throw new Error(MFA_FAILED_MESSAGE);
+    }
+  }
+  if (stage === "done") {
+    await reached("IDIR: MFA not required", async () => undefined);
+    return;
+  }
+  if (stage === "none") throw new Error(MFA_STUCK_MESSAGE);
+  if (!secret) throw new Error(NO_TOTP_MESSAGE);
+
+  if (stage === "other") {
+    await reached("IDIR: OTC picker (sign in another way)", async () => {
+      await otherWay.click({ timeout: 30_000 });
+      await page
+        .locator('[data-value="PhoneAppOTP"]')
+        .first()
+        .click({ timeout: 30_000 });
+      await codeInput.waitFor({ state: "visible", timeout: 30_000 });
+    });
+  } else if (stage === "use-code") {
+    await reached("IDIR: OTC picker (verification code)", async () => {
+      await useCode.click({ timeout: 30_000 });
+      await codeInput.waitFor({ state: "visible", timeout: 30_000 });
+    });
+  }
+
+  await reached("IDIR: OTC submitted", async () => {
+    await fillSecret(codeInput, await freshTotp(secret));
+    await page
+      .locator('#idSubmit_SAOTCC_Continue, input[type="submit"], button[type="submit"]')
+      .first()
+      .click({ timeout: 30_000 });
+  });
+};
+
+const finishPostMfaPrompts = async (page: Page, user: string): Promise<void> => {
+  const localPart = user.split("\\").pop()!.split("@")[0];
+  const escaped = localPart.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pickAccount = page.getByRole("heading", { name: /pick an account/i });
+  const accountTile = page.getByText(new RegExp(`^${escaped}`, "i")).first();
+  const staySignedIn = page
+    .locator('input#idBtn_Back, input[value="No"]')
+    .first();
+
+  const deadline = Date.now() + 60_000;
+  while (Date.now() < deadline) {
+    await assertNoEntraError(page);
+    if (/\/(search|dashboard|clients|submissions)/.test(new URL(page.url()).pathname)) {
+      return;
+    }
+    if (await pickAccount.isVisible().catch(() => false)) {
+      await accountTile.click();
+      continue;
+    }
+    if (await staySignedIn.isVisible().catch(() => false)) {
+      await staySignedIn.click();
+      continue;
+    }
+    await page.waitForTimeout(500);
+  }
+  throw new Error(
+    `Entra post-MFA prompts did not resolve within 60 s (last page: ${new URL(page.url()).pathname}).`,
+  );
+};
+
+test.describe("IDIR login (deployed instance)", () => {
+  test.setTimeout(240_000);
+
+  test("logs in with IDIR via SSO/MFA", async ({ page }) => {
+    const { username, password, totpSecret } = credentials().idir;
+    test.skip(!username || !password, "IDIR credentials are not configured.");
+
+    await reached("landing page", async () => {
+      await page.goto("/", { timeout: 30_000 });
+      await expect(
+        page.getByRole("heading", { name: "Forests Client Management System" }),
+      ).toBeVisible({ timeout: 30_000 });
+      await expect(
+        page.getByRole("button", { name: "Log in with IDIR" }),
+      ).toBeVisible({ timeout: 30_000 });
+    });
+
+    await reached("IDIR: start login", async () => {
+      await page.getByRole("button", { name: "Log in with IDIR" }).click();
+      await page.waitForURL(
+        /loginproxy|microsoftonline|logon/i,
+        { timeout: 60_000 },
+      );
+    });
+
+    // Handle Keycloak chooser if kc_idp_hint is not auto-bypassed (pre-fix deploys).
+    const chooser = page.getByRole("heading", { name: /Authenticate with:/i });
+    if (await chooser.isVisible().catch(() => false)) {
+      await reached("IDIR: Keycloak chooser - select IDIR-MFA", async () => {
+        await page.getByRole("link", { name: /IDIR/i }).click();
+        await page.waitForURL(/loginproxy|microsoftonline|logon/i, {
+          timeout: 60_000,
+        });
+      });
+    }
+
+    await reached("IDIR: loginfmt submitted", async () => {
+      await fillSecret(
+        page.locator('input[name="loginfmt"], input[type="email"]').first(),
+        username!,
+      );
+      await page
+        .locator('input[type="submit"], button[type="submit"]')
+        .first()
+        .click({ timeout: 30_000 });
+      await assertNoEntraError(page);
+    });
+
+    await reached("IDIR: passwd submitted", async () => {
+      await fillSecret(
+        page.locator('input[name="passwd"], input[type="password"]').first(),
+        password!,
+      );
+      await page
+        .locator('input[type="submit"], button[type="submit"]')
+        .first()
+        .click({ timeout: 30_000 });
+    });
+
+    await completeTotpChallenge(page, totpSecret);
+    await reached("IDIR: post-MFA prompts", async () => {
+      await finishPostMfaPrompts(page, username!);
+    });
+
+    await reached("app redirect / logged in", async () => {
+      await page.waitForURL(
+        (url) => /\/(search|dashboard|clients|submissions)/.test(url.pathname),
+        { timeout: 60_000 },
+      );
+      await expect(
+        page
+          .getByRole("heading", { name: /My profile|Client search|Client/i })
+          .first()
+          .or(page.locator("[data-id='logout-btn']").first()),
+      ).toBeVisible({ timeout: 30_000 });
+    });
+  });
+});
