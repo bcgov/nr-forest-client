@@ -140,11 +140,7 @@ jobs:
         continue-on-error: true
         if: github.event_name == 'pull_request' && (success() || failure()) && (steps.backend.outputs.triggered == 'true' || steps.legacy.outputs.triggered == 'true' || steps.processor.outputs.triggered == 'true' || steps.api.outputs.triggered == 'true')
         with:
-          report_paths: |
-            backend/target/**/TEST-*.xml
-            legacy/target/**/TEST-*.xml
-            processor/target/**/TEST-*.xml
-            api/target/**/TEST-*.xml
+          report_paths: "{backend,legacy,processor,api}/target/**/TEST-*.xml"
           commit: ${{ github.event.pull_request.head.sha }}
           summary: Pull Request Tests for Backend
           detailed_summary: true
