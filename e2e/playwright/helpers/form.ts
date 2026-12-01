@@ -1,0 +1,209 @@
+import { expect, type Locator, type Page } from "@playwright/test";
+
+/**
+ * Locator helpers shared by the BDD step definitions. Ports of the Cypress
+ * cucumber step logic: Carbon web components keep their <label>/<input> inside
+ * open shadow roots, which Playwright CSS/text locators pierce by default.
+ */
+export type Root = Page | Locator;
+
+export const escapeRegExp = (value: string): string =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+export const textMatcher = (value: string): RegExp => new RegExp(escapeRegExp(value));
+
+/** Sections that Cypress resolved with `div.frame-01:first`. */
+const FIRST_FRAME_SECTIONS = ["Primary location", "Primary contact"];
+
+export const scopeRoot = (page: Page, section?: string): Root => {
+  if (!section) return page;
+  if (FIRST_FRAME_SECTIONS.includes(section)) return page.locator("div.frame-01").first();
+  return page.locator(`[data-text="${section}"]`).first();
+};
+
+const FIELD_HOSTS =
+  "cds-text-input, cds-textarea, cds-combo-box, cds-dropdown, cds-multi-select, cds-date-picker-input";
+
+/** Host component whose shadow DOM contains a <label> with the given text. */
+export const fieldHost = (root: Root, label: string): Locator =>
+  root
+    .locator(FIELD_HOSTS)
+    .filter({ has: root.locator("label", { hasText: textMatcher(label) }) })
+    .first();
+
+export const typeInto = async (root: Root, label: string, text: string): Promise<void> => {
+  const input = fieldHost(root, label).locator('input[id*="input"]').first();
+  await input.pressSequentially(text);
+  await expect(input).toHaveValue(text);
+  await input.focus();
+};
+
+export const clearInput = async (root: Root, label: string): Promise<void> => {
+  await fieldHost(root, label).locator('input[id*="input"]').first().clear();
+};
+
+export const replaceInput = async (root: Root, label: string, text: string): Promise<void> => {
+  const input = fieldHost(root, label).locator('input[id*="input"]').first();
+  await input.clear();
+  await input.pressSequentially(text);
+  await expect(input).toHaveValue(text);
+  await input.focus();
+};
+
+export const areaHost = (root: Root, label: string): Locator =>
+  root
+    .locator("cds-textarea")
+    .filter({
+      has: root.locator("div.cds-text-input-label span", { hasText: textMatcher(label) }),
+    })
+    .first();
+
+export const typeIntoArea = async (root: Root, label: string, text: string): Promise<void> => {
+  await areaHost(root, label).locator('textarea[id*="input"]').first().pressSequentially(text);
+};
+
+export const clearArea = async (root: Root, label: string): Promise<void> => {
+  await areaHost(root, label).locator('textarea[id*="input"]').first().clear();
+};
+
+export const selectFromInput = async (root: Root, label: string, value: string): Promise<void> => {
+  const host = fieldHost(root, label);
+  await host.locator("[part='trigger-button']").first().click();
+  await host.locator(`cds-combo-box-item[data-value="${value}"]`).first().click();
+};
+
+export const selectFromMultiselect = async (
+  root: Root,
+  label: string,
+  value: string,
+): Promise<void> => {
+  const host = fieldHost(root, label);
+  await host.locator("[part='trigger-button']").first().click();
+  const item = host.locator(`cds-multi-select-item[data-value="${value}"]`).first();
+  // Prevents clicking the item if it's already selected.
+  const selected = await item.evaluate((el) => Boolean((el as unknown as { selected?: boolean }).selected));
+  if (!selected) await item.click();
+};
+
+const AUTOCOMPLETE_API: Record<string, RegExp> = {
+  "Client name": /\/api\/(clients|opendata)\//,
+  "BC registered business name": /\/api\/(clients|opendata)\//,
+  "Street address or PO box": /\/api\/address/,
+};
+
+export const autocompleteSelect = async (
+  page: Page,
+  root: Root,
+  label: string,
+  search: string,
+  value: string,
+): Promise<void> => {
+  const api = AUTOCOMPLETE_API[label];
+  const waitApi = () =>
+    api
+      ? page.waitForResponse(
+          (r) => r.request().method() === "GET" && api.test(r.url()),
+          { timeout: 30_000 },
+        )
+      : Promise.resolve(undefined);
+
+  const host = fieldHost(root, label);
+  const firstResponse = waitApi();
+  await host.locator("input").first().pressSequentially(search, { delay: 30 });
+  await firstResponse;
+
+  const item = host
+    .locator(`cds-combo-box-item[data-value="${value}"], cds-combo-box-item[data-value^="${value}"]`)
+    .first();
+  await item.waitFor({ state: "attached", timeout: 15_000 });
+  const secondResponse = waitApi();
+  await item.click();
+  await secondResponse;
+};
+
+const BUTTON_KINDS = ["input", "button", "cds-button", "cds-modal-footer-button", "cds-side-nav-link"];
+
+/** Visible button-like elements whose data-text/text/value contains `name`. */
+const buttonCandidates = (root: Root, name: string): Locator => {
+  const visible = BUTTON_KINDS.map((kind) => `${kind}:visible`).join(", ");
+  const byAttr = BUTTON_KINDS.flatMap((kind) => [
+    `${kind}:visible[data-text*="${name}"]`,
+    `${kind}:visible[value*="${name}"]`,
+  ]).join(", ");
+  return root.locator(visible).filter({ hasText: textMatcher(name) }).or(root.locator(byAttr));
+};
+
+export const clickButton = async (page: Page, name: string): Promise<void> => {
+  // If an open modal holds a matching button, target it to avoid covered background elements.
+  const modal = page.locator("cds-modal[open]").first();
+  const inModal = (await modal.count()) > 0 && (await buttonCandidates(modal, name).count()) > 0;
+  const target = buttonCandidates(inModal ? modal : page, name).first();
+  await expect(target).toBeVisible();
+  await target.click();
+};
+
+export const notificationLocator = (
+  page: Page,
+  idir: boolean,
+  location: string,
+  kind: string,
+): Locator => {
+  if (location.toLowerCase().includes("top")) {
+    return page.locator(
+      `cds-actionable-notification[id="fuzzy-match-notification-global"][kind="${kind}"] div span.body-compact-01`,
+    );
+  }
+  return idir
+    ? page.locator(`cds-inline-notification[data-text="${location}"][kind="${kind}"] div span.body-compact-01`)
+    : page.locator(`cds-inline-notification[data-text="${location}"][kind="${kind}"]`);
+};
+
+export type FieldKind = "text" | "textreplace" | "select" | "autocomplete" | "multiselect" | string;
+
+/** Fills one row of a "Field name | Value | Type" table within an optional section. */
+export const fillRow = async (
+  page: Page,
+  [rawField, value, kind]: string[],
+  section?: string,
+  /** The Cypress "address" table did not scope multiselect rows to the section. */
+  scopeMultiselect = true,
+): Promise<void> => {
+  const field = rawField.trim();
+  const root = scopeRoot(page, section);
+  switch (kind) {
+    case "text":
+      return typeInto(root, field, value);
+    case "textreplace":
+      return replaceInput(root, field, value);
+    case "select":
+      return selectFromInput(root, field, value);
+    case "autocomplete":
+      return autocompleteSelect(page, root, field, value, value);
+    case "multiselect":
+      return selectFromMultiselect(scopeMultiselect ? root : page, field, value);
+    default:
+      // Unhandled kinds (e.g. "textbox") were ignored by the Cypress step as well.
+      return undefined;
+  }
+};
+
+const FONT_PROPS = new Set(["font-family", "font-weight", "font-size"]);
+
+export const expectComputedStyle = async (
+  element: Locator,
+  property: string,
+  expected: string,
+): Promise<void> => {
+  if (!FONT_PROPS.has(property)) throw new Error(`Unsupported CSS property ${property}`);
+  const actual = await element.evaluate(
+    (el, prop) => getComputedStyle(el).getPropertyValue(prop),
+    property,
+  );
+  expect(actual.trim().toLowerCase()).toMatch(new RegExp(`^${escapeRegExp(expected.toLowerCase())}`));
+};
+
+export const SCOPE_SELECTORS: Record<string, string> = {
+  form: 'div[role="main"]',
+  top: 'div[role="header"]',
+  bottom: 'div[role="footer"]',
+};

@@ -1,0 +1,292 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { fillSecret } from "./secrets";
+import { freshTotp } from "./totp";
+
+/**
+ * Real SSO login flows (BC Gov SSO / CSS) against a deployed instance.
+ * Shared by the auth smoke specs and the BDD @loginAs* hooks.
+ * Credential values are only ever passed through fillSecret() so they never
+ * appear in step titles, traces or reports.
+ */
+
+const REJECTION = /account or password is incorrect|sign-in was blocked/i;
+const MFA_FAILURE =
+  /sorry, we're having trouble verifying your account|we couldn't verify your account/i;
+const OTC_FIELD = 'input[name="otc"], #idTxtBx_SAOTCC_OTC';
+const SSO_URL = /loginproxy|microsoftonline|logon|clp-cgi|siteminder|idtest\.gov\.bc\.ca/i;
+
+const REJECTED_MESSAGE = "Entra rejected the IDIR credentials.";
+const NO_TOTP_MESSAGE = "Entra MFA prompt present but IDIR_TOTP_SECRET is not configured.";
+const MFA_FAILED_MESSAGE =
+  "Entra could not verify the IDIR account: no verification-code control was offered at the MFA step.";
+const MFA_STUCK_MESSAGE =
+  "Entra MFA stage not recognised within 30 s: no verification-code field, alternate-method control, rejection or app redirect appeared.";
+
+export interface LoginCredentials {
+  username: string;
+  password: string;
+  totpSecret?: string;
+}
+
+export const reached = async (stage: string, action: () => Promise<void>): Promise<void> => {
+  test.info().annotations.push({ type: "auth-stage", description: stage });
+  await test.step(stage, action);
+};
+
+const warn = (message: string): void => {
+  test.info().annotations.push({ type: "warning", description: message });
+};
+
+const assertNoEntraError = async (page: Page): Promise<void> => {
+  if (await page.getByText(REJECTION).first().isVisible().catch(() => false)) {
+    throw new Error(REJECTED_MESSAGE);
+  }
+  if (await page.getByText(MFA_FAILURE).first().isVisible().catch(() => false)) {
+    throw new Error(MFA_FAILED_MESSAGE);
+  }
+};
+
+const completeTotpChallenge = async (page: Page, secret: string | undefined): Promise<void> => {
+  const codeInput = page.locator(OTC_FIELD).first();
+  const otherWay = page.locator("#signInAnotherWay").first();
+  const useCode = page.getByRole("button", { name: /use a verification code/i }).first();
+  const rejection = page.getByText(REJECTION).first();
+  const mfaFailure = page.getByText(MFA_FAILURE).first();
+  const backToApp = page.waitForURL(
+    (url) => !/loginproxy|microsoftonline|logon|login\.microsoftonline/.test(url.href),
+    { timeout: 30_000 },
+  );
+
+  let stage = await Promise.race([
+    rejection.waitFor({ state: "visible", timeout: 30_000 }).then(() => "rejected" as const),
+    mfaFailure.waitFor({ state: "visible", timeout: 30_000 }).then(() => "mfa-failed" as const),
+    codeInput.waitFor({ state: "visible", timeout: 30_000 }).then(() => "code" as const),
+    otherWay.waitFor({ state: "visible", timeout: 30_000 }).then(() => "other" as const),
+    useCode.waitFor({ state: "visible", timeout: 30_000 }).then(() => "use-code" as const),
+    backToApp.then(() => "done" as const),
+  ]).catch(() => "none" as const);
+  backToApp.catch(() => undefined);
+
+  if (stage === "rejected") throw new Error(REJECTED_MESSAGE);
+  if (stage === "mfa-failed") {
+    if (await codeInput.isVisible().catch(() => false)) {
+      stage = "code";
+    } else if (await useCode.isVisible().catch(() => false)) {
+      stage = "use-code";
+    } else {
+      throw new Error(MFA_FAILED_MESSAGE);
+    }
+  }
+  if (stage === "done") {
+    await reached("IDIR: MFA not required", async () => undefined);
+    return;
+  }
+  if (stage === "none") throw new Error(MFA_STUCK_MESSAGE);
+  if (!secret) throw new Error(NO_TOTP_MESSAGE);
+
+  if (stage === "other") {
+    await reached("IDIR: OTC picker (sign in another way)", async () => {
+      await otherWay.click({ timeout: 30_000 });
+      await page.locator('[data-value="PhoneAppOTP"]').first().click({ timeout: 30_000 });
+      await codeInput.waitFor({ state: "visible", timeout: 30_000 });
+    });
+  } else if (stage === "use-code") {
+    await reached("IDIR: OTC picker (verification code)", async () => {
+      await useCode.click({ timeout: 30_000 });
+      await codeInput.waitFor({ state: "visible", timeout: 30_000 });
+    });
+  }
+
+  await reached("IDIR: OTC submitted", async () => {
+    await fillSecret(codeInput, await freshTotp(secret));
+    await page
+      .locator('#idSubmit_SAOTCC_Continue, input[type="submit"], button[type="submit"]')
+      .first()
+      .click({ timeout: 30_000 });
+  });
+};
+
+const finishPostMfaPrompts = async (
+  page: Page,
+  user: string,
+  isAppUrl: (pathname: string) => boolean,
+): Promise<void> => {
+  const localPart = user.split("\\").pop()!.split("@")[0];
+  const escaped = localPart.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pickAccount = page.getByRole("heading", { name: /pick an account/i });
+  const accountTile = page.getByText(new RegExp(`^${escaped}`, "i")).first();
+  const staySignedIn = page.locator('input#idBtn_Back, input[value="No"]').first();
+
+  const deadline = Date.now() + 60_000;
+  while (Date.now() < deadline) {
+    await assertNoEntraError(page);
+    const p = new URL(page.url()).pathname;
+    if (isAppUrl(p)) return;
+    if (p === "/error" || p.includes("unauthorized")) {
+      throw new Error(`App redirected to ${p} after IDIR login`);
+    }
+    if (await pickAccount.isVisible().catch(() => false)) {
+      await accountTile.click();
+      continue;
+    }
+    if (await staySignedIn.isVisible().catch(() => false)) {
+      await staySignedIn.click();
+      continue;
+    }
+    await page.waitForTimeout(500);
+  }
+  throw new Error(
+    `Entra post-MFA prompts did not resolve within 60 s (last page: ${new URL(page.url()).pathname}).`,
+  );
+};
+
+/** Falls back to the Keycloak chooser link when kc_idp_hint was not honoured. */
+const chooseFromKeycloakChooser = async (page: Page, linkName: RegExp, label: string) => {
+  const chooser = page.getByRole("heading", { name: /Authenticate with:/i });
+  if (await chooser.isVisible().catch(() => false)) {
+    warn(`${label} hit Keycloak chooser - kc_idp_hint may be missing/wrong; using fallback link click.`);
+    await reached(`${label}: Keycloak chooser`, async () => {
+      await page.getByRole("link", { name: linkName }).click();
+      await page.waitForURL(SSO_URL, { timeout: 60_000 });
+    });
+  }
+};
+
+const STAFF_APP_PATH = /\/(search|dashboard|clients|submissions)/;
+
+/** IDIR (Entra + TOTP) login starting from the landing page. */
+export const loginIdir = async (
+  page: Page,
+  { username, password, totpSecret }: LoginCredentials,
+  landing = "/",
+): Promise<void> => {
+  await reached("landing page", async () => {
+    await page.goto(landing, { timeout: 30_000 });
+    await expect(page.getByRole("button", { name: "Log in with IDIR" })).toBeVisible({
+      timeout: 30_000,
+    });
+  });
+
+  await reached("IDIR: start login", async () => {
+    await page.getByRole("button", { name: "Log in with IDIR" }).click();
+    await page.waitForURL(SSO_URL, { timeout: 60_000 });
+  });
+
+  await chooseFromKeycloakChooser(page, /IDIR/i, "IDIR");
+
+  await reached("IDIR: loginfmt submitted", async () => {
+    await fillSecret(page.locator('input[name="loginfmt"], input[type="email"]').first(), username);
+    await page.locator('input[type="submit"], button[type="submit"]').first().click({ timeout: 30_000 });
+    await assertNoEntraError(page);
+  });
+
+  await reached("IDIR: passwd submitted", async () => {
+    await fillSecret(page.locator('input[name="passwd"], input[type="password"]').first(), password);
+    await page.locator('input[type="submit"], button[type="submit"]').first().click({ timeout: 30_000 });
+  });
+
+  await completeTotpChallenge(page, totpSecret);
+  await reached("IDIR: post-MFA prompts", async () => {
+    await finishPostMfaPrompts(page, username, (p) => STAFF_APP_PATH.test(p));
+  });
+
+  await reached("app redirect / logged in", async () => {
+    await page.waitForURL((url) => STAFF_APP_PATH.test(url.pathname), { timeout: 60_000 });
+    await expect(page.locator("[data-id='logout-btn']").first()).toBeVisible({ timeout: 30_000 });
+  });
+};
+
+const EXTERNAL_APP_PATH = /\/(new-client-bcsc|new-client|dashboard|search|clients)/;
+
+/** Business BCeID (SiteMinder) login using the ?ref=external auto-login. */
+export const loginBceid = async (
+  page: Page,
+  { username, password }: LoginCredentials,
+): Promise<void> => {
+  await reached("landing page (ref=external auto-login)", async () => {
+    await page.goto("/landing?ref=external", { timeout: 30_000 });
+    await page.waitForURL(SSO_URL, { timeout: 60_000 });
+  });
+
+  await chooseFromKeycloakChooser(page, /Business BCeID/i, "BCeID");
+
+  await reached("BCeID: SiteMinder logon", async () => {
+    await expect(page.getByText(/SiteMinder|Log in/i).first()).toBeVisible({ timeout: 30_000 });
+  });
+
+  await reached("BCeID: credentials submitted", async () => {
+    await fillSecret(page.locator("#user").first(), username);
+    await fillSecret(page.locator("#password").first(), password);
+    await page.locator('input[type="submit"], button[type="submit"]').first().click({ timeout: 30_000 });
+  });
+
+  await reached("app redirect / logged in", async () => {
+    await page.waitForURL((url) => EXTERNAL_APP_PATH.test(url.pathname), { timeout: 60_000 });
+    await expect(page.locator("[data-id='logout-btn']").first()).toBeVisible({ timeout: 30_000 });
+  });
+};
+
+/** BC Services Card (idtest, username/password test login) using ?ref=individual. */
+export const loginBcsc = async (
+  page: Page,
+  { username, password }: LoginCredentials,
+): Promise<void> => {
+  await reached("landing page (ref=individual auto-login)", async () => {
+    await page.goto("/landing?ref=individual", { timeout: 30_000 });
+    await page.waitForURL(SSO_URL, { timeout: 60_000 });
+  });
+
+  await chooseFromKeycloakChooser(page, /BC Services Card/i, "BCSC");
+
+  await reached("BCSC: idtest entry page", async () => {
+    await page.waitForURL(/idtest\.gov\.bc\.ca/i, { timeout: 60_000 });
+    await expect(page.getByRole("heading", { level: 1, name: /Log in to/i }).first()).toBeVisible({
+      timeout: 30_000,
+    });
+  });
+
+  const testLoginBtn = page.getByRole("button", { name: /Test with username and password/i });
+  if (await testLoginBtn.isVisible().catch(() => false)) {
+    await reached("BCSC: select test username/password login", async () => {
+      await testLoginBtn.click();
+    });
+  }
+
+  await reached("BCSC: credentials submitted", async () => {
+    const userField = page.getByRole("textbox", { name: /Email or username/i }).first();
+    const passwordField = page.getByRole("textbox", { name: /Password/i }).first();
+    await expect(userField).toBeVisible({ timeout: 30_000 });
+    await fillSecret(userField, username);
+    await fillSecret(passwordField, password);
+    await page.getByRole("button", { name: "Continue" }).click({ timeout: 30_000 });
+  });
+
+  await reached("app redirect / logged in", async () => {
+    const deadline = Date.now() + 90_000;
+    while (Date.now() < deadline) {
+      const current = new URL(page.url());
+      if (EXTERNAL_APP_PATH.test(current.pathname)) break;
+      if (current.pathname === "/error" || current.pathname.includes("unauthorized")) {
+        throw new Error(`App redirected to ${current.pathname} after BCSC login`);
+      }
+      if (/idtest\.gov\.bc\.ca/.test(page.url())) {
+        const agree = page.getByRole("checkbox", { name: /I agree.*Terms of Use/i });
+        if ((await agree.isVisible().catch(() => false)) && !(await agree.isChecked().catch(() => false))) {
+          await reached("BCSC: idtest Terms of Use agreement", async () => {
+            await agree.check({ timeout: 10_000 }).catch(() => undefined);
+          });
+        }
+        const next = page.getByRole("button", { name: "Continue" });
+        if (await next.isVisible().catch(() => false)) {
+          await reached("BCSC: idtest continue", async () => {
+            await next.click({ timeout: 30_000 }).catch(() => undefined);
+          });
+        }
+      }
+      await page.waitForTimeout(1000);
+    }
+    await page.waitForURL((url) => EXTERNAL_APP_PATH.test(url.pathname), { timeout: 30_000 });
+    await expect(page.locator("[data-id='logout-btn']").first()).toBeVisible({ timeout: 30_000 });
+  });
+};

@@ -1,10 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { createBdd } from "playwright-bdd";
 
 import { seedMockSession } from "../playwright/auth/mock-session";
 import { setFeatureFlags } from "../playwright/helpers/cypress-compat";
-
-const { Given, When, Then } = createBdd();
+import { Given, When, Then } from "./fixtures";
 
 // ---------------------------------------------------------------------------
 // Auth / session
@@ -12,7 +10,8 @@ const { Given, When, Then } = createBdd();
 
 Given(
   "I am logged in as {string} user {string} with roles {string}",
-  async ({ page }, providerLabel: string, email: string, rolesCsv: string) => {
+  async ({ page, ctx }, providerLabel: string, email: string, rolesCsv: string) => {
+    ctx.idir = providerLabel === "IDIR";
     const providerMap: Record<string, string> = {
       IDIR: "idir",
       "BCeID Business": "bceidbusiness",
@@ -35,7 +34,8 @@ Given(
 
 Given(
   "I am logged in as {string} user {string}",
-  async ({ page }, providerLabel: string, email: string) => {
+  async ({ page, ctx }, providerLabel: string, email: string) => {
+    ctx.idir = providerLabel === "IDIR";
     const providerMap: Record<string, string> = {
       IDIR: "idir",
       "BCeID Business": "bceidbusiness",

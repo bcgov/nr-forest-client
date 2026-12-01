@@ -1,0 +1,37 @@
+import { expect } from "@playwright/test";
+
+import { textMatcher } from "../playwright/helpers/form";
+import { Given, Then } from "./fixtures";
+
+// Ported from cypress/cypress/support/step_definitions/general_steps.ts
+
+Given("I visit {string}", async ({ page }, url: string) => {
+  await page.goto(url, { waitUntil: "load" });
+});
+
+Then("I can read {string}", async ({ page }, title: string) => {
+  await expect(page.getByText(textMatcher(title)).first()).toBeVisible();
+});
+
+Then("I cannot see {string}", async ({ page }, text: string) => {
+  await expect(page.getByText(textMatcher(text))).toHaveCount(0);
+});
+
+Then("I wait for the text {string} to appear", async ({ page }, text: string) => {
+  await expect(page.getByText(textMatcher(text)).first()).toBeVisible({ timeout: 30_000 });
+});
+
+/**
+ * Cypress waited on a named `cy.intercept` alias here. Playwright has no alias
+ * registry, so this waits for the text with the same 10 s budget.
+ */
+Then(
+  "I wait for the text {string} to appear after {string}",
+  async ({ page }, text: string, _waitFor: string) => {
+    await expect(page.getByText(textMatcher(text)).first()).toBeVisible({ timeout: 10_000 });
+  },
+);
+
+Then("I am a {string} user", async ({}, _userType: string) => {
+  // Descriptive only (as in the Cypress step); the login comes from the @loginAs* tag.
+});
