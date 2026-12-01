@@ -1,8 +1,8 @@
 import {
   Log,
+  User,
   UserManager,
   WebStorageStateStore,
-  type User,
   type UserManagerSettings,
 } from "oidc-client-ts";
 import { oidcConfig, mockAuthEnabled } from "@/CoreConstants";
@@ -17,6 +17,166 @@ import { oidcConfig, mockAuthEnabled } from "@/CoreConstants";
  * TODO(S3b): confirm whether access_token or id_token is the API bearer token.
  */
 export const OIDC_STORAGE_KEY_PREFIX = "nr-fc:oidc:";
+
+/**
+ * Mock auth support (VITE_MOCK_AUTH=true).
+ *
+ * Stores a predictable User in sessionStorage so the app can run without a real
+ * IdP (Playwright/local fast tests). The mock user is shaped like an oidc-client-ts
+ * User and is picked up by getOidcUser()/ForestClientUserSession.loadUser().
+ *
+ * To override the default mock user before login, set sessionStorage key
+ * nr-fc:mock-user-overrides to a JSON object with optional fields: provider,
+ * displayName, userId, businessId, email, firstName, lastName, businessName,
+ * roles, birthdate, address. The stored mock user itself is kept at
+ * nr-fc:mock-user.
+ */
+export const MOCK_USER_STORAGE_KEY = "nr-fc:mock-user";
+export const MOCK_USER_OVERRIDES_KEY = "nr-fc:mock-user-overrides";
+
+export interface MockUserOverrides {
+  provider?: string;
+  displayName?: string;
+  userId?: string;
+  businessId?: string;
+  email?: string;
+  firstName?: string;
+  lastName?: string;
+  businessName?: string;
+  roles?: string[];
+  birthdate?: string;
+  address?: Record<string, unknown>;
+}
+
+const defaultMockByProvider = (
+  provider: string,
+): Record<string, unknown> => {
+  const normalized = provider.toLowerCase();
+  if (normalized === "bceidbusiness") {
+    return {
+      "custom:idp_display_name": "Uat Test",
+      "custom:idp_name": "bceidbusiness",
+      "custom:idp_user_id": "uattest",
+      "custom:idp_username": "uattest",
+      "custom:idp_business_id": "automationinc",
+      "custom:idp_business_name": "Automation Inc",
+      email: "uattest@gov.bc.ca",
+      given_name: "",
+      family_name: "",
+      "cognito:groups": ["USER"],
+    };
+  }
+  if (normalized === "bcsc") {
+    return {
+      "custom:idp_display_name": "James Baxter",
+      "custom:idp_name": "ca.bc.gov.flnr.fam.dev",
+      "custom:idp_user_id": "bcsc-test-user",
+      "custom:idp_username": "bcsc-test-user",
+      email: "jbaxter@gov.bc.ca",
+      given_name: "James",
+      family_name: "Baxter",
+      birthdate: "1986-11-12",
+      address: {
+        formatted: JSON.stringify({
+          street_address: "4000 SEYMOUR PLACE",
+          country: "CA",
+          locality: "VICTORIA",
+          region: "BC",
+          postal_code: "V8Z 1C8",
+        }),
+      },
+      "cognito:groups": [],
+    };
+  }
+  // Default: idir
+  return {
+    "custom:idp_display_name": "Doe, John",
+    "custom:idp_name": "idir",
+    "custom:idp_user_id": "jdoe-id",
+    "custom:idp_username": "JDOE",
+    "custom:idp_business_id": "",
+    email: "john.doe@gov.bc.ca",
+    given_name: "John",
+    family_name: "Doe",
+    "cognito:groups": ["CLIENT_EDITOR"],
+  };
+};
+
+const readMockOverrides = (): MockUserOverrides => {
+  if (typeof window === "undefined") return {};
+  const raw = window.sessionStorage.getItem(MOCK_USER_OVERRIDES_KEY);
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    return typeof parsed === "object" && parsed ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+export const buildMockUser = (
+  provider: string,
+  overrides: MockUserOverrides = {},
+): User => {
+  const base = defaultMockByProvider(provider);
+  const profile: Record<string, unknown> = {
+    ...base,
+    sub: `${provider}\\${String(base["custom:idp_user_id"] ?? "mock-user")}`,
+  };
+
+  if (overrides.displayName) profile["custom:idp_display_name"] = overrides.displayName;
+  if (overrides.userId) {
+    profile["custom:idp_user_id"] = overrides.userId;
+    profile["custom:idp_username"] = overrides.userId;
+    profile.sub = `${provider}\\${overrides.userId}`;
+  }
+  if (overrides.businessId) profile["custom:idp_business_id"] = overrides.businessId;
+  if (overrides.email) profile.email = overrides.email;
+  if (overrides.firstName) profile.given_name = overrides.firstName;
+  if (overrides.lastName) profile.family_name = overrides.lastName;
+  if (overrides.businessName) profile["custom:idp_business_name"] = overrides.businessName;
+  if (overrides.roles) profile["cognito:groups"] = overrides.roles;
+  if (overrides.birthdate) profile.birthdate = overrides.birthdate;
+  if (overrides.address) profile.address = overrides.address;
+
+  return new User({
+    access_token: "mock-access-token",
+    id_token: "mock-id-token",
+    token_type: "Bearer",
+    session_state: "mock-session-state",
+    profile: profile as User["profile"],
+    expires_at: Math.floor(Date.now() / 1000) + 3600,
+    scope: oidcConfig.scope,
+  });
+};
+
+export const seedMockUser = (
+  provider: string,
+  overrides: MockUserOverrides = {},
+): User => {
+  const user = buildMockUser(provider, overrides);
+  if (typeof window !== "undefined") {
+    window.sessionStorage.setItem(MOCK_USER_STORAGE_KEY, user.toStorageString());
+  }
+  return user;
+};
+
+export const clearMockUser = (): void => {
+  if (typeof window !== "undefined") {
+    window.sessionStorage.removeItem(MOCK_USER_STORAGE_KEY);
+  }
+};
+
+export const getMockOidcUser = (): User | null => {
+  if (typeof window === "undefined") return null;
+  const raw = window.sessionStorage.getItem(MOCK_USER_STORAGE_KEY);
+  if (!raw) return null;
+  try {
+    return User.fromStorageString(raw);
+  } catch {
+    return null;
+  }
+};
 
 export const createOidcSettings = (): UserManagerSettings => ({
   authority: oidcConfig.authority,
@@ -52,6 +212,9 @@ export const setUserManager = (manager: UserManager | undefined): void => {
 };
 
 export const getOidcUser = async (): Promise<User | null> => {
+  if (mockAuthEnabled) {
+    return getMockOidcUser();
+  }
   return getUserManager().getUser();
 };
 
@@ -93,7 +256,9 @@ export const resolveIdpHint = (provider: string): string => {
 
 export const signIn = async (provider: string): Promise<void> => {
   if (mockAuthEnabled) {
-    // Mock auth is handled by the session adapter / test harness.
+    const overrides = readMockOverrides();
+    seedMockUser(provider, overrides);
+    window.location.assign("/dashboard");
     return;
   }
   await getUserManager().signinRedirect({
@@ -111,6 +276,10 @@ export const handleSigninCallback = async (
 };
 
 export const signOut = async (): Promise<void> => {
+  if (mockAuthEnabled) {
+    clearMockUser();
+    return;
+  }
   const mgr = getUserManager();
   // Remove local OIDC user state first; final logout leg is handled by
   // LogoutPage (D-010, VITE_LOGOUT_${provider}_URL redirect).
