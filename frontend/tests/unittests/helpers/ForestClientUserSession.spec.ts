@@ -313,6 +313,41 @@ describe("ForestClientUserSession", () => {
       expect(session.token).toBe("callback-token");
       expect(session.isLoggedIn()).toBe(true);
     });
+
+    it("cleans code/state from URL after successful redirect callback while preserving other params", async () => {
+      const session = await loadSession();
+      oidcMocks.getOidcUser.mockResolvedValue(null);
+      oidcMocks.isRedirectCallback.mockReturnValue(true);
+      oidcMocks.handleSigninCallback.mockResolvedValue(
+        makeOidcUser(baseProfile(), { access_token: "callback-token" }),
+      );
+
+      const replaceStateSpy = vi.spyOn(window.history, "replaceState");
+      const originalLocation = window.location;
+      Object.defineProperty(window, "location", {
+        configurable: true,
+        value: {
+          ...originalLocation,
+          href: "http://localhost:3000/dashboard?code=abc&state=xyz&fd_to=%2Fsubmissions",
+          pathname: "/dashboard",
+          search: "?code=abc&state=xyz&fd_to=%2Fsubmissions",
+          hash: "",
+        },
+      });
+
+      await session.loadUser();
+
+      expect(replaceStateSpy).toHaveBeenCalledWith(
+        window.history.state,
+        document.title,
+        "/dashboard?fd_to=%2Fsubmissions",
+      );
+
+      Object.defineProperty(window, "location", {
+        configurable: true,
+        value: originalLocation,
+      });
+    });
   });
 
   describe("login/logout behavior", () => {
@@ -324,7 +359,7 @@ describe("ForestClientUserSession", () => {
       expect(oidcMocks.signIn).toHaveBeenCalledWith("idir");
     });
 
-    it("clears session state, calls OIDC signOut, and redirects to / in test env", async () => {
+    it("clears session state, calls OIDC signOut, and redirects to /logout (D-010 final leg)", async () => {
       const session = await loadSession();
       oidcMocks.getOidcUser.mockResolvedValue(makeOidcUser(baseProfile()));
       await session.loadUser();
@@ -341,7 +376,7 @@ describe("ForestClientUserSession", () => {
       expect(session.token).toBeUndefined();
       expect(session.authorities).toEqual([]);
       expect(oidcMocks.signOut).toHaveBeenCalled();
-      expect(window.location.href).toBe("/");
+      expect(window.location.href).toBe("/logout");
 
       Object.defineProperty(window, "location", {
         configurable: true,

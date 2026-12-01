@@ -319,6 +319,39 @@ describe("routes guard characterization (BL-004)", () => {
     });
   });
 
+  describe("OIDC callback/loading route behavior", () => {
+    it("redirects logged-in idir user from dashboard loading route to search", async () => {
+      setUser({ provider: "idir" }, ["CLIENT_VIEWER"]);
+      const { router } = await loadRoutesModule();
+
+      await router.push("/dashboard");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("search");
+    });
+
+    it("redirects logged-in bceidbusiness user from /callback alias to form", async () => {
+      setUser({ provider: "bceidbusiness" }, []);
+      const { router } = await loadRoutesModule();
+
+      await router.push("/callback");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("form");
+    });
+
+    it("allows unauthenticated access to dashboard callback route (loading UX)", async () => {
+      setUser(undefined);
+      const { router } = await loadRoutesModule();
+
+      await router.push("/dashboard?code=abc&state=xyz");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("loading");
+      expect(sessionMock.loadUser).toHaveBeenCalled();
+    });
+  });
+
   describe("public/logout route behavior", () => {
     it("allows unauthenticated access to logout route", async () => {
       setUser(undefined);

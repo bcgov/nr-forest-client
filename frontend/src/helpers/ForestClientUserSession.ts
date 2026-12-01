@@ -1,7 +1,7 @@
 import type { SessionProperties, Submitter } from "@/dto/CommonTypesDto";
 import { buildProviderAuthority, toTitleCase } from "@/services/ForestClientService";
-import { nodeEnv } from "@/CoreConstants";
 import {
+  cleanCallbackParams,
   getAccessToken,
   getOidcUser,
   getUserProfile,
@@ -44,10 +44,8 @@ class ForestClientUserSession implements SessionProperties {
     }
 
     void signOut();
-
-    if (nodeEnv === "test") {
-      window.location.href = "/";
-    }
+    // D-010: preserve final logout leg via /logout route.
+    window.location.href = "/logout";
   };
 
   isLoggedIn = (): boolean => {
@@ -72,6 +70,7 @@ class ForestClientUserSession implements SessionProperties {
 
       if (!oidcUser && isRedirectCallback()) {
         oidcUser = (await handleSigninCallback()) ?? null;
+        cleanCallbackParams();
       }
 
       if (!oidcUser || oidcUser.expired) {

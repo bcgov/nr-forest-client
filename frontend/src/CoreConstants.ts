@@ -31,7 +31,4 @@ export const oidcConfig = {
   response_type: "code" as const,
 };
 
-// Backward-compatible aliases while migration completes (remove in S3b/S9).
-// TODO(S3b): remove Cognito-named exports after all consumers migrate.
-export const cognitoEnvironment: string = zone;
-export const cognitoClientId: string = keycloakClientId;
+

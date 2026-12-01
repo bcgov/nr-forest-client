@@ -61,6 +61,21 @@ export const isRedirectCallback = (location: Location = window.location): boolea
 };
 
 /**
+ * Removes OIDC callback params from the URL while preserving any other query
+ * params (e.g. fd_to) and hash.
+ */
+export const cleanCallbackParams = (location: Location = window.location): void => {
+  const url = new URL(location.href);
+  if (!url.searchParams.has("code") && !url.searchParams.has("state")) {
+    return;
+  }
+  url.searchParams.delete("code");
+  url.searchParams.delete("state");
+  const cleaned = `${url.pathname}${url.search}${url.hash}`;
+  window.history.replaceState(window.history.state, document.title, cleaned);
+};
+
+/**
  * Map app provider keys to BC Gov SSO kc_idp_hint values.
  * Defensive mapping: unknown providers are passed through lower-cased.
  *
