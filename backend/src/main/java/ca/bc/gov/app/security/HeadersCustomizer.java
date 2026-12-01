@@ -7,6 +7,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.config.web.server.ServerHttpSecurity.HeaderSpec;
 import org.springframework.security.config.web.server.ServerHttpSecurity.HeaderSpec.XssProtectionSpec;
+import org.springframework.security.web.server.header.CrossOriginOpenerPolicyServerHttpHeadersWriter.CrossOriginOpenerPolicy;
 import org.springframework.security.web.server.header.ReferrerPolicyServerHttpHeadersWriter.ReferrerPolicy;
 import org.springframework.security.web.server.header.XFrameOptionsServerHttpHeadersWriter.Mode;
 import org.springframework.stereotype.Component;
@@ -54,6 +55,9 @@ public class HeadersCustomizer {
     );
 
     // Customize the HTTP headers.
+    // COEP/CORP are intentionally not set here: this API is consumed cross-origin by the
+    // frontend, and Cross-Origin-Resource-Policy same-origin would block those CORS reads.
+    // Cache-Control/Pragma are already provided by Spring Security's default cache headers.
     headerSpec
         .frameOptions(frameOptionsSpec -> frameOptionsSpec.mode(Mode.DENY)) // Set the X-Frame-Options header to "DENY".
         .contentSecurityPolicy(
@@ -65,6 +69,7 @@ public class HeadersCustomizer {
         .referrerPolicy(referrerPolicySpec -> referrerPolicySpec.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)) // Set the Referrer-Policy header.
         .permissionsPolicy(permissionsPolicySpec -> permissionsPolicySpec.policy(
             "geolocation=(), microphone=(), camera=(), speaker=(), usb=(), bluetooth=(), payment=(), interest-cohort=()")) // Set the Permissions-Policy header.
-    ;
+        .crossOriginOpenerPolicy(coop -> coop.policy(CrossOriginOpenerPolicy.SAME_ORIGIN));
+
   }
 }
