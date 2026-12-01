@@ -84,6 +84,18 @@ test.describe("BCSC login (deployed instance)", () => {
           break;
         }
         if (/idtest\.gov\.bc\.ca/.test(page.url())) {
+          const agreeCheckbox = page.getByRole("checkbox", {
+            name: /I agree.*Terms of Use/i,
+          });
+          if (await agreeCheckbox.isVisible().catch(() => false)) {
+            if (!(await agreeCheckbox.isChecked().catch(() => false))) {
+              test.info().annotations.push({
+                type: "auth-stage",
+                description: "BCSC: idtest Terms of Use agreement",
+              });
+              await agreeCheckbox.check({ timeout: 10_000 }).catch(() => undefined);
+            }
+          }
           const reviewContinue = page.getByRole("button", { name: "Continue" });
           if (await reviewContinue.isVisible().catch(() => false)) {
             test.info().annotations.push({
