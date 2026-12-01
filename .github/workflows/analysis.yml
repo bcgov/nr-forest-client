@@ -20,6 +20,7 @@ jobs:
     name: Backend Tests
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     permissions:
+      contents: read
       pull-requests: write
       checks: write
     secrets: inherit
@@ -28,6 +29,8 @@ jobs:
   tests-frontend:
     name: Frontend Unit Tests
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    permissions:
+      contents: read
     secrets: inherit
     uses: ./.github/workflows/reusable-tests-fe.yml
 
