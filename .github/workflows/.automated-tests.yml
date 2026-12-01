@@ -57,6 +57,7 @@ jobs:
           CYPRESS_baseUrl: https://${{ inputs.url }}
           CYPRESS_editor_password: ${{ secrets.UAT_EDITOR_PASSWORD }}
           CYPRESS_editor_username: ${{ secrets.UAT_EDITOR_USERNAME }}
+          CYPRESS_editor_totp_secret: ${{ secrets.UAT_EDITOR_TOTP_SECRET }}
           CYPRESS_admin_password: ${{ secrets.UAT_ADMIN_PASSWORD }}
           CYPRESS_admin_username: ${{ secrets.UAT_ADMIN_USERNAME }}
           CYPRESS_viewer_password: ${{ secrets.UAT_VIEWER_PASSWORD }}
