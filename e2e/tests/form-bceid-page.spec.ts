@@ -5,7 +5,7 @@ import { fillFormEntry } from "../playwright/helpers/cypress-compat";
 
 // Ported from frontend/cypress/e2e/pages/FormBCeIDPage.cy.ts
 // TODO(S5-mock-harness): wire mock auth + API stubs/fixtures for full runnability.
-test.describe("BCeID Form", () => {
+test.describe.skip("BCeID Form", () => {
   test.beforeEach(async ({ page }) => {
     await page.route("**/api/codes/districts?page=0&size=250", (route) =>
       route.fulfill({ status: 200, contentType: "application/json", path: "../frontend/cypress/fixtures/districts.json" }),
