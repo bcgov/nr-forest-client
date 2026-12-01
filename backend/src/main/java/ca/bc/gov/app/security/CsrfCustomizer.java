@@ -22,16 +22,21 @@ public class CsrfCustomizer {
   private final CookieCsrfRequestAttributeHandler cookieCsrfRequestAttributeHandler;
 
   /**
-   * This method customizes the CSRF protection settings.
-   * It sets the CSRF token repository to a CookieServerCsrfTokenRepository with HTTP only set to false.
-   * This means that the CSRF token will be stored in a cookie that can be accessed by client-side scripts.
-   * It also sets the CSRF token request handler to the CookieCsrfRequestAttributeHandler instance provided in the constructor.
+   * Customizes CSRF protection for the SPA/WebFlux application.
+   *
+   * <p>The CSRF token is stored in a cookie that client-side code can read so it can echo the token
+   * back in a request header. The cookie is hardened with {@code SameSite=Lax}, {@code Secure}, and
+   * {@code Path=/} to reduce cross-site leakage while preserving same-site SPA requests.
    *
    * @param csrfSpec The CSRF specification to be customized.
    */
   public void customize(CsrfSpec csrfSpec) {
+    CookieServerCsrfTokenRepository repository =
+        CookieServerCsrfTokenRepository.withHttpOnlyFalse();
+    repository.setCookieCustomizer(
+        cookie -> cookie.sameSite("Lax").secure(true).path("/"));
     csrfSpec
-        .csrfTokenRepository(CookieServerCsrfTokenRepository.withHttpOnlyFalse())
+        .csrfTokenRepository(repository)
         .csrfTokenRequestHandler(cookieCsrfRequestAttributeHandler);
   }
 
