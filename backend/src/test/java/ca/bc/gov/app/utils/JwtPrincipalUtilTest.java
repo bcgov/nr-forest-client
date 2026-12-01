@@ -24,21 +24,26 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 @DisplayName("Unit Test | JwtPrincipalUtil")
 class JwtPrincipalUtilTest {
 
-  @ParameterizedTest(name = "For custom:idp_name {0} provider is {1}")
+  @ParameterizedTest(name = "For provider claim {0} provider is {1}")
   @CsvSource({
       "ca.bc.gov.flnr.fam.dev, BCSC",
       "idir, IDIR",
+      "azureidir, IDIR",
       "bceidbusiness, BCEIDBUSINESS",
+      "bcsc, BCSC",
       "'', ''"
   })
-  @DisplayName("get provider")
+  @DisplayName("get provider (legacy custom:idp_name and Keycloak identity_provider)")
   void shouldGetProvider(String idpName, String provider) {
-    Map<String, Object> claims = Map.of("custom:idp_name", idpName);
+    Map<String, Object> legacyClaims = Map.of("custom:idp_name", idpName);
+    Map<String, Object> keycloakClaims = Map.of("identity_provider", idpName);
 
     assertEquals(provider,
-        JwtPrincipalUtil.getProvider(createJwtAuthenticationTokenWithAttributes(claims)));
+        JwtPrincipalUtil.getProvider(createJwtAuthenticationTokenWithAttributes(legacyClaims)));
+    assertEquals(provider, JwtPrincipalUtil.getProvider(createJwt(legacyClaims)));
     assertEquals(provider,
-        JwtPrincipalUtil.getProvider(createJwt(claims)));
+        JwtPrincipalUtil.getProvider(createJwtAuthenticationTokenWithAttributes(keycloakClaims)));
+    assertEquals(provider, JwtPrincipalUtil.getProvider(createJwt(keycloakClaims)));
   }
 
   @ParameterizedTest(name = "For custom:idp_username {0} and custom:idp_name {1} userId is {2}")
@@ -52,12 +57,7 @@ class JwtPrincipalUtilTest {
       "'', '','', ''"
   })
   @DisplayName("get userId returns userId prefixed with provider when userId is not blank")
-  void shouldGetUserId(
-      String idpUsername,
-      String idpUserId,
-      String idpName,
-      String expected
-  ) {
+  void shouldGetUserId(String idpUsername, String idpUserId, String idpName, String expected) {
     Map<String, Object> claims = Map.of(
         "custom:idp_username", idpUsername,
         "custom:idp_user_id", idpUserId,
@@ -67,6 +67,34 @@ class JwtPrincipalUtilTest {
     assertEquals(expected,
         JwtPrincipalUtil.getUserId(createJwtAuthenticationTokenWithAttributes(claims)));
     assertEquals(expected, JwtPrincipalUtil.getUserId(createJwt(claims)));
+  }
+
+  @Test
+  @DisplayName("get userId supports Keycloak/CSS claim shapes")
+  void shouldGetUserIdFromKeycloakClaims() {
+    Map<String, Object> idirClaims = Map.of(
+        "identity_provider", "idir",
+        "idir_username", "jdoe",
+        "idir_user_guid", "GUID123"
+    );
+    assertEquals("IDIR\\jdoe",
+        JwtPrincipalUtil.getUserId(createJwtAuthenticationTokenWithAttributes(idirClaims)));
+    assertEquals("IDIR\\jdoe", JwtPrincipalUtil.getUserId(createJwt(idirClaims)));
+
+    Map<String, Object> bceidClaims = Map.of(
+        "identity_provider", "bceidbusiness",
+        "bceid_username", "BCEIDUSER",
+        "bceid_user_guid", "GUID456"
+    );
+    assertEquals("BCEIDBUSINESS\\BCEIDUSER",
+        JwtPrincipalUtil.getUserId(createJwtAuthenticationTokenWithAttributes(bceidClaims)));
+    assertEquals("BCEIDBUSINESS\\BCEIDUSER", JwtPrincipalUtil.getUserId(createJwt(bceidClaims)));
+
+    Map<String, Object> guidFallback = Map.of(
+        "identity_provider", "idir",
+        "idir_user_guid", "GUID123"
+    );
+    assertEquals("IDIR\\GUID123", JwtPrincipalUtil.getUserId(createJwt(guidFallback)));
   }
 
   @ParameterizedTest(name = "For custom:idp_business_id {0} id is {1}")
@@ -91,6 +119,19 @@ class JwtPrincipalUtilTest {
     assertEquals(value, JwtPrincipalUtil.getBusinessName(createJwt(claims)));
   }
 
+  @Test
+  @DisplayName("get businessId/businessName support Keycloak/CSS BCeID claim shapes")
+  void shouldGetBusinessFieldsFromKeycloakClaims() {
+    Map<String, Object> claims = Map.of(
+        "identity_provider", "bceidbusiness",
+        "bceid_business_guid", "guid-123",
+        "bceid_business_name", "Example Inc."
+    );
+
+    assertEquals("guid-123", JwtPrincipalUtil.getBusinessId(createJwt(claims)));
+    assertEquals("Example Inc.", JwtPrincipalUtil.getBusinessName(createJwt(claims)));
+  }
+
   @ParameterizedTest(name = "BL-005 businessId parity for {0}")
   @CsvSource({
       "idir, ''",
@@ -98,20 +139,18 @@ class JwtPrincipalUtilTest {
       "ca.bc.gov.flnr.fam.dev, ''",
       "ca.bc.gov.flnr.fam.test, 'bcsc-business-456'"
   })
-  @DisplayName("getBusinessId extracts custom:idp_business_id across IDPs (BL-005 characterization)")
+  @DisplayName("getBusinessId extracts business id across IDPs (BL-005 parity)")
   void shouldExtractBusinessIdAcrossIdps(String idpName, String expectedBusinessId) {
-    // Characterizes current behavior: businessId is read from custom:idp_business_id regardless
-    // of provider. BCSC/FAM tokens may or may not carry it; extraction is claim-driven.
-    // NOTE: TestConstants.getClaims("bcsc") sets custom:idp_name to "idir" (anomaly) and
-    // omits custom:idp_business_id - do not use it as a BCSC/FAM parity fixture.
+    // BL-005 parity: businessId extraction is claim-driven and must remain stable across IDPs.
+    // NOTE: TestConstants.getClaims("bcsc") has a known anomaly (custom:idp_name "idir");
+    // do not use it as a BCSC/FAM parity fixture.
     Map<String, Object> claims = new HashMap<>();
     claims.put("custom:idp_name", idpName);
     claims.put("custom:idp_business_id", expectedBusinessId);
 
     assertEquals(expectedBusinessId,
         JwtPrincipalUtil.getBusinessId(createJwtAuthenticationTokenWithAttributes(claims)));
-    assertEquals(expectedBusinessId,
-        JwtPrincipalUtil.getBusinessId(createJwt(claims)));
+    assertEquals(expectedBusinessId, JwtPrincipalUtil.getBusinessId(createJwt(claims)));
   }
 
   @ParameterizedTest(name = "BL-005 businessName parity for {0}")
@@ -121,29 +160,22 @@ class JwtPrincipalUtilTest {
       "ca.bc.gov.flnr.fam.dev, ''",
       "ca.bc.gov.flnr.fam.test, 'BCSC Business'"
   })
-  @DisplayName(
-      "getBusinessName extracts custom:idp_business_name across IDPs (BL-005 characterization)")
+  @DisplayName("getBusinessName extracts business name across IDPs (BL-005 parity)")
   void shouldExtractBusinessNameAcrossIdps(String idpName, String expectedBusinessName) {
-    // Characterizes current behavior: businessName is read from custom:idp_business_name
-    // regardless of provider. BCSC/FAM tokens may or may not carry it; extraction is claim-driven.
     Map<String, Object> claims = new HashMap<>();
     claims.put("custom:idp_name", idpName);
     claims.put("custom:idp_business_name", expectedBusinessName);
 
     assertEquals(expectedBusinessName,
         JwtPrincipalUtil.getBusinessName(createJwtAuthenticationTokenWithAttributes(claims)));
-    assertEquals(expectedBusinessName,
-        JwtPrincipalUtil.getBusinessName(createJwt(claims)));
+    assertEquals(expectedBusinessName, JwtPrincipalUtil.getBusinessName(createJwt(claims)));
   }
 
   @Test
-  @DisplayName(
-      "BL-005: getBusinessId/getBusinessName return empty when claims absent across IDPs "
-          + "(characterization)")
+  @DisplayName("getBusinessId/getBusinessName return empty when claims absent across IDPs")
   void shouldReturnEmptyBusinessFieldsWhenClaimsAbsent() {
-    // BCSC/FAM tokens commonly omit business id/name; extraction must remain empty-string stable.
     for (String idpName : List.of("idir", "bceidbusiness", "ca.bc.gov.flnr.fam.dev")) {
-      Map<String, Object> claims = Map.of("custom:idp_name", idpName);
+      Map<String, Object> claims = Map.of("identity_provider", idpName);
 
       assertEquals("", JwtPrincipalUtil.getBusinessId(createJwtAuthenticationTokenWithAttributes(claims)));
       assertEquals("", JwtPrincipalUtil.getBusinessId(createJwt(claims)));
@@ -164,7 +196,8 @@ class JwtPrincipalUtilTest {
     assertEquals(value, JwtPrincipalUtil.getEmail(createJwt(claims)));
   }
 
-  @ParameterizedTest(name = "For given_name {0} family_name {1} custom:idp_display_name {2} custom:idp_name {3} fullname is {4}")
+  @ParameterizedTest(
+      name = "For given_name {0} family_name {1} display {2} idp {3} fullname is {4}")
   @CsvSource({
       "John, Wick, '',  ca.bc.gov.flnr.fam.dev, John Wick",
       "John, Wick, '',  idir, John Wick",
@@ -176,27 +209,32 @@ class JwtPrincipalUtilTest {
       "'', '', '',  bceidbusiness, ''",
       "'', '', '', '', ''"
   })
-  @DisplayName("get name")
-  void shouldGetName(
-      String givenName,
-      String familyName,
-      String displayName,
-      String idpName,
-      String expected
-  ) {
-    Map<String, Object> claims = Map.of(
+  @DisplayName("get name supports legacy and Keycloak display claim")
+  void shouldGetName(String givenName, String familyName, String displayName, String idpName,
+      String expected) {
+    Map<String, Object> legacyClaims = Map.of(
         "given_name", givenName,
         "family_name", familyName,
         "custom:idp_name", idpName,
         "custom:idp_display_name", displayName
     );
+    Map<String, Object> keycloakClaims = Map.of(
+        "given_name", givenName,
+        "family_name", familyName,
+        "identity_provider", idpName,
+        "display_name", displayName
+    );
 
     assertEquals(expected,
-        JwtPrincipalUtil.getName(createJwtAuthenticationTokenWithAttributes(claims)));
-    assertEquals(expected, JwtPrincipalUtil.getName(createJwt(claims)));
+        JwtPrincipalUtil.getName(createJwtAuthenticationTokenWithAttributes(legacyClaims)));
+    assertEquals(expected, JwtPrincipalUtil.getName(createJwt(legacyClaims)));
+    assertEquals(expected,
+        JwtPrincipalUtil.getName(createJwtAuthenticationTokenWithAttributes(keycloakClaims)));
+    assertEquals(expected, JwtPrincipalUtil.getName(createJwt(keycloakClaims)));
   }
 
-  @ParameterizedTest(name = "For given_name {0} family_name {1} custom:idp_display_name {2} custom:idp_name {3} fullname is {4}")
+  @ParameterizedTest(
+      name = "For given_name {0} family_name {1} display {2} idp {3} last name is {4}")
   @CsvSource({
       "John, Wick, '',  ca.bc.gov.flnr.fam.dev, Wick",
       "John, Wick, '',  idir, Wick",
@@ -208,33 +246,32 @@ class JwtPrincipalUtilTest {
       "'', '', '',  bceidbusiness, ''",
       "'', '', '', '', ''"
   })
-  @DisplayName("get last name")
-  void shouldGetLastName(
-      String givenName,
-      String familyName,
-      String displayName,
-      String idpName,
-      String expected
-  ) {
-    Map<String, Object> claims = Map.of(
-        "given_name", givenName,
-        "family_name", familyName,
-        "custom:idp_name", idpName,
-        "custom:idp_display_name", displayName
-    );
+  @DisplayName("get last name supports legacy and Keycloak display claim")
+  void shouldGetLastName(String givenName, String familyName, String displayName, String idpName,
+      String expected) {
+    Map<String, Object> claims = new HashMap<>();
+    claims.put("given_name", givenName);
+    claims.put("family_name", familyName);
+    claims.put("custom:idp_name", idpName);
+    claims.put("custom:idp_display_name", displayName);
 
     assertEquals(expected,
         JwtPrincipalUtil.getLastName(createJwtAuthenticationTokenWithAttributes(claims)));
     assertEquals(expected, JwtPrincipalUtil.getLastName(createJwt(claims)));
   }
 
+  @Test
+  @DisplayName("should return empty for unknown/malformed provider and missing claims")
+  void shouldHandleMalformedClaimsDefensively() {
+    assertEquals("", JwtPrincipalUtil.getProvider(createJwt(Map.of("sub", "test"))));
+    assertEquals("", JwtPrincipalUtil.getUserId(createJwt(Map.of("identity_provider", "idir"))));
+    assertEquals("", JwtPrincipalUtil.getBusinessId(createJwt(Map.of("unexpected", "value"))));
+    assertEquals("", JwtPrincipalUtil.getBusinessName(createJwt(Map.of("bceid_business_name", ""))));
+  }
+
   private JwtAuthenticationToken createJwtAuthenticationTokenWithAttributes(
-      Map<String, Object> attributes
-  ) {
-    return new JwtAuthenticationToken(
-        createJwt(attributes),
-        List.of()
-    );
+      Map<String, Object> attributes) {
+    return new JwtAuthenticationToken(createJwt(attributes), List.of());
   }
 
   private static @NotNull Jwt createJwt(Map<String, Object> attributes) {
@@ -246,61 +283,47 @@ class JwtPrincipalUtilTest {
         attributes
     );
   }
-  
+
   @ParameterizedTest
   @DisplayName("getGroups should return expected group list")
   @MethodSource("provideGroupsTestData")
   void shouldGetGroups(Map<String, Object> tokenAttributes, Set<String> expectedGroups) {
-      JwtAuthenticationToken jwtAuthenticationToken = tokenAttributes == null
-          ? null
-          : createJwtAuthenticationTokenWithAttributes(tokenAttributes);
+    JwtAuthenticationToken jwtAuthenticationToken = tokenAttributes == null
+        ? null
+        : createJwtAuthenticationTokenWithAttributes(tokenAttributes);
 
-      Set<String> actualGroups = JwtPrincipalUtil.getGroups(jwtAuthenticationToken);
+    Set<String> actualGroups = JwtPrincipalUtil.getGroups(jwtAuthenticationToken);
 
-      assertEquals(expectedGroups, actualGroups);
+    assertEquals(expectedGroups, actualGroups);
   }
 
   private static Stream<Arguments> provideGroupsTestData() {
-      return Stream.of(
-          // Case 1: Token attributes contain "CLIENT_ADMIN"
-          Arguments.of(
-              Map.of("cognito:groups", List.of("CLIENT_ADMIN")),
-              Set.of("CLIENT_ADMIN")
-          ),
-          // Case 2: Token attributes contain an empty group list
-          Arguments.of(
-              Map.of("cognito:groups", List.of()),
-              Set.of()
-          ),
-          // Case 3: Token attributes contain null groups
-          Arguments.of(
-              new HashMap<>() {{
-                  put("cognito:groups", null);
-              }},
-              Set.of()
-          ),
-          // Case 4: Token attributes missing "cognito:groups"
-          Arguments.of(
-              Map.of("otherKey", "someValue"),
-              Set.of()
-          ),
-          // Case 5: Null JwtAuthenticationToken
-          Arguments.of(
-              null,
-              Set.of()
-          )
-      );
+    return Stream.of(
+        Arguments.of(Map.of("cognito:groups", List.of("CLIENT_ADMIN")), Set.of("CLIENT_ADMIN")),
+        Arguments.of(Map.of("cognito:groups", List.of()), Set.of()),
+        Arguments.of(new HashMap<>() {{
+          put("cognito:groups", null);
+        }}, Set.of()),
+        Arguments.of(Map.of("client_roles", List.of("CLIENT_EDITOR", "FAM:BOOKKEEPING")),
+            Set.of("CLIENT_EDITOR")),
+        Arguments.of(Map.of(
+            "azp", "client-forest-client-management-6732",
+            "resource_access", Map.of(
+                "client-forest-client-management-6732",
+                Map.of("roles", List.of("CLIENT_VIEWER")))), Set.of("CLIENT_VIEWER")),
+        Arguments.of(Map.of("otherKey", "someValue"), Set.of()),
+        Arguments.of(null, Set.of())
+    );
   }
 
   @ParameterizedTest
   @DisplayName("getGroups(Jwt) should return expected group list (BL-005 parity)")
   @MethodSource("provideGroupsTestData")
   void shouldGetGroupsFromJwt(Map<String, Object> tokenAttributes, Set<String> expectedGroups) {
-      Jwt jwt = tokenAttributes == null ? null : createJwt(tokenAttributes);
+    Jwt jwt = tokenAttributes == null ? null : createJwt(tokenAttributes);
 
-      Set<String> actualGroups = JwtPrincipalUtil.getGroups(jwt);
+    Set<String> actualGroups = JwtPrincipalUtil.getGroups(jwt);
 
-      assertEquals(expectedGroups, actualGroups);
+    assertEquals(expectedGroups, actualGroups);
   }
-
 }

@@ -201,25 +201,16 @@ public class ForestClientConfiguration {
   @NoArgsConstructor
   public static class SecurityConfiguration {
 
-    private String region;
-    private String userPool;
+    /**
+     * Application environment label used for non-prod email subject prefixes and diagnostics.
+     * Kept for operational parity; not Cognito-specific.
+     */
     private String environment;
     private List<NameSecretDto> serviceAccounts;
 
-    public SecurityConfiguration(
-        String region, String userPool, String environment, List<NameSecretDto> serviceAccounts) {
-      this.region = region;
-      this.userPool = userPool;
+    public SecurityConfiguration(String environment, List<NameSecretDto> serviceAccounts) {
       this.environment = environment;
       this.serviceAccounts = serviceAccounts;
-    }
-
-    public String getDomainUrl() {
-      return String.format("https://cognito-idp.%s.amazonaws.com/", region);
-    }
-
-    public String getJwksUrl() {
-      return String.format("%s%s/.well-known/jwks.json", getDomainUrl(), userPool);
     }
   }
 
