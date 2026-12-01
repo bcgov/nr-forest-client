@@ -1,0 +1,72 @@
+import type { Page } from "@playwright/test";
+
+export interface MockUserOptions {
+  email: string;
+  name: string;
+  provider: string;
+  given_name?: string;
+  family_name?: string;
+  /** Legacy Cognito-style roles/groups; mapped to cognito:groups for compat. */
+  "cognito:groups"?: string[];
+  [key: string]: unknown;
+}
+
+const randomHex = (length: number): string =>
+  Array.from({ length }, () => Math.floor(Math.random() * 16).toString(16)).join("");
+
+/**
+ * Seeds an oidc-client-ts session in sessionStorage, mirroring the legacy
+ * Cypress cy.login() command. Works with the app's normal (non-mock-auth) path
+ * because oidc-client-ts reads from WebStorageStateStore.
+ */
+export const seedMockSession = async (
+  page: Page,
+  { email, name, provider, ...extra }: MockUserOptions,
+): Promise<void> => {
+  const userId = randomHex(32);
+  const defaultRoles =
+    provider === "idir"
+      ? ["CLIENT_VIEWER", "CLIENT_EDITOR", "CLIENT_ADMIN", "CLIENT_SUSPEND"]
+      : ["USER"];
+  const roles =
+    (Array.isArray(extra["cognito:groups"]) && extra["cognito:groups"]) || defaultRoles;
+
+  const profile: Record<string, unknown> = {
+    "custom:idp_display_name": name,
+    "custom:idp_name": provider,
+    "custom:idp_user_id": userId,
+    "custom:idp_username": userId,
+    email,
+    given_name: extra.given_name ?? "UAT",
+    family_name: extra.family_name ?? "Test",
+    "cognito:groups": roles,
+    sub: `${provider}\\${userId}`,
+    ...extra,
+  };
+
+  const authority =
+    process.env.VITE_KEYCLOAK_URL ?? "https://dev.loginproxy.gov.bc.ca/auth/realms/standard";
+  const clientId =
+    process.env.VITE_KEYCLOAK_CLIENT_ID ?? "client-forest-client-management-6732";
+
+  const user = {
+    id_token: "mock-id-token",
+    session_state: "mock-session-state",
+    access_token: "mock-access-token",
+    refresh_token: "",
+    token_type: "Bearer",
+    scope: "openid profile email",
+    profile,
+    expires_at: Math.floor(Date.now() / 1000) + 3600,
+  };
+
+  const oidcUserKey = `nr-fc:oidc:user:${authority}:${clientId}`;
+
+  await page.addInitScript(
+    ({ key, value }) => {
+      window.sessionStorage.setItem(key, JSON.stringify(value));
+      window.sessionStorage.setItem("nr-fc:mock-user", JSON.stringify(value));
+    },
+    { key: oidcUserKey, value: user },
+  );
+};
