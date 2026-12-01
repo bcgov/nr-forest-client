@@ -856,60 +856,62 @@ public class TestConstants {
 
   public static final String TOKEN = "eyJhbGciOiJIUzI1NiJ9.eyJjdXN0b206aWRwX3VzZXJfaWQiOiJ1YXR0ZXN0IiwiY3VzdG9tOmlkcF9uYW1lIjoiaWRpciIsImN1c3RvbTppZHBfZGlzcGxheV9uYW1lIjoiVGVzdCwgVUFUIFdMUlM6RVgiLCJnaXZlbl9uYW1lIjoiVWF0IiwiZmFtaWx5X25hbWUiOiJUZXN0IiwiZW1haWwiOiJ1YXR0ZXN0QHRlc3QuY29tIiwiaWRwX2J1c2luZXNzX25hbWUiOiJBdXRvbWF0ZWQgVGVzdCJ9.lzTcimHRjALlD2sNDH8nPqMnAHvt2j_vt-l1IuLJYcE";
 
-  public static final String COGNITO_REFRESH = """
-      {
-          "AuthenticationResult": {
-              "AccessToken": "eyJhbGciOiJIUzI1NiJ9.eyJjdXN0b206aWRwX3VzZXJfaWQiOiJ1YXR0ZXN0IiwiY3VzdG9tOmlkcF9uYW1lIjoiaWRpciIsImN1c3RvbTppZHBfZGlzcGxheV9uYW1lIjoiVGVzdCwgVUFUIFdMUlM6RVgiLCJnaXZlbl9uYW1lIjoiVWF0IiwiZmFtaWx5X25hbWUiOiJUZXN0IiwiZW1haWwiOiJ1YXR0ZXN0QHRlc3QuY29tIiwiaWRwX2J1c2luZXNzX25hbWUiOiJBdXRvbWF0ZWQgVGVzdCJ9.lzTcimHRjALlD2sNDH8nPqMnAHvt2j_vt-l1IuLJYcE",
-              "ExpiresIn": 300,
-              "IdToken": "eyJhbGciOiJIUzI1NiJ9.eyJjdXN0b206aWRwX3VzZXJfaWQiOiJ1YXR0ZXN0IiwiY3VzdG9tOmlkcF9uYW1lIjoiaWRpciIsImN1c3RvbTppZHBfZGlzcGxheV9uYW1lIjoiVGVzdCwgVUFUIFdMUlM6RVgiLCJnaXZlbl9uYW1lIjoiVWF0IiwiZmFtaWx5X25hbWUiOiJUZXN0IiwiZW1haWwiOiJ1YXR0ZXN0QHRlc3QuY29tIiwiaWRwX2J1c2luZXNzX25hbWUiOiJBdXRvbWF0ZWQgVGVzdCJ9.lzTcimHRjALlD2sNDH8nPqMnAHvt2j_vt-l1IuLJYcE",
-              "TokenType": "Bearer"
-          },
-          "ChallengeParameters": {}
-      }""";
-
   public static Map<String, Object> getClaims(String idpName) {
-    return getClaims(idpName,null);
+    return getClaims(idpName, null);
   }
 
+  /**
+   * Builds Keycloak/CSS-shaped JWT claims for tests.
+   *
+   * <p>Roles are emitted in {@code client_roles}. Identity provider is emitted in
+   * {@code identity_provider}. Legacy Cognito/custom claim names are intentionally not emitted
+   * here; backward-compat parsing is covered by unit tests.
+   *
+   * <p>TODO(S1/claim-mapping.md): BCSC/FAM claim shape is based on parity assumptions. Confirm
+   * identity_provider value, user/business identifiers, and name/address claims from real token
+   * samples.
+   */
   public static Map<String, Object> getClaims(
       String idpName,
       String role
   ) {
 
     Map<String, Object> idir = Map.of(
-        "custom:idp_user_id", UUID.randomUUID().toString(),
-        "custom:idp_username", "jdoe",
-        "custom:idp_name", "idir",
-        "custom:idp_display_name", "Doe, Jhon UAT:EX",
-        "cognito:groups", StringUtils.isNotBlank(role) ?  List.of(role) : List.of(),
+        "idir_user_guid", UUID.randomUUID().toString(),
+        "idir_username", "jdoe",
+        "identity_provider", "idir",
+        "display_name", "Doe, Jhon UAT:EX",
+        "client_roles", StringUtils.isNotBlank(role) ? List.of(role) : List.of(),
         "email", "jdoe@mail.ca"
     );
 
     Map<String, Object> bceid = Map.of(
-        "custom:idp_user_id", UUID.randomUUID().toString(),
-        "custom:idp_username", "jdoe",
-        "custom:idp_name", "bceidbusiness",
-        "custom:idp_display_name", "Jhon Doe",
+        "bceid_user_guid", UUID.randomUUID().toString(),
+        "bceid_username", "jdoe",
+        "identity_provider", "bceidbusiness",
+        "display_name", "Jhon Doe",
         "email", "jdoe@mail.ca",
-        "custom:idp_business_id", UUID.randomUUID().toString(),
-        "custom:idp_business_name", "Example Inc.",
+        "bceid_business_guid", UUID.randomUUID().toString(),
+        "bceid_business_name", "Example Inc.",
         "given_name", "Jhon",
         "family_name", "Doe",
-        "cognito:groups", StringUtils.isNotBlank(role) ?  List.of(role) : List.of()
+        "client_roles", StringUtils.isNotBlank(role) ? List.of(role) : List.of()
     );
 
-    Map<String, Object> bcsc = Map.of(
-        "custom:idp_user_id", UUID.randomUUID().toString(),
-        "custom:idp_username", "jdoe",
-        "custom:idp_name", "idir",
-        "custom:idp_display_name", "Jhon Doe",
-        "email", "jdoe@mail.ca",
-        "address", Map.of("formatted",
-            "{\\\"street_address\\\":\\\"4000 SEYMOUR PLACE\\\",\\\"country\\\":\\\"CA\\\",\\\"locality\\\":\\\"VICTORIA\\\",\\\"region\\\":\\\"BC\\\",\\\"postal_code\\\":\\\"V8Z 1C8\\\"}"),
-        "birthdate", "1986-11-12",
-        "given_name", "Jhon",
-        "family_name", "Doe",
-        "cognito:groups", StringUtils.isNotBlank(role) ?  List.of(role) : List.of()
+    // BCSC/FAM parity fixture. Identity provider uses FAM alias to preserve normalization parity.
+    // TODO(S1/claim-mapping.md): confirm real BCSC claim keys/values from token samples.
+    Map<String, Object> bcsc = Map.ofEntries(
+        Map.entry("sub", UUID.randomUUID().toString()),
+        Map.entry("identity_provider", "ca.bc.gov.flnr.fam.test"),
+        Map.entry("preferred_username", "jdoe"),
+        Map.entry("display_name", "Jhon Doe"),
+        Map.entry("email", "jdoe@mail.ca"),
+        Map.entry("address", Map.of("formatted",
+            "{\\\"street_address\\\":\\\"4000 SEYMOUR PLACE\\\",\\\"country\\\":\\\"CA\\\",\\\"locality\\\":\\\"VICTORIA\\\",\\\"region\\\":\\\"BC\\\",\\\"postal_code\\\":\\\"V8Z 1C8\\\"}")),
+        Map.entry("birthdate", "1986-11-12"),
+        Map.entry("given_name", "Jhon"),
+        Map.entry("family_name", "Doe"),
+        Map.entry("client_roles", StringUtils.isNotBlank(role) ? List.of(role) : List.of())
     );
 
     return switch (idpName) {
