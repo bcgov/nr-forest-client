@@ -3,8 +3,7 @@ Feature: BCeID Form
   # Ported from frontend/cypress/e2e/pages/FormBCeIDPage.cy.ts
 
   Background:
-    Given API mocks for BCeID form are configured
-    And I am logged in as "BCeID Business" user "uattest@forest.client"
+    Given API mocks for "BCeID form" are configured
 
   Scenario: Renders the landing component
     When I navigate to "/"
@@ -12,22 +11,27 @@ Feature: BCeID Form
     And I should see "#landing-subtitle" contain "Create and manage client accounts"
 
   Scenario: Renders and fills the BCeID form
+    Given I am logged in as "BCeID Business" user "uattest@forest.client"
     When I navigate to "/"
     And I wait for "@getValidSubmissionLimit"
     And I wait for "@getDistricts"
     And I select district "DCC - Cariboo-Chilcotin Natural Resource District"
     Then I should see "cds-inline-notification" visible
     When I search business name "Valid Company"
+    And I wait for "@searchCompany"
     And I select business "XX9016140"
+    And I wait for "@selectCompany"
     Then I should see "#birthdate" visible
     When I fill birthdate "2001" "05" "30"
-    And I click the wizard next button
-    # TODO: assert post-next step / logout parity
+    And I click on next
+    And I end the mock session
+    Then I should be logged out
 
   Scenario Outline: Progress indicator displays steps <orientation>ly at viewport <viewportWidth>
-    Given the viewport is <viewportWidth> x 600
+    Given I am logged in as "BCeID Business" user "uattest@forest.client"
+    And the viewport is <viewportWidth> x 600
     When I navigate to "/"
-    Then the wizard steps should be arranged <orientation>ly
+    Then the wizard steps should be arranged <orientation>
 
     Examples:
       | viewportWidth | orientation |

@@ -1,0 +1,49 @@
+import { expect } from "@playwright/test";
+
+import { fillById } from "../playwright/helpers/form";
+import { Then, When } from "./fixtures";
+
+// Ported from frontend/cypress/e2e/pages/FormBCeIDPage.cy.ts
+
+When("I search business name {string}", async ({ page }, name: string) => {
+  const input = page.locator("#business").first().locator("input").first();
+  await expect(input).toBeVisible();
+  await input.pressSequentially(name);
+});
+
+When("I select business {string}", async ({ page }, code: string) => {
+  await page.locator(`cds-combo-box-item[data-id="${code}"]`).first().click();
+});
+
+When("I fill birthdate {string} {string} {string}", async ({ page }, year: string, month: string, day: string) => {
+  await fillById(page, "#birthdateYear", year);
+  await fillById(page, "#birthdateMonth", month);
+  await fillById(page, "#birthdateDay", day);
+});
+
+Then("the wizard steps should be arranged {word}", async ({ page }, orientation: string) => {
+  // The status region repeats "Step N" off-screen; only the visible indicator labels count.
+  const steps = ["Step 1", "Step 2", "Step 3", "Step 4"].map((label) =>
+    page.getByText(label, { exact: true }).filter({ visible: true }).first(),
+  );
+  for (const step of steps) {
+    await expect(step).toBeVisible();
+  }
+  const boxes = await Promise.all(steps.map((step) => step.boundingBox()));
+  const rects = boxes.map((box) => {
+    if (!box) throw new Error("Wizard step is not rendered");
+    return { left: box.x, top: box.y };
+  });
+  const [first] = rects;
+  // Horizontal: one row (equal top) with left edges increasing. Vertical: one column.
+  const shared = orientation === "horizontal" ? "top" : "left";
+  const moving = orientation === "horizontal" ? "left" : "top";
+  expect(
+    rects.every((rect) => rect[shared] === first[shared]),
+    `steps should share the same ${shared}`,
+  ).toBe(true);
+  expect(
+    rects.every((rect, index) => index === 0 || rect[moving] > rects[index - 1][moving]),
+    `steps should advance along ${moving}`,
+  ).toBe(true);
+});

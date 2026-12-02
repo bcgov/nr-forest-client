@@ -207,3 +207,44 @@ export const SCOPE_SELECTORS: Record<string, string> = {
   top: 'div[role="header"]',
   bottom: 'div[role="footer"]',
 };
+
+/* Id-based helpers: Cypress `#id` selectors used by the form specs. */
+
+/** Port of cy.fillFormEntry / cy.get(id).shadow().find(input). */
+export const fillById = async (page: Page, selector: string, value: string): Promise<void> => {
+  const host = page.locator(selector).first();
+  await expect(host).toBeVisible();
+  const input = host.locator("input, textarea").first();
+  await input.fill(value);
+  await input.blur();
+};
+
+/** Port of cy.selectFormEntry: opens the trigger, then clicks the item by data-value. */
+export const selectOptionById = async (page: Page, selector: string, value: string): Promise<void> => {
+  const host = page.locator(selector).first();
+  await expect(host).toBeVisible();
+  await host.locator("[part='trigger-button']").first().click();
+  const item = host.locator(`[data-value="${value}"]`).first();
+  const isMulti = await host.evaluate((el) => el.tagName.toLowerCase() === "cds-multi-select");
+  if (!isMulti) {
+    await item.click();
+    return;
+  }
+  // Multi-select: click only unselected items, then close the menu (cy.selectFormEntry).
+  const selected = await item.evaluate((el) => Boolean((el as unknown as { selected?: boolean }).selected));
+  if (!selected) await item.click();
+  await host.click();
+};
+
+/** Port of cy.selectAutocompleteEntry: types the search, then clicks the item by data-id. */
+export const autocompleteById = async (
+  page: Page,
+  selector: string,
+  search: string,
+  dataId: string,
+): Promise<void> => {
+  const host = page.locator(selector).first();
+  await expect(host).toBeVisible();
+  await host.locator("input").first().pressSequentially(search, { delay: 10 });
+  await host.locator(`cds-combo-box-item[data-id="${dataId}"]`).first().click();
+};
