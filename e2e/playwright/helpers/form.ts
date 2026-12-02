@@ -246,5 +246,7 @@ export const autocompleteById = async (
   const host = page.locator(selector).first();
   await expect(host).toBeVisible();
   await host.locator("input").first().pressSequentially(search, { delay: 10 });
-  await host.locator(`cds-combo-box-item[data-id="${dataId}"]`).first().click();
+  // Backslashes in ids (e.g. IDIR\\JRYAN) must be escaped inside a CSS string.
+  const cssValue = dataId.replace(/\\/g, "\\\\");
+  await host.locator(`cds-combo-box-item[data-id="${cssValue}"]`).first().click();
 };
