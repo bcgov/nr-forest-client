@@ -2,6 +2,9 @@ Feature: Unauthorized access scenarios
 
   # Ported from frontend/cypress/e2e/unauthorizedAccess.cy.ts
 
+  Background:
+    Given API mocks are configured
+
   Scenario: Viewer trying to access an Editor-only route sees unauthorized banner
     Given I am logged in as "IDIR" user "uattest@gov.bc.ca" with roles "CLIENT_VIEWER"
     When I navigate to "/new-client-staff"
