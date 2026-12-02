@@ -22,7 +22,7 @@ const { isDark, toggleTheme } = useTheme();
       type="button"
       role="switch"
       :aria-checked="isDark"
-      :aria-label="isDark ? 'Switch to light mode' : 'Switch to dark mode'"
+      aria-label="Dark mode"
       :class="['theme-toggle-switch', { 'is-dark': isDark }]"
       @click.prevent="toggleTheme"
     >

@@ -1546,8 +1546,6 @@ cds-modal-footer-button::part(button) {
   margin-bottom: 0;
   margin-top: auto;
   white-space: nowrap;
-
-  --cds-button-danger-hover: var(--cds-button-danger-hover);
 }
 
 cds-modal:is(#reject-modal, #approve-modal)
