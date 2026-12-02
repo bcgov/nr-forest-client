@@ -138,6 +138,13 @@ public class SecurityConfiguration {
             .getSecurity()
             .getServiceAccounts()
             .stream()
+            .peek(serviceAccount -> {
+              if (StringUtils.isBlank(serviceAccount.secret())) {
+                throw new IllegalStateException(
+                    "Service account secret is not configured (set PROCESSOR_SERVICE_ACCOUNT_SECRET)"
+                );
+              }
+            })
             .map(serviceAccount ->
                 new User(
                     serviceAccount.name(),

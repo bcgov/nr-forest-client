@@ -152,7 +152,8 @@ ca:
           environment: ${APP_ENVIRONMENT:${COGNITO_ENVIRONMENT:local}}
           service-accounts:
             - name: ${PROCESSOR_SERVICE_ACCOUNT_NAME:processor}
-              secret: ${PROCESSOR_SERVICE_ACCOUNT_SECRET:secret}
+              # Empty (not absent) so binding succeeds; SecurityConfiguration fails fast when blank.
+              secret: ${PROCESSOR_SERVICE_ACCOUNT_SECRET:}
         frontend:
           url: ${FRONTEND_URL:*}
           cors:
