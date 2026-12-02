@@ -73,7 +73,7 @@ management:
     metrics:
       enabled: false
     health:
-      show-details: always
+      show-details: when-authorized
     prometheus:
       enabled: true
   endpoints:
@@ -82,10 +82,10 @@ management:
         prometheus: metrics
       base-path: /
       exposure:
-        include: health,info,metrics,otlp,tracing,httptrace,prometheus
+        include: health,info,metrics,otlp,tracing,httpexchanges,prometheus
   httpexchanges:
     recording:
-      include: principal,request-headers,response-headers,cookie-headers,time-taken,authorization-header,remote-address,session-id
+      include: time-taken,remote-address
   metrics:
     export:
       prometheus:
