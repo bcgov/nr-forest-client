@@ -252,7 +252,7 @@ export const resolveIdpHint = (provider: string): string => {
   const hints: Record<string, string> = {
     idir: "azureidir",
     bceidbusiness: "bceidbusiness",
-    bcsc: oidcConfig.clientId,
+    bcsc: oidcConfig.client_id,
   };
   return hints[normalized] ?? normalized;
 };
