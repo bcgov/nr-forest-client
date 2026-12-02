@@ -33,8 +33,7 @@ jobs:
                 -Dsonar.projectKey=forest-client-backend \
                 -Dsonar.coverage.jacoco.xmlReportPaths=target/coverage-reports/merged-test-report/jacoco.xml \
                 -Dsonar.java.checkstyle.reportPaths=target/checkstyle-result.xml \
-                -Dsonar.coverage.exclusions='**/configuration/**,**/exception/**,**/dto/**,**/entity/**,**/models/**,**/repository/**,**/*$*Builder*,**/BootApplication*' \
-                || echo "::warning title=SonarCloud Failed::SonarCloud analysis failed for backend."
+                -Dsonar.coverage.exclusions='**/configuration/**,**/exception/**,**/dto/**,**/entity/**,**/models/**,**/repository/**,**/*$*Builder*,**/BootApplication*'
             fi
           triggers: |
             ${{ github.event_name == 'pull_request' && 'backend/' || '' }}
@@ -59,8 +58,7 @@ jobs:
                 -Dsonar.projectKey=forest-client-legacy \
                 -Dsonar.coverage.jacoco.xmlReportPaths=target/coverage-reports/merged-test-report/jacoco.xml \
                 -Dsonar.java.checkstyle.reportPaths=target/checkstyle-result.xml \
-                -Dsonar.coverage.exclusions='**/configuration/**,**/exception/**,**/dto/**,**/entity/**,**/repository/**,**/*$*Builder*,**/LegacyApplication***/ApplicationConstants*' \
-                || echo "::warning title=SonarCloud Failed::SonarCloud analysis failed for legacy."
+                -Dsonar.coverage.exclusions='**/configuration/**,**/exception/**,**/dto/**,**/entity/**,**/repository/**,**/*$*Builder*,**/LegacyApplication***/ApplicationConstants*'
             fi
           triggers: |
             ${{ github.event_name == 'pull_request' && 'legacy/src/' || '' }}
@@ -87,8 +85,7 @@ jobs:
                 -Dsonar.projectKey=nr-forest-client_processor \
                 -Dsonar.coverage.jacoco.xmlReportPaths=target/coverage-reports/merged-test-report/jacoco.xml \
                 -Dsonar.java.checkstyle.reportPaths=target/checkstyle-result.xml \
-                -Dsonar.coverage.exclusions='**/configuration/**,**/dto/**,**/exception/**,**/entity/**,**/repository/**,**/*$*Builder*,**/ProcessApplication***/ApplicationConstant*' \
-                || echo "::warning title=SonarCloud Failed::SonarCloud analysis failed for processor."
+                -Dsonar.coverage.exclusions='**/configuration/**,**/dto/**,**/exception/**,**/entity/**,**/repository/**,**/*$*Builder*,**/ProcessApplication***/ApplicationConstant*'
             fi
           triggers: |
             ${{ github.event_name == 'pull_request' && 'processor/' || '' }}
@@ -113,8 +110,7 @@ jobs:
                 -Dsonar.projectKey=bcgov_nr-forest-client-api \
                 -Dsonar.coverage.jacoco.xmlReportPaths=target/coverage-reports/merged-test-report/jacoco.xml \
                 -Dsonar.java.checkstyle.reportPaths=target/checkstyle-result.xml \
-                -Dsonar.coverage.exclusions='**/configuration/**,**/exception/**,**/dto/**,**/entity/**,**/repository/**,**/*$*Builder*,**/Application*' \
-                || echo "::warning title=SonarCloud Failed::SonarCloud analysis failed for api."
+                -Dsonar.coverage.exclusions='**/configuration/**,**/exception/**,**/dto/**,**/entity/**,**/repository/**,**/*$*Builder*,**/Application*'
             fi
           triggers: |
             ${{ github.event_name == 'pull_request' && 'api/' || '' }}
@@ -122,22 +118,16 @@ jobs:
             ${{ github.event_name == 'pull_request' && '.github/workflows/reusable-tests-be.yml' || '' }}
 
       - name: Archive CycloneDX
-        continue-on-error: true
         if: steps.backend.outputs.triggered == 'true' || steps.legacy.outputs.triggered == 'true' || steps.processor.outputs.triggered == 'true' || steps.api.outputs.triggered == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cyclone-backend
-          path: |
-            backend/target/classes/META-INF/sbom/application.cdx.json
-            legacy/target/classes/META-INF/sbom/application.cdx.json
-            processor/target/classes/META-INF/sbom/application.cdx.json
-            api/target/classes/META-INF/sbom/application.cdx.json
-          if-no-files-found: ignore
+          path: "*/target/classes/META-INF/sbom/application.cdx.json"
+          if-no-files-found: error
           retention-days: 5
 
       - name: Publish Test Report
         uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6
-        continue-on-error: true
         if: github.event_name == 'pull_request' && (success() || failure()) && (steps.backend.outputs.triggered == 'true' || steps.legacy.outputs.triggered == 'true' || steps.processor.outputs.triggered == 'true' || steps.api.outputs.triggered == 'true')
         with:
           report_paths: "{backend,legacy,processor,api}/target/**/TEST-*.xml"
@@ -148,7 +138,6 @@ jobs:
 
       - name: Add coverage to PR
         id: jacoco
-        continue-on-error: true
         if: github.event_name == 'pull_request' && (steps.backend.outputs.triggered == 'true' || steps.legacy.outputs.triggered == 'true' || steps.processor.outputs.triggered == 'true' || steps.api.outputs.triggered == 'true')
         uses: madrapps/jacoco-report@e51ce1f46f7f8b5331593f935e59cbaf44b84920 # v1.8.0
         with:
