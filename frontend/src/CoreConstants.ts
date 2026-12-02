@@ -19,8 +19,10 @@ export const appVersion: string = version;
 export const keycloakAuthority: string = checkEnv("VITE_KEYCLOAK_URL");
 export const keycloakClientId: string = checkEnv("VITE_KEYCLOAK_CLIENT_ID");
 export const zone: string = checkEnv("VITE_ZONE");
+// Build-time only: never read from localStorage, so mock auth cannot be
+// switched on in production by a user.
 export const mockAuthEnabled: boolean =
-  `${checkEnv("VITE_MOCK_AUTH")}`.toLowerCase() === "true";
+  `${import.meta.env.VITE_MOCK_AUTH}`.toLowerCase() === "true";
 
 export const oidcConfig = {
   authority: keycloakAuthority,

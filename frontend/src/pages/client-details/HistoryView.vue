@@ -188,7 +188,6 @@ const getReasonForColumn = (
   columnName: string
 ): string | null => {
   const possibleActionCodes = fieldActionMap[columnName];
-  console.log(possibleActionCodes, historyLog, columnName);
   if (!possibleActionCodes || !historyLog.reasons || historyLog.reasons.length === 0) {
     return null;
   }

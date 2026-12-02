@@ -1,9 +1,6 @@
 {
 	auto_https off
-	admin 0.0.0.0:3001
-  servers {
-    metrics
-  }
+	admin off
 }
 
 :3000 {	

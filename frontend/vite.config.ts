@@ -128,7 +128,13 @@ export default defineConfig(async ({ command, mode }) => {
           : undefined,
     },
     build: {
-      sourcemap: true,
+      // Source maps only for non-production builds and instrumented/test runs
+      // (Cypress, coverage). Production bundles must not ship .map files.
+      sourcemap:
+        mode !== "production" ||
+        process.env.VITE_COVERAGE === "true" ||
+        process.env.VITE_MODE === "test" ||
+        process.env.VITE_NODE_ENV === "test",
       cssMinify: "esbuild",
     },
     server: serverConfig,
