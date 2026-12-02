@@ -17,9 +17,14 @@ import { escapeRegExp } from "./form";
 
 /** Cypress fixtures, shared with the frontend suite; resolved from this file. */
 export const FIXTURES_DIR = path.resolve(__dirname, "../../../frontend/cypress/fixtures");
+/** Wiremock response bodies the local stub server serves (frontend/stub/__files). */
+export const STUB_FILES_DIR = path.resolve(__dirname, "../../../frontend/stub/__files");
 
 const readFixture = (name: string): unknown =>
   JSON.parse(readFileSync(path.join(FIXTURES_DIR, name), "utf8"));
+
+const readStubFile = (name: string): unknown =>
+  JSON.parse(readFileSync(path.join(STUB_FILES_DIR, name), "utf8"));
 
 /** Reads a JSON fixture (e.g. testdata/contactBaseData.json) relative to the fixtures dir. */
 export const readFixtureJson = <T = unknown>(name: string): T => readFixture(name) as T;
@@ -45,9 +50,13 @@ export interface Stub {
   headers?: Record<string, string>;
   body?: unknown;
   delayMs?: number;
+  /** Extra request filter (e.g. "has no page param"); unmatched requests fall through. */
+  when?: (url: URL) => boolean;
+  /** Dynamic reply computed from the request; takes precedence over the static fields. */
+  reply?: (url: URL) => Reply;
 }
 
-interface Reply {
+export interface Reply {
   status?: number;
   headers?: Record<string, string>;
   body?: unknown;
@@ -66,7 +75,8 @@ export const globToRegExp = (glob: string): RegExp => {
 const lowerKeys = (headers: Record<string, string> = {}): Record<string, string> =>
   Object.fromEntries(Object.entries(headers).map(([key, value]) => [key.toLowerCase(), value]));
 
-const resolveReply = (stub: Stub): Reply => {
+const resolveReply = (stub: Stub, url: URL): Reply => {
+  if (stub.reply) return stub.reply(url);
   if (stub.response) {
     const fixture = readFixture(stub.response) as { statusCode?: number; headers?: Record<string, string>; body?: unknown };
     return { status: fixture.statusCode, headers: fixture.headers, body: fixture.body };
@@ -92,20 +102,65 @@ const fulfill = async (route: Route, reply: Reply): Promise<void> => {
   });
 };
 
-const hits = new WeakMap<Page, Set<string>>();
+/** What a stub saw last: the request URL/method/body and the reply it sent. */
+export interface LastHit {
+  url: string;
+  method: string;
+  postData: string | null;
+  status: number;
+  body: unknown;
+}
 
-const markHit = (page: Page, alias: string): void => {
-  const seen = hits.get(page) ?? new Set<string>();
-  seen.add(alias);
-  hits.set(page, seen);
+interface HitRecord {
+  count: number;
+  last?: LastHit;
+}
+
+/** Per-page request registry: the api-mocks equivalent of cy.intercept counters and aliases. */
+const hits = new WeakMap<Page, Map<string, HitRecord>>();
+
+const recordHit = (page: Page, alias: string, hit: LastHit): void => {
+  const byAlias = hits.get(page) ?? new Map<string, HitRecord>();
+  const record = byAlias.get(alias) ?? { count: 0 };
+  record.count += 1;
+  record.last = hit;
+  byAlias.set(alias, record);
+  hits.set(page, byAlias);
 };
+
+const normalizeAlias = (alias: string): string => alias.replace(/^@/, "");
+
+/** Number of requests answered by the alias so far. */
+export const hitCount = (page: Page, alias: string): number =>
+  hits.get(page)?.get(normalizeAlias(alias))?.count ?? 0;
+
+/** Last request/response seen by the alias (undefined before the first hit). */
+export const lastHit = (page: Page, alias: string): LastHit | undefined =>
+  hits.get(page)?.get(normalizeAlias(alias))?.last;
 
 /** Port of cy.wait("@alias"): resolves once the aliased stub has answered a request. */
 export const waitForAlias = async (page: Page, alias: string, timeout = 30_000): Promise<void> => {
-  const name = alias.replace(/^@/, "");
   await expect
-    .poll(() => hits.get(page)?.has(name) ?? false, { timeout, message: `alias @${name} was never hit` })
+    .poll(() => hitCount(page, alias) > 0, { timeout, message: `alias @${normalizeAlias(alias)} was never hit` })
     .toBe(true);
+};
+
+/**
+ * Bounded wait for an exact request count (replaces Cypress `cy.wrap(counter).should('eq', n)`).
+ * Polls, so it passes as soon as the count settles and fails after `timeout`.
+ */
+export const waitForHitCount = async (
+  page: Page,
+  alias: string,
+  count: number,
+  timeout = 10_000,
+): Promise<void> => {
+  await expect
+    .poll(() => hitCount(page, alias), {
+      timeout,
+      message: `alias @${normalizeAlias(alias)} expected ${count} hit(s)`,
+    })
+    .toBe(count);
 };
 
 const catchAllInstalled = new WeakSet<Page>();
@@ -128,9 +183,19 @@ export const installStub = async (page: Page, stub: Stub): Promise<void> => {
   await page.route(
     (url) => pattern.test(url.href),
     async (route) => {
-      if (stub.method && route.request().method() !== stub.method) return route.fallback();
-      markHit(page, stub.alias);
-      return fulfill(route, resolveReply(stub));
+      const request = route.request();
+      const url = new URL(request.url());
+      if (stub.method && request.method() !== stub.method) return route.fallback();
+      if (stub.when && !stub.when(url)) return route.fallback();
+      const reply = resolveReply(stub, url);
+      recordHit(page, stub.alias, {
+        url: request.url(),
+        method: request.method(),
+        postData: request.postData(),
+        status: reply.status ?? 200,
+        body: reply.body,
+      });
+      return fulfill(route, reply);
     },
   );
 };
@@ -209,10 +274,84 @@ const STAFF_FORM_SUBMISSION: Stub[] = [
   { alias: "doMatch", method: "POST", url: "**/api/clients/matches", status: 204 },
 ];
 
+/**
+ * Mirrors frontend/stub/mappings/client_search.json: keyword "error" -> 404, "empty" -> [],
+ * predictive (no page param) -> the CAR/generic list, paged -> response-client-search-page<N>.
+ */
+const searchReply = (url: URL): Reply => {
+  const keyword = url.searchParams.get("keyword") ?? "";
+  if (/error/.test(keyword)) {
+    return { status: 404, headers: { "x-total-count": "0" }, body: "Page not found", delayMs: 500 };
+  }
+  if (/empty/.test(keyword)) {
+    return { status: 200, headers: { "x-total-count": "0" }, body: [] };
+  }
+  if (url.searchParams.has("page")) {
+    const page = Math.min(Number(url.searchParams.get("page")) || 0, 2);
+    return {
+      status: 200,
+      headers: { "x-total-count": "30" },
+      body: readStubFile(`response-client-search-page${page}.json`),
+    };
+  }
+  const file = /car/i.test(keyword) ? "response-client-search-keyword-CAR.json" : "response-client-search.json";
+  return { status: 200, body: readStubFile(file) };
+};
+
+const CLIENT_SEARCH: Stub[] = [
+  {
+    alias: "predictiveSearch",
+    method: "GET",
+    url: "**/api/clients/search",
+    when: (url) => !url.searchParams.has("page"),
+    reply: searchReply,
+  },
+  {
+    alias: "basicSearch",
+    method: "GET",
+    url: "**/api/clients/search",
+    when: (url) => url.searchParams.has("page"),
+    reply: searchReply,
+  },
+  {
+    alias: "advancedSearch",
+    method: "POST",
+    url: "**/api/clients/advanced-search",
+    reply: () => ({ status: 200, headers: { "x-total-count": "30" }, body: readStubFile("response-client-search-page0.json") }),
+  },
+  { alias: "getClientUsers", method: "GET", url: "**/api/clients/client-users", fixture: "clientUsers-autocomplete.json" },
+  // Code lists the advanced-search modal renders its multi-selects from (no items, no field).
+  { alias: "getIdentificationTypesLegacy", method: "GET", url: "**/api/codes/identification-types/legacy", fixture: "legacyIdentificationTypes.json" },
+  { alias: "getClientTypesLegacy", method: "GET", url: "**/api/codes/client-types/legacy", fixture: "legacyClientTypes.json" },
+  { alias: "getClientStatuses", method: "GET", url: "**/api/codes/client-statuses", fixture: "clientStatuses.json" },
+];
+
+const SUBMISSION_REVIEW: Stub[] = [
+  {
+    alias: "loadSubmissions",
+    method: "GET",
+    url: "**/api/clients/submissions",
+    body: [
+      {
+        id: "1d676db1-7b48-4ed3-bdd3-10718bb39c5b",
+        requestType: "Review new client",
+        name: "Test Case",
+        clientType: "Corporation",
+        submittedAt: "2024-07-24 15:27:12",
+        status: "New",
+        user: "Test User",
+        district: "DCC - Cariboo-Chilcotin Natural Resource District",
+      },
+    ],
+  },
+];
+
 export const PRESETS: Record<string, Stub[]> = {
   "BCeID form": BCEID_FORM,
   "BCSC form": BCSC_FORM,
   "staff form submission": STAFF_FORM_SUBMISSION,
+  "client search": CLIENT_SEARCH,
+  "submission review": SUBMISSION_REVIEW,
 };
 
 /** Installs the catch-all, then the named preset (later stubs win over the catch-all). */
