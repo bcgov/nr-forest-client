@@ -31,6 +31,7 @@ import Close16 from "@carbon/icons-vue/es/close/16";
 import TaskAdd16 from "@carbon/icons-vue/es/task--add/16";
 // @ts-ignore
 import Search16 from "@carbon/icons-vue/es/search--locate/16"
+import ThemeToggleComponent from "@/components/ThemeToggleComponent.vue";
 import { adminEmail, formatDate, getObfuscatedEmailLink } from "@/services/ForestClientService";
 
 const envPrefix = "openshift-";
@@ -158,6 +159,11 @@ const currentDate = new Date();
     </cds-header-name>
     
     <div class="heading-buttons">
+    <theme-toggle-component
+      v-if="!$route.meta.profile"
+      button-id="theme-toggle-btn"
+      data-id="theme-toggle-btn"
+    />
     <cds-button
     v-if="!$route.meta.profile"
       id="help-btn"
@@ -190,6 +196,13 @@ const currentDate = new Date();
         <Logout20 slot="icon" />
       </template>
     </cds-button>
+    </div>
+
+    <div v-if="$route.meta.profile" class="theme-toggle-header-action">
+      <theme-toggle-component
+        button-id="theme-toggle-action"
+        data-id="theme-toggle-action"
+      />
     </div>
 
     <cds-header-global-action

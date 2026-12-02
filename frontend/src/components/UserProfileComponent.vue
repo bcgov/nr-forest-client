@@ -64,7 +64,7 @@ svg {
 }
 
 .color-blue {
-  fill: #0073E6;
+  fill: var(--cds-link-primary);
 }
 
 .avatar-text {
