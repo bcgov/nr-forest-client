@@ -11,6 +11,8 @@ export interface MockUserOptions {
   [key: string]: unknown;
 }
 
+const ENDED_FLAG = "nr-fc:e2e-session-ended";
+
 const randomHex = (length: number): string =>
   Array.from({ length }, () => Math.floor(Math.random() * 16).toString(16)).join("");
 
@@ -63,10 +65,30 @@ export const seedMockSession = async (
   const oidcUserKey = `nr-fc:oidc:user:${authority}:${clientId}`;
 
   await page.addInitScript(
-    ({ key, value }) => {
+    ({ key, value, ended }) => {
+      // Skipped once endMockSession() has marked the session as ended.
+      if (window.sessionStorage.getItem(ended)) return;
       window.sessionStorage.setItem(key, JSON.stringify(value));
       window.sessionStorage.setItem("nr-fc:mock-user", JSON.stringify(value));
     },
-    { key: oidcUserKey, value: user },
+    { key: oidcUserKey, value: user, ended: ENDED_FLAG },
   );
+  // A re-login in an already-open page must clear the ended marker too.
+  await page.evaluate((flag) => window.sessionStorage.removeItem(flag), ENDED_FLAG).catch(() => undefined);
+};
+
+/**
+ * Port of cy.logout(): drops the mock session, expires the idToken cookie and
+ * reloads. Init scripts survive reloads, so the ended flag stops re-seeding.
+ */
+export const endMockSession = async (page: Page): Promise<void> => {
+  await page.evaluate((flag) => {
+    window.sessionStorage.removeItem("nr-fc:mock-user");
+    Object.keys(window.sessionStorage)
+      .filter((key) => key.startsWith("nr-fc:oidc:"))
+      .forEach((key) => window.sessionStorage.removeItem(key));
+    window.sessionStorage.setItem(flag, "1");
+  }, ENDED_FLAG);
+  await page.context().clearCookies({ name: "idToken" });
+  await page.reload();
 };

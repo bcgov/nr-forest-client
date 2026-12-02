@@ -27,7 +27,7 @@ Given(
       provider,
       given_name: "James",
       family_name: "Baxter",
-      "cognito:groups": roles.length ? roles : undefined,
+      "cognito:groups": roles,
     } as any);
   },
 );
@@ -63,7 +63,8 @@ Given("the viewport is {int} x {int}", async ({ page }, width: number, height: n
 // ---------------------------------------------------------------------------
 
 Then("I should see text {string}", async ({ page }, text: string) => {
-  await expect(page.getByText(text)).toBeVisible();
+  // Cypress cy.contains() resolves the first match; mirror that.
+  await expect(page.getByText(text).first()).toBeVisible();
 });
 
 Then("I should not see text {string}", async ({ page }, text: string) => {
@@ -85,7 +86,7 @@ Then("I should see button {string}", async ({ page }, name: string) => {
 Then(
   "I should see an actionable notification {string}",
   async ({ page }, text: string) => {
-    await expect(page.locator("cds-actionable-notification")).toContainText(text);
+    await expect(page.locator("cds-actionable-notification").first()).toContainText(text);
   },
 );
 

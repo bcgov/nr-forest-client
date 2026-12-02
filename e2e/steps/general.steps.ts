@@ -35,3 +35,21 @@ Then(
 Then("I am a {string} user", async ({}, _userType: string) => {
   // Descriptive only (as in the Cypress step); the login comes from the @loginAs* tag.
 });
+
+// Selector-based assertions (Cypress `cy.get(selector).should(...)` parity).
+
+Then("I should see {string} contain {string}", async ({ page }, selector: string, text: string) => {
+  await expect(page.locator(selector).first()).toContainText(text, { timeout: 30_000 });
+});
+
+Then("I should see {string} visible", async ({ page }, selector: string) => {
+  await expect(page.locator(selector).first()).toBeVisible({ timeout: 30_000 });
+});
+
+Then("element {string} should exist", async ({ page }, selector: string) => {
+  await expect(page.locator(selector).first()).toBeAttached();
+});
+
+Then("element {string} should not exist", async ({ page }, selector: string) => {
+  await expect(page.locator(selector)).toHaveCount(0);
+});
