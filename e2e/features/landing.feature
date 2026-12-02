@@ -16,9 +16,10 @@ Feature: Check application login
     Then I cannot see "Log in with BC Services Card"
     Then I can read "Log in with IDIR"
     Then I visit "/landing?fd_to=&ref=individual"
-    Then I can read "Continue with"
-    Then I can read "BC Services Card app"
-    Then I can read "Test with username and password"
+    # SSO migration: ref=individual now redirects straight to BC Services Card (kc_idp_hint),
+    # replacing the Cognito hosted-UI texts "Continue with" / "BC Services Card app".
+    Then I wait for the text "BC Services Card Login" to appear
+    Then I wait for the text "Test with username and password" to appear
 
   Scenario: Try to log with IDIR
     Given I visit "/landing"

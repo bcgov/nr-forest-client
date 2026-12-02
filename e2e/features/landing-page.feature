@@ -17,3 +17,9 @@ Feature: Landing page (frontend)
       | ROLE_LOGIN    | true  |
     When I navigate to "/"
     Then I should see 4 "cds-button" elements
+
+  Scenario: Shows landing page with login options
+    When I navigate to "/"
+    Then I can read "Forests Client Management System"
+    And I can read "Create and manage client accounts"
+    And I should see button "Log in with IDIR"

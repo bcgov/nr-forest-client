@@ -10,7 +10,6 @@ To activate one: implement its steps under `e2e/steps/`, then move it to
 
 | Feature | Source spec | Status |
 | --- | --- | --- |
-| `landing-page.feature` | `LandingPage.cy.ts` | steps mostly present (`frontend-specs.steps.ts`) |
 | `unauthorized-access.feature` | `unauthorizedAccess.cy.ts` | steps mostly present; needs mock API harness |
 | `form-bceid.feature`, `form-bcsc.feature` | `FormBCeIDPage.cy.ts`, `FormBCSCPage.cy.ts` | steps missing |
 | `form-staff-page-submission.feature` | `FormStaffPageSubmission.cy.ts` | steps missing |

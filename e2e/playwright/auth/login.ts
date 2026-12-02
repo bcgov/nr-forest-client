@@ -290,3 +290,26 @@ export const loginBcsc = async (
     await expect(page.locator("[data-id='logout-btn']").first()).toBeVisible({ timeout: 30_000 });
   });
 };
+
+const LOGOUT_BUTTON = "[data-id='logout-btn']";
+
+export const isLoggedIn = async (page: Page, timeout = 0): Promise<boolean> =>
+  page
+    .locator(LOGOUT_BUTTON)
+    .first()
+    .isVisible({ timeout })
+    .catch(() => false);
+
+/**
+ * App logout through the UI (logout button, then the confirmation modal when one
+ * appears). The final provider-specific leg (D-010) is left to the app.
+ */
+export const logOut = async (page: Page): Promise<void> => {
+  await page.locator(LOGOUT_BUTTON).first().click({ timeout: 30_000 });
+  const confirm = page.locator("cds-modal[open] cds-modal-footer-button", { hasText: "Logout" }).first();
+  if (await confirm.isVisible({ timeout: 5_000 }).catch(() => false)) {
+    await confirm.click({ timeout: 30_000 });
+  }
+  // The app leaves the authenticated area: the logout button must disappear.
+  await expect(page.locator(LOGOUT_BUTTON)).toHaveCount(0, { timeout: 30_000 });
+};

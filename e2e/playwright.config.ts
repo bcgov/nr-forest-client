@@ -31,11 +31,6 @@ export default defineConfig({
   },
   projects: [
     {
-      name: "chromium",
-      testDir: "./tests",
-      use: { ...devices["Desktop Chrome"] },
-    },
-    {
       name: "bdd",
       testDir: bddTestDir,
       use: { ...devices["Desktop Chrome"] },
