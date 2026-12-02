@@ -8,11 +8,15 @@ Cypress `it()` counts; never drop scenarios when finishing them.
 To activate one: implement its steps under `e2e/steps/`, then move it to
 `e2e/features/`.
 
+Activated (moved to `features/`, all Cypress `it()`s passing locally):
+`unauthorized-access.feature` (7), `form-bceid.feature` (6),
+`form-bcsc.feature` (7), `form-staff-page-submission.feature` (3).
+
+Route stubs for `/api/**` live in `playwright/helpers/api-mocks.ts` (presets
+mirror the Cypress `cy.intercept` lists; unstubbed calls get an empty 200).
+
 | Feature | Source spec | Status |
 | --- | --- | --- |
-| `unauthorized-access.feature` | `unauthorizedAccess.cy.ts` | steps mostly present; needs mock API harness |
-| `form-bceid.feature`, `form-bcsc.feature` | `FormBCeIDPage.cy.ts`, `FormBCSCPage.cy.ts` | steps missing |
-| `form-staff-page-submission.feature` | `FormStaffPageSubmission.cy.ts` | steps missing |
 | `search.feature` | `SearchPage.cy.ts` (partial) | steps missing; remaining scenarios to add |
 | `submission-review.feature` | `SubmissionReviewPage.cy.ts` | steps missing |
 | `form-staff-page.feature` | `FormStaffPage.cy.ts` | scaffold only (20 scenarios) |
