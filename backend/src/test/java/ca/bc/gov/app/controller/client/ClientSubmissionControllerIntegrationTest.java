@@ -536,7 +536,8 @@ class ClientSubmissionControllerIntegrationTest
           .expectBody(String.class)
           .consumeWith(result ->
               assertThat(result.getResponseBody())
-                  .contains("Invalid provider")
+                  .contains("An unexpected error occurred")
+                  .doesNotContain("Invalid provider")
           );
   }
 
