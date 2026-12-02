@@ -42,7 +42,7 @@ ca:
             - name: test
               secret: donttellanyonethisisasecret
         frontend:
-          url: http://localhost:1234
+          url: http://localhost:3000
         openData:
           sacBandUrl: http://127.0.0.1:11111/sac
           sacTribeUrl: http://127.0.0.1:11113/sac

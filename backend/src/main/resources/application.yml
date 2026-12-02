@@ -155,7 +155,9 @@ ca:
               # Empty (not absent) so binding succeeds; SecurityConfiguration fails fast when blank.
               secret: ${PROCESSOR_SERVICE_ACCOUNT_SECRET:}
         frontend:
-          url: ${FRONTEND_URL:*}
+          # No default: FRONTEND_URL is provided by the deployment. A "*" origin is never valid
+          # here because allowCredentials is true.
+          url: ${FRONTEND_URL}
           cors:
             headers:
               - x-requested-with
