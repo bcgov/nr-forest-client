@@ -14,16 +14,14 @@ export const addToLocalStorage = async (page: Page, key: string, value: unknown)
   );
 };
 
+/**
+ * Feature flags are read from localStorage (VITE_FEATURE_FLAGS) before the build
+ * env (src/CoreConstants.ts), so an init script sets them exactly like the Cypress
+ * `cy.addToLocalStorage` did. Editing /data/params.js instead breaks on the dev
+ * server, which serves that file empty.
+ */
 export const setFeatureFlags = async (page: Page, flags: Record<string, boolean>) => {
-  await page.route("**/data/params.js", async (route) => {
-    const response = await route.fetch();
-    let body = await response.text();
-    body = body.replace(
-      /window\.localStorage\.setItem\("VITE_FEATURE_FLAGS",\s*'[^']*'\);?/,
-      `window.localStorage.setItem("VITE_FEATURE_FLAGS",'${JSON.stringify(flags)}');`,
-    );
-    await route.fulfill({ response, body, contentType: "application/javascript" });
-  });
+  await addToLocalStorage(page, "VITE_FEATURE_FLAGS", flags);
 };
 
 /** Port of cy.fillFormEntry (Carbon cds-text-input/textarea inside shadow DOM). */

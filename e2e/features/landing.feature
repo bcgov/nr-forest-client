@@ -2,6 +2,12 @@ Feature: Check application login
 
   This validate the possibility of login with any kind of provider
 
+  # Cypress ran with VITE_FEATURE_FLAGS={} (test:e2e); the dev .env enables the dev
+  # login buttons, so the flags are pinned off here.
+  Background:
+    Given feature flags are set to:
+      | flag | value |
+
   Scenario: Try to log with BCeID
     Given I visit "/landing"
     Then I can read "Client Management System"
@@ -10,6 +16,8 @@ Feature: Check application login
     Then I visit "/landing?fd_to=&ref=external"
     Then I can read "Log in with"
 
+  # Real BC Services Card SSO page: needs the deployed SSO (see e2e/README.md).
+  @sso
   Scenario: Try to log with BCSC
     Given I visit "/landing"
     Then I can read "Client Management System"
