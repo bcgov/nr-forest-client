@@ -51,10 +51,9 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         name: Upload Cypress Screenshots with error
-        continue-on-error: true
-        if: failure()
+        if: failure() && hashFiles('frontend/cypress/screenshots/**') != ''
         with:
           name: cypress-screenshots
           path: frontend/cypress/screenshots
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 7
