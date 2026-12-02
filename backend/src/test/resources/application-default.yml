@@ -1,3 +1,12 @@
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: https://test.loginproxy.gov.bc.ca/auth/realms/standard
+          jwk-set-uri: https://test.loginproxy.gov.bc.ca/auth/realms/standard/protocol/openid-connect/certs
+          client-id: test-client-id
+
 server:
   error:
     whitelabel:

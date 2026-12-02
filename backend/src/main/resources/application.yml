@@ -16,9 +16,11 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          issuer-uri: ${KEYCLOAK_ISSUER_URI:https://test.loginproxy.gov.bc.ca/auth/realms/standard}
-          jwk-set-uri: ${KEYCLOAK_ISSUER_URI:https://test.loginproxy.gov.bc.ca/auth/realms/standard}/protocol/openid-connect/certs
-          client-id: ${KEYCLOAK_CLIENT_ID:client-forest-client-management-6732}
+          # No defaults: KEYCLOAK_ISSUER_URI and KEYCLOAK_CLIENT_ID must be provided by the
+          # deployment (or test/dev profile config). Startup fails fast when they are absent.
+          issuer-uri: ${KEYCLOAK_ISSUER_URI}
+          jwk-set-uri: ${KEYCLOAK_ISSUER_URI}/protocol/openid-connect/certs
+          client-id: ${KEYCLOAK_CLIENT_ID}
   r2dbc:
     url: r2dbc:postgresql://${ca.bc.gov.nrs.postgres.host}/${ca.bc.gov.nrs.postgres.database}
     username: ${ca.bc.gov.nrs.postgres.username}
