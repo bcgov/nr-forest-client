@@ -17,7 +17,7 @@ mirror the Cypress `cy.intercept` lists; unstubbed calls get an empty 200).
 
 | Feature | Source spec | Status |
 | --- | --- | --- |
-| `search.feature` | `SearchPage.cy.ts` (partial) | steps missing; remaining scenarios to add |
+| `search.feature` | `SearchPage.cy.ts` (35 effective tests) | steps in `steps/search.steps.ts`; 33 pass locally, 2 advanced-search scenarios fail at the `#userId`/`#clientIdType` multi-select helpers (see batch notes) |
 | `submission-review.feature` | `SubmissionReviewPage.cy.ts` | steps missing |
 | `form-staff-page.feature` | `FormStaffPage.cy.ts` | scaffold only (20 scenarios) |
 | `form-staff-page-fuzzy.feature` | `FormStaffPageFuzzy.cy.ts` | scaffold only (54 scenarios) |
