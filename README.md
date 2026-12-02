@@ -125,11 +125,11 @@ flowchart TD
 
     LEGACY -->|Query / Sync Records| ORACLE
 
-    PROC -->|Poll Submissions (#1)| PG
-    PROC -->|Verify Duplicates (#2)| LEGACY
-    PROC -->|Auto-Approve (#4)| PG
-    PROC -->|Persist Approved (#10)| LEGACY
-    PROC -->|Trigger Emails (#5, #8, #9)| BE
+    PROC -->|"Poll Submissions (#1)"| PG
+    PROC -->|"Verify Duplicates (#2)"| LEGACY
+    PROC -->|"Auto-Approve (#4)"| PG
+    PROC -->|"Persist Approved (#10)"| LEGACY
+    PROC -->|"Trigger Emails (#5, #8, #9)"| BE
 ```
 
 ---
