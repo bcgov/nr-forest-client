@@ -2,6 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 import { defineBddConfig } from "playwright-bdd";
 import * as dotenv from "dotenv";
 
+import { credentials } from "./playwright/env";
+
 dotenv.config();
 
 const baseURL =
@@ -9,6 +11,31 @@ const baseURL =
   process.env.CYPRESS_baseUrl ??
   process.env.E2E_BASE_URL ??
   "http://localhost:3000";
+
+const isLocalBaseUrl = /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(baseURL);
+
+/**
+ * Scenarios that cannot run in this context are excluded (skipped, not failed):
+ * - @sso: drives the real Keycloak/BC Services Card page, so it needs a deployed env.
+ * - @loginAs<Kind>: real SSO logins; need the kind's credentials and a deployed env.
+ */
+const creds = credentials();
+const LOGIN_TAGS: Record<string, { username?: string; password?: string }> = {
+  "@loginAsEditor": creds.editor,
+  "@loginAsAdmin": creds.admin,
+  "@loginAsViewer": creds.viewer,
+  "@loginAsBCeID": creds.bceid,
+  "@loginAsBCSC": creds.bcsc,
+};
+const skipTags = [
+  ...(isLocalBaseUrl ? ["@sso"] : []),
+  ...Object.entries(LOGIN_TAGS)
+    .filter(([, c]) => isLocalBaseUrl || !c.username || !c.password)
+    .map(([tag]) => tag),
+];
+const grepInvert = skipTags.length
+  ? new RegExp(skipTags.map((tag) => tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"))
+  : undefined;
 
 const bddTestDir = defineBddConfig({
   features: "features/**/*.feature",
@@ -33,6 +60,7 @@ export default defineConfig({
     {
       name: "bdd",
       testDir: bddTestDir,
+      grepInvert,
       use: { ...devices["Desktop Chrome"] },
     },
   ],
