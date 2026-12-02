@@ -3,8 +3,12 @@ Feature: BCSC Form
   # Ported from frontend/cypress/e2e/pages/FormBCSCPage.cy.ts
 
   Background:
-    Given API mocks for BCSC form are configured
-    And I am logged in as "BCSC" user "uattest@gov.bc.ca" with provider "ca.bc.gov.flnr.fam.dev"
+    Given API mocks for "BCSC form" are configured
+    When I navigate to "/"
+    Then I should see "#landing-title" contain "Forests Client Management System"
+    And I should see "#landing-subtitle" contain "Create and manage client accounts"
+    Given I am logged in as "BCSC" user "uattest@gov.bc.ca" with provider "ca.bc.gov.flnr.fam.dev"
+    When I navigate to "/"
     And I wait for "@getDistricts"
 
   Scenario: Should submit the form with the required information
