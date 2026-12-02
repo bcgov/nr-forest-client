@@ -22,9 +22,12 @@ export default defineConfig({
   reporter: [["html", { open: "never" }], ["github"]],
   use: {
     baseURL,
-    trace: "on-first-retry",
+    // Public repo: CI artifacts are downloadable by any GitHub user. Traces record
+    // request headers/tokens and videos capture typed MFA codes, so keep both off in
+    // CI; they stay available for local debugging.
+    trace: process.env.CI ? "off" : "on-first-retry",
     screenshot: "only-on-failure",
-    video: "retain-on-failure",
+    video: process.env.CI ? "off" : "retain-on-failure",
   },
   projects: [
     {
