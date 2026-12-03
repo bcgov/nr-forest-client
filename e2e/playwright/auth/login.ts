@@ -23,6 +23,13 @@ const MFA_FAILED_MESSAGE =
 const MFA_STUCK_MESSAGE =
   "Entra MFA stage not recognised within 30 s: no verification-code field, alternate-method control, rejection or app redirect appeared.";
 
+class RetryableMfaError extends Error {
+  constructor(message = MFA_FAILED_MESSAGE) {
+    super(message);
+    this.name = "RetryableMfaError";
+  }
+}
+
 export interface LoginCredentials {
   username: string;
   password: string;
@@ -43,7 +50,7 @@ const assertNoEntraError = async (page: Page): Promise<void> => {
     throw new Error(REJECTED_MESSAGE);
   }
   if (await page.getByText(MFA_FAILURE).first().isVisible().catch(() => false)) {
-    throw new Error(MFA_FAILED_MESSAGE);
+    throw new RetryableMfaError(MFA_FAILED_MESSAGE);
   }
 };
 
@@ -74,8 +81,10 @@ const completeTotpChallenge = async (page: Page, secret: string | undefined): Pr
       stage = "code";
     } else if (await useCode.isVisible().catch(() => false)) {
       stage = "use-code";
+    } else if (await otherWay.isVisible().catch(() => false)) {
+      stage = "other";
     } else {
-      throw new Error(MFA_FAILED_MESSAGE);
+      throw new RetryableMfaError(MFA_FAILED_MESSAGE);
     }
   }
   if (stage === "done") {
@@ -161,40 +170,63 @@ export const loginIdir = async (
   { username, password, totpSecret }: LoginCredentials,
   landing = "/",
 ): Promise<void> => {
-  await reached("landing page", async () => {
-    await page.goto(landing, { timeout: 30_000 });
-    await expect(page.getByRole("button", { name: "Log in with IDIR" })).toBeVisible({
-      timeout: 30_000,
-    });
-  });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      await reached("landing page", async () => {
+        await page.goto(landing, { timeout: 30_000 });
+        await expect(page.getByRole("button", { name: "Log in with IDIR" })).toBeVisible({
+          timeout: 30_000,
+        });
+      });
 
-  await reached("IDIR: start login", async () => {
-    await page.getByRole("button", { name: "Log in with IDIR" }).click();
-    await page.waitForURL(SSO_URL, { timeout: 60_000 });
-  });
+      await reached("IDIR: start login", async () => {
+        await page.getByRole("button", { name: "Log in with IDIR" }).click();
+        await page.waitForURL(SSO_URL, { timeout: 60_000 });
+      });
 
-  await chooseFromKeycloakChooser(page, /IDIR/i, "IDIR");
+      await chooseFromKeycloakChooser(page, /IDIR/i, "IDIR");
 
-  await reached("IDIR: loginfmt submitted", async () => {
-    await fillSecret(page.locator('input[name="loginfmt"], input[type="email"]').first(), username);
-    await page.locator('input[type="submit"], button[type="submit"]').first().click({ timeout: 30_000 });
-    await assertNoEntraError(page);
-  });
+      await reached("IDIR: loginfmt submitted", async () => {
+        await fillSecret(
+          page.locator('input[name="loginfmt"], input[type="email"]').first(),
+          username,
+        );
+        await page.locator('input[type="submit"], button[type="submit"]').first().click({
+          timeout: 30_000,
+        });
+        await assertNoEntraError(page);
+      });
 
-  await reached("IDIR: passwd submitted", async () => {
-    await fillSecret(page.locator('input[name="passwd"], input[type="password"]').first(), password);
-    await page.locator('input[type="submit"], button[type="submit"]').first().click({ timeout: 30_000 });
-  });
+      await reached("IDIR: passwd submitted", async () => {
+        await fillSecret(
+          page.locator('input[name="passwd"], input[type="password"]').first(),
+          password,
+        );
+        await page.locator('input[type="submit"], button[type="submit"]').first().click({
+          timeout: 30_000,
+        });
+      });
 
-  await completeTotpChallenge(page, totpSecret);
-  await reached("IDIR: post-MFA prompts", async () => {
-    await finishPostMfaPrompts(page, username, (p) => STAFF_APP_PATH.test(p));
-  });
+      await completeTotpChallenge(page, totpSecret);
+      await reached("IDIR: post-MFA prompts", async () => {
+        await finishPostMfaPrompts(page, username, (p) => STAFF_APP_PATH.test(p));
+      });
 
-  await reached("app redirect / logged in", async () => {
-    await page.waitForURL((url) => STAFF_APP_PATH.test(url.pathname), { timeout: 60_000 });
-    await expect(page.locator("[data-id='logout-btn']").first()).toBeVisible({ timeout: 30_000 });
-  });
+      await reached("app redirect / logged in", async () => {
+        await page.waitForURL((url) => STAFF_APP_PATH.test(url.pathname), { timeout: 60_000 });
+        await expect(logoutControl(page).first()).toBeVisible({ timeout: 30_000 });
+      });
+      return;
+    } catch (error) {
+      if (error instanceof RetryableMfaError && attempt === 0) {
+        warn(
+          `IDIR MFA failed with no recovery control; retrying whole sign-in once from landing (attempt ${attempt + 1}/2).`,
+        );
+        continue;
+      }
+      throw error;
+    }
+  }
 };
 
 const EXTERNAL_APP_PATH = /\/(new-client-bcsc|new-client|dashboard|search|clients)/;
@@ -223,7 +255,7 @@ export const loginBceid = async (
 
   await reached("app redirect / logged in", async () => {
     await page.waitForURL((url) => EXTERNAL_APP_PATH.test(url.pathname), { timeout: 60_000 });
-    await expect(page.locator("[data-id='logout-btn']").first()).toBeVisible({ timeout: 30_000 });
+    await expect(logoutControl(page).first()).toBeVisible({ timeout: 30_000 });
   });
 };
 
@@ -287,29 +319,36 @@ export const loginBcsc = async (
       await page.waitForTimeout(1000);
     }
     await page.waitForURL((url) => EXTERNAL_APP_PATH.test(url.pathname), { timeout: 30_000 });
-    await expect(page.locator("[data-id='logout-btn']").first()).toBeVisible({ timeout: 30_000 });
+    await expect(logoutControl(page).first()).toBeVisible({ timeout: 30_000 });
   });
 };
 
-const LOGOUT_BUTTON = "[data-id='logout-btn']";
+/** Both staff (side-nav link) and external (header button) logout controls. */
+export function logoutControl(page: Page) {
+  return page
+    .locator("[data-id='logout-btn']")
+    .or(page.getByRole("link", { name: "Logout", exact: true }));
+}
 
 export const isLoggedIn = async (page: Page, timeout = 0): Promise<boolean> =>
-  page
-    .locator(LOGOUT_BUTTON)
+  logoutControl(page)
     .first()
     .isVisible({ timeout })
     .catch(() => false);
 
 /**
  * App logout through the UI (logout button, then the confirmation modal when one
- * appears). The final provider-specific leg (D-010) is left to the app.
+ * appears). Handles both header layouts. The final provider-specific leg (D-010)
+ * is left to the app.
  */
 export const logOut = async (page: Page): Promise<void> => {
-  await page.locator(LOGOUT_BUTTON).first().click({ timeout: 30_000 });
-  const confirm = page.locator("cds-modal[open] cds-modal-footer-button", { hasText: "Logout" }).first();
+  await logoutControl(page).first().click({ timeout: 30_000 });
+  const confirm = page
+    .locator("cds-modal[open] cds-modal-footer-button", { hasText: "Logout" })
+    .first();
   if (await confirm.isVisible({ timeout: 5_000 }).catch(() => false)) {
     await confirm.click({ timeout: 30_000 });
   }
-  // The app leaves the authenticated area: the logout button must disappear.
-  await expect(page.locator(LOGOUT_BUTTON)).toHaveCount(0, { timeout: 30_000 });
+  // The app leaves the authenticated area: the logout control must disappear.
+  await expect(logoutControl(page)).toHaveCount(0, { timeout: 30_000 });
 };
