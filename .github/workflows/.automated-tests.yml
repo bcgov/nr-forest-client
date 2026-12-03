@@ -36,6 +36,21 @@ jobs:
         with:
           node-version: 26
 
+      # Must run BEFORE npm ci: action-oc-runner re-checks out with `git clean -ffdx`,
+      # which deletes e2e/node_modules (and made `npx bddgen` fetch a rogue package).
+      - name: Wait for backend and legacy (Oracle chain)
+        uses: bcgov/action-oc-runner@111868d1fc50db0a40417ba321d865ef5c931bbd # v1.7.0
+        with:
+          oc_namespace: ${{ secrets.oc_namespace }}
+          oc_token: ${{ secrets.oc_token }}
+          oc_server: ${{ secrets.oc_server }}
+          command: |
+            PR=$(echo "${{ inputs.url }}" | sed -E 's|.*nr-forest-client-([0-9]+)-frontend.*|\1|')
+            NS=d2723f-dev
+            echo "Waiting for PR ${PR} workloads in ${NS}"
+            oc rollout status deploy/nr-forest-client-${PR}-backend -n ${NS} --timeout=600s
+            oc rollout status deploy/nr-forest-client-${PR}-legacy -n ${NS} --timeout=900s
+
       - name: Cache Playwright browsers
         uses: actions/cache@v6
         with:
@@ -64,19 +79,6 @@ jobs:
             echo "attempt $i: HTTP $code"; sleep 5
           done
           echo "::warning::App not returning 200 after 30 attempts; continuing anyway"
-
-      - name: Wait for backend and legacy (Oracle chain)
-        uses: bcgov/action-oc-runner@111868d1fc50db0a40417ba321d865ef5c931bbd # v1.7.0
-        with:
-          oc_namespace: ${{ secrets.oc_namespace }}
-          oc_token: ${{ secrets.oc_token }}
-          oc_server: ${{ secrets.oc_server }}
-          command: |
-            PR=$(echo "${{ inputs.url }}" | sed -E 's|.*nr-forest-client-([0-9]+)-frontend.*|\1|')
-            NS=d2723f-dev
-            echo "Waiting for PR ${PR} workloads in ${NS}"
-            oc rollout status deploy/nr-forest-client-${PR}-backend -n ${NS} --timeout=600s
-            oc rollout status deploy/nr-forest-client-${PR}-legacy -n ${NS} --timeout=900s
 
       - name: Run Playwright tests
         working-directory: e2e
