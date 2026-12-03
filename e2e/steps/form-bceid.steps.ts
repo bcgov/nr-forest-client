@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 import { fillById } from "../playwright/helpers/form";
 import { Then, When } from "./fixtures";
@@ -47,3 +47,32 @@ Then("the wizard steps should be arranged {word}", async ({ page }, orientation:
     `steps should advance along ${moving}`,
   ).toBe(true);
 });
+
+When(
+  "I skip this scenario when a known BCeID data blocker is present",
+  async ({ page }) => {
+    const inProgress = page.getByText(
+      "It looks like the client you're trying to create already has a submission in progress.",
+    );
+    const clientExists = page
+      .getByText("Client already exists")
+      .or(page.getByRole("button", { name: "Receive email and logout" }));
+
+    const deadline = Date.now() + 20_000;
+    while (Date.now() < deadline) {
+      if (await inProgress.first().isVisible().catch(() => false)) {
+        test.skip(
+          true,
+          "in-progress submission exists for the BCeID test identity; needs env data reset",
+        );
+      }
+      if (await clientExists.first().isVisible().catch(() => false)) {
+        test.skip(
+          true,
+          "BCeID test business already has a client number in this environment; needs env data reset or a dedicated test identity",
+        );
+      }
+      await page.waitForTimeout(500);
+    }
+  },
+);
