@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+
 import type { Page } from "@playwright/test";
 
 export interface MockUserOptions {
@@ -13,8 +15,9 @@ export interface MockUserOptions {
 
 const ENDED_FLAG = "nr-fc:e2e-session-ended";
 
+// crypto-grade randomness even though this is only a mock id (CodeQL: insecure randomness)
 const randomHex = (length: number): string =>
-  Array.from({ length }, () => Math.floor(Math.random() * 16).toString(16)).join("");
+  randomBytes(Math.ceil(length / 2)).toString("hex").slice(0, length);
 
 /**
  * Seeds an oidc-client-ts session in sessionStorage, mirroring the legacy
