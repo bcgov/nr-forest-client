@@ -48,7 +48,14 @@ export default defineConfig({
   workers: process.env.CI ? 2 : undefined,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  reporter: [["html", { open: "never" }], ["github"]],
+  reporter: [
+    ["html", { open: "never" }],
+    ["github"],
+    ["junit", { outputFile: "reports/playwright/junit.xml" }],
+    ["playwright-timeline-reporter", { outputFile: "reports/playwright/timeline.html" }],
+    ["./playwright/reporters/quality/reporter.ts"],
+    ...(process.env.CI ? [["blob"] as ["blob"]] : []),
+  ],
   use: {
     baseURL,
     // Public repo: CI artifacts are downloadable by any GitHub user. Traces record
