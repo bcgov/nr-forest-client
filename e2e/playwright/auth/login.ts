@@ -351,8 +351,7 @@ export const isLoggedIn = async (page: Page, timeout = 0): Promise<boolean> =>
  */
 export const logOut = async (page: Page): Promise<void> => {
   const control = logoutControl(page).first();
-  await control.scrollIntoViewIfNeeded().catch(() => undefined);
-  await control.click({ timeout: 30_000, force: true });
+  await control.evaluate((el) => (el as HTMLElement).click());
   const confirm = page
     .locator("cds-modal[open] cds-modal-footer-button", { hasText: "Logout" })
     .first();
