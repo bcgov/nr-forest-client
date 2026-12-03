@@ -10,15 +10,14 @@ To activate one: implement its steps under `e2e/steps/`, then move it to
 
 Activated (moved to `features/`, all Cypress `it()`s passing locally):
 `unauthorized-access.feature` (7), `form-bceid.feature` (6),
-`form-bcsc.feature` (7), `form-staff-page-submission.feature` (3).
+`form-bcsc.feature` (7), `form-staff-page-submission.feature` (3),
+`search.feature` (35), `submission-review.feature` (19).
 
 Route stubs for `/api/**` live in `playwright/helpers/api-mocks.ts` (presets
 mirror the Cypress `cy.intercept` lists; unstubbed calls get an empty 200).
 
 | Feature | Source spec | Status |
 | --- | --- | --- |
-| `search.feature` | `SearchPage.cy.ts` (35 effective tests) | steps in `steps/search.steps.ts`; 33 pass locally, 2 advanced-search scenarios fail at the `#userId`/`#clientIdType` multi-select helpers (see batch notes) |
-| `submission-review.feature` | `SubmissionReviewPage.cy.ts` | steps missing |
 | `form-staff-page.feature` | `FormStaffPage.cy.ts` | scaffold only (20 scenarios) |
 | `form-staff-page-fuzzy.feature` | `FormStaffPageFuzzy.cy.ts` | scaffold only (54 scenarios) |
 | `bc-registered-client-information.feature` | `BcRegisteredClientInformationWizardStep.cy.ts` | scaffold only (15 scenarios) |

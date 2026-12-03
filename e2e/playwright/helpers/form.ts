@@ -223,17 +223,51 @@ export const fillById = async (page: Page, selector: string, value: string): Pro
 export const selectOptionById = async (page: Page, selector: string, value: string): Promise<void> => {
   const host = page.locator(selector).first();
   await expect(host).toBeVisible();
-  await host.locator("[part='trigger-button']").first().click();
-  const item = host.locator(`[data-value="${value}"]`).first();
   const isMulti = await host.evaluate((el) => el.tagName.toLowerCase() === "cds-multi-select");
-  if (!isMulti) {
-    await item.click();
-    return;
+
+  const ensureOpen = async (): Promise<void> => {
+    const open = await host.evaluate((el) => Boolean((el as unknown as { open?: boolean }).open));
+    if (!open) {
+      await host.locator("[part='trigger-button']").first().click();
+    }
+    await expect
+      .poll(() => host.evaluate((el) => Boolean((el as unknown as { open?: boolean }).open)), {
+        timeout: 5_000,
+      })
+      .toBe(true);
+  };
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await ensureOpen();
+    const item = host.locator(`[data-value="${value}"]`).first();
+    try {
+      await item.waitFor({ state: "attached", timeout: 5_000 });
+      if (isMulti) {
+        const selected = await item.evaluate((el) => Boolean((el as unknown as { selected?: boolean }).selected));
+        if (!selected) await item.click({ timeout: 5_000 });
+        // Close the menu so the next selection starts from a known state.
+        await host.evaluate((el) => {
+          const dropdown = el as unknown as { open?: boolean };
+          if (dropdown.open) dropdown.open = false;
+        });
+        await expect
+          .poll(() => host.evaluate((el) => Boolean((el as unknown as { open?: boolean }).open)), {
+            timeout: 5_000,
+          })
+          .toBe(false);
+      } else {
+        await item.click({ timeout: 5_000 });
+      }
+      return;
+    } catch (error) {
+      if (attempt === 2) throw error;
+      // The menu/item can detach during Carbon re-renders; close and retry.
+      await host.evaluate((el) => {
+        const dropdown = el as unknown as { open?: boolean };
+        if (dropdown.open) dropdown.open = false;
+      }).catch(() => undefined);
+    }
   }
-  // Multi-select: click only unselected items, then close the menu (cy.selectFormEntry).
-  const selected = await item.evaluate((el) => Boolean((el as unknown as { selected?: boolean }).selected));
-  if (!selected) await item.click();
-  await host.click();
 };
 
 /** Port of cy.selectAutocompleteEntry: types the search, then clicks the item by data-id. */
