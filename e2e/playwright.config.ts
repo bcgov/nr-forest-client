@@ -8,7 +8,6 @@ dotenv.config();
 
 const baseURL =
   process.env.BASE_URL ??
-  process.env.CYPRESS_baseUrl ??
   process.env.E2E_BASE_URL ??
   "http://localhost:3000";
 

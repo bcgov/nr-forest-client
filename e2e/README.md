@@ -17,9 +17,9 @@ BASE_URL=http://localhost:3000 npx bddgen && BASE_URL=http://localhost:3000 npx 
 | `@loginAsEditor`, `@loginAsAdmin`, `@loginAsViewer` | local `BASE_URL`, or the kind's username/password are unset | Real IDIR SSO login with MFA; credentials come from env, never from feature files. |
 | `@loginAsBCeID`, `@loginAsBCSC` | same as above | Real BCeID / BCSC SSO login. |
 
-Credentials are read by `playwright/env.ts` (`IDIR_USERNAME`, `IDIR_PASSWORD`,
-`IDIR_TOTP_SECRET`, `UAT_*`, `BCEID_*`, `BCSC_*`, or the legacy `CYPRESS_*`
-names). Put them in a local, git-ignored `.env`.
+Credentials are read by `playwright/env.ts` (`E2E_IDIR_USERNAME`,
+`E2E_IDIR_PASSWORD`, `E2E_IDIR_TOTP_SECRET`, `E2E_BCEID_*`, `E2E_BCSC_*`,
+`E2E_ADMIN_*`, `E2E_VIEWER_*`). Put them in a local, git-ignored `.env`.
 
 Everything else runs against a local dev server with the mock session
 (`playwright/auth/mock-session.ts`) and stubbed `/api/**` calls

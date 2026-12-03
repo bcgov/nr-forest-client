@@ -4,7 +4,6 @@ dotenv.config();
 
 export const baseURL =
   process.env.BASE_URL ??
-  process.env.CYPRESS_baseUrl ??
   process.env.E2E_BASE_URL ??
   "http://localhost:3000";
 
@@ -13,62 +12,35 @@ export const requireValue = (value: string | undefined, name: string): string =>
   return value;
 };
 
-const editorTotp =
-  process.env.IDIR_TOTP_SECRET ??
-  process.env.UAT_EDITOR_TOTP_SECRET ??
-  process.env.CYPRESS_editor_totp_secret;
+const editorTotp = process.env.E2E_IDIR_TOTP_SECRET;
 
 export const credentials = () => ({
   idir: {
-    username:
-      process.env.IDIR_USERNAME ??
-      process.env.UAT_EDITOR_USERNAME ??
-      process.env.CYPRESS_editor_username,
-    password:
-      process.env.IDIR_PASSWORD ??
-      process.env.UAT_EDITOR_PASSWORD ??
-      process.env.CYPRESS_editor_password,
+    username: process.env.E2E_IDIR_USERNAME,
+    password: process.env.E2E_IDIR_PASSWORD,
     totpSecret: editorTotp,
   },
   editor: {
-    username:
-      process.env.IDIR_USERNAME ??
-      process.env.UAT_EDITOR_USERNAME ??
-      process.env.CYPRESS_editor_username,
-    password:
-      process.env.IDIR_PASSWORD ??
-      process.env.UAT_EDITOR_PASSWORD ??
-      process.env.CYPRESS_editor_password,
+    username: process.env.E2E_IDIR_USERNAME,
+    password: process.env.E2E_IDIR_PASSWORD,
     totpSecret: editorTotp,
   },
   admin: {
-    username: process.env.UAT_ADMIN_USERNAME ?? process.env.CYPRESS_admin_username,
-    password: process.env.UAT_ADMIN_PASSWORD ?? process.env.CYPRESS_admin_password,
-    totpSecret: process.env.UAT_ADMIN_TOTP_SECRET ?? process.env.CYPRESS_admin_totp_secret ?? editorTotp,
+    username: process.env.E2E_ADMIN_USERNAME,
+    password: process.env.E2E_ADMIN_PASSWORD,
+    totpSecret: process.env.E2E_ADMIN_TOTP_SECRET ?? editorTotp,
   },
   viewer: {
-    username: process.env.UAT_VIEWER_USERNAME ?? process.env.CYPRESS_viewer_username,
-    password: process.env.UAT_VIEWER_PASSWORD ?? process.env.CYPRESS_viewer_password,
-    totpSecret: process.env.UAT_VIEWER_TOTP_SECRET ?? process.env.CYPRESS_viewer_totp_secret ?? editorTotp,
+    username: process.env.E2E_VIEWER_USERNAME,
+    password: process.env.E2E_VIEWER_PASSWORD,
+    totpSecret: process.env.E2E_VIEWER_TOTP_SECRET ?? editorTotp,
   },
   bceid: {
-    username:
-      process.env.BCEID_USERNAME ??
-      process.env.UAT_BCEID_USERNAME ??
-      process.env.CYPRESS_bceid_username,
-    password:
-      process.env.BCEID_PASSWORD ??
-      process.env.UAT_BCEID_PASSWORD ??
-      process.env.CYPRESS_bceid_password,
+    username: process.env.E2E_BCEID_USERNAME,
+    password: process.env.E2E_BCEID_PASSWORD,
   },
   bcsc: {
-    username:
-      process.env.BCSC_USERNAME ??
-      process.env.UAT_BCSC_USERNAME ??
-      process.env.CYPRESS_bcsc_username,
-    password:
-      process.env.BCSC_PASSWORD ??
-      process.env.UAT_BCSC_PASSWORD ??
-      process.env.CYPRESS_bcsc_password,
+    username: process.env.E2E_BCSC_USERNAME,
+    password: process.env.E2E_BCSC_PASSWORD,
   },
 });

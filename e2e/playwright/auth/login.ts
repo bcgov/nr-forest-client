@@ -17,7 +17,7 @@ const OTC_FIELD = 'input[name="otc"], #idTxtBx_SAOTCC_OTC';
 const SSO_URL = /loginproxy|microsoftonline|logon|clp-cgi|siteminder|idtest\.gov\.bc\.ca/i;
 
 const REJECTED_MESSAGE = "Entra rejected the IDIR credentials.";
-const NO_TOTP_MESSAGE = "Entra MFA prompt present but IDIR_TOTP_SECRET is not configured.";
+const NO_TOTP_MESSAGE = "Entra MFA prompt present but E2E_IDIR_TOTP_SECRET is not configured.";
 const MFA_FAILED_MESSAGE =
   "Entra could not verify the IDIR account: no verification-code control was offered at the MFA step.";
 const MFA_STUCK_MESSAGE =
