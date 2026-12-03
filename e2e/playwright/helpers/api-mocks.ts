@@ -344,6 +344,21 @@ const SUBMISSION_REVIEW: Stub[] = [
       },
     ],
   },
+  {
+    alias: "duplicatedClientCheck",
+    method: "GET",
+    url: "**/api/clients/details-by-id/*",
+    reply: (url) => {
+      const id = url.pathname.split("/").pop() ?? "";
+      if (id === "GP12345678") {
+        return { status: 200, body: readStubFile("response-client-details-GP12345678.json") };
+      }
+      if (id === "FM1234567") {
+        return { status: 200, body: readStubFile("response-client-details-FM1234567.json") };
+      }
+      return { status: 200, body: readStubFile("response-client-details-review.json") };
+    },
+  },
 ];
 
 export const PRESETS: Record<string, Stub[]> = {
