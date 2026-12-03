@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import type { BrowserContext, Page } from "@playwright/test";
@@ -20,12 +20,8 @@ const cachePath = (provider: SsoProvider, workerIndex: number): string =>
 const isExpired = (expiresAt: number): boolean =>
   !Number.isFinite(expiresAt) || expiresAt <= Math.floor(Date.now() / 1000) + 30;
 
-const readCache = async (
-  provider: SsoProvider,
-  workerIndex: number,
-): Promise<CachedSession | null> => {
+const parseCache = (raw: string): CachedSession | null => {
   try {
-    const raw = await readFile(cachePath(provider, workerIndex), "utf8");
     const parsed = JSON.parse(raw) as Partial<CachedSession>;
     if (
       typeof parsed.expiresAt !== "number" ||
@@ -40,6 +36,32 @@ const readCache = async (
   } catch {
     return null;
   }
+};
+
+const readCache = async (
+  provider: SsoProvider,
+  workerIndex: number,
+): Promise<CachedSession | null> => {
+  try {
+    const raw = await readFile(cachePath(provider, workerIndex), "utf8");
+    const parsed = parseCache(raw);
+    if (parsed) return parsed;
+  } catch {
+    // fall back to any worker cache for this provider
+  }
+  try {
+    const files = await readdir(AUTH_DIR);
+    for (const file of files) {
+      if (!file.startsWith(`${provider}-`) || !file.endsWith(".json")) continue;
+      if (file === path.basename(cachePath(provider, workerIndex))) continue;
+      const raw = await readFile(path.join(AUTH_DIR, file), "utf8");
+      const parsed = parseCache(raw);
+      if (parsed && !isExpired(parsed.expiresAt)) return parsed;
+    }
+  } catch {
+    return null;
+  }
+  return null;
 };
 
 const captureSessionStorage = async (page: Page): Promise<Record<string, string>> =>
