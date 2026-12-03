@@ -211,6 +211,80 @@ export const autocompleteSelect = async (
   await clickVisibleComboItem(page, host, input, value, api);
 };
 
+/**
+ * Keyboard-only autocomplete selection for future BDD coverage. Focuses the input,
+ * types the search term, waits for the API response, moves with ArrowDown until
+ * the target option is highlighted, then confirms with Enter.
+ */
+export const autocompleteSelectByKeyboard = async (
+  page: Page,
+  root: Root,
+  label: string,
+  search: string,
+  value: string,
+): Promise<void> => {
+  const api = AUTOCOMPLETE_API[label];
+  const waitApi = () =>
+    api
+      ? page.waitForResponse(
+          (r) => r.request().method() === "GET" && api.test(r.url()),
+          { timeout: 45_000 },
+        )
+      : Promise.resolve(undefined);
+
+  const host = fieldHost(root, label);
+  const input = host.locator("input").first();
+  await input.focus();
+  const firstResponse = waitApi();
+  await input.pressSequentially(search, { delay: 30 });
+  await firstResponse;
+
+  await ensureComboOpen(page, host, input, api);
+  await visibleComboItem(host, value).waitFor({ state: "visible", timeout: 45_000 });
+
+  const isHighlighted = async (): Promise<boolean> => {
+    const activeId = await input.getAttribute("aria-activedescendant");
+    if (activeId) {
+      const escapedId = activeId.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const activeValue = await host.locator(`[id="${escapedId}"]`).first().getAttribute("data-value");
+      if (activeValue === value || activeValue?.startsWith(value)) return true;
+    }
+    const highlighted = host
+      .locator(
+        [
+          `cds-combo-box-item[data-value="${value}"][highlighted]`,
+          `cds-combo-box-item[data-value^="${value}"][highlighted]`,
+          `cds-combo-box-item[data-value="${value}"][active]`,
+          `cds-combo-box-item[data-value^="${value}"][active]`,
+        ].join(", "),
+      )
+      .first();
+    return (await highlighted.count()) > 0;
+  };
+
+  if (await isHighlighted()) {
+    await input.press("Enter");
+    return;
+  }
+
+  for (let attempt = 0; attempt < 20; attempt++) {
+    await input.press("ArrowDown");
+    const highlighted = await expect
+      .poll(isHighlighted, { timeout: 1_000 })
+      .toBe(true)
+      .then(() => true)
+      .catch(() => false);
+    if (highlighted) {
+      await input.press("Enter");
+      return;
+    }
+  }
+
+  throw new Error(
+    `Could not highlight autocomplete option "${value}" for "${label}" using keyboard selection.`,
+  );
+};
+
 const BUTTON_KINDS = ["input", "button", "cds-button", "cds-modal-footer-button", "cds-side-nav-link"];
 
 /** Visible button-like elements whose data-text/text/value contains `name`. */
