@@ -98,12 +98,20 @@ const completeTotpChallenge = async (page: Page, secret: string | undefined): Pr
     await reached("IDIR: OTC picker (sign in another way)", async () => {
       await otherWay.click({ timeout: 30_000 });
       await page.locator('[data-value="PhoneAppOTP"]').first().click({ timeout: 30_000 });
-      await codeInput.waitFor({ state: "visible", timeout: 30_000 });
+      const visible = await codeInput
+        .waitFor({ state: "visible", timeout: 30_000 })
+        .then(() => true)
+        .catch(() => false);
+      if (!visible) throw new RetryableMfaError(MFA_FAILED_MESSAGE);
     });
   } else if (stage === "use-code") {
     await reached("IDIR: OTC picker (verification code)", async () => {
       await useCode.click({ timeout: 30_000 });
-      await codeInput.waitFor({ state: "visible", timeout: 30_000 });
+      const visible = await codeInput
+        .waitFor({ state: "visible", timeout: 30_000 })
+        .then(() => true)
+        .catch(() => false);
+      if (!visible) throw new RetryableMfaError(MFA_FAILED_MESSAGE);
     });
   }
 
@@ -342,7 +350,9 @@ export const isLoggedIn = async (page: Page, timeout = 0): Promise<boolean> =>
  * is left to the app.
  */
 export const logOut = async (page: Page): Promise<void> => {
-  await logoutControl(page).first().click({ timeout: 30_000 });
+  const control = logoutControl(page).first();
+  await control.scrollIntoViewIfNeeded().catch(() => undefined);
+  await control.click({ timeout: 30_000, force: true });
   const confirm = page
     .locator("cds-modal[open] cds-modal-footer-button", { hasText: "Logout" })
     .first();
