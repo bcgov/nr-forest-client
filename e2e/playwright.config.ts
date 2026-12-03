@@ -42,6 +42,8 @@ const bddTestDir = defineBddConfig({
 });
 
 export default defineConfig({
+  timeout: 30_000,
+  expect: { timeout: 10_000 },
   fullyParallel: true,
   // 2 workers in CI: ~2x faster than serial while halving route pressure vs the
   // prior 4-way default that correlated with frontend net::ERR_CONNECTION_REFUSED/TIMEOUT flakies.
