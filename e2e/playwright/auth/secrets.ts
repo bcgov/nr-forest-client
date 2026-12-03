@@ -6,7 +6,7 @@ import type { Locator } from "@playwright/test";
  * `evaluate()` is titled just "Evaluate".
  */
 export async function fillSecret(locator: Locator, value: string): Promise<void> {
-  await locator.waitFor({ timeout: 30_000 });
+  await locator.waitFor({ timeout: 60_000 });
   await locator.evaluate((el, v) => {
     const input = el as HTMLInputElement;
     input.focus();

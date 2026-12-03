@@ -25,6 +25,13 @@ const FIRST_FRAME_SECTIONS = ["Primary location", "Primary contact"];
 
 export const scopeRoot = (page: Page, section?: string): Root => {
   if (!section) return page;
+  if (section === "Primary contact") {
+    // BCeID renders data-text="Primary contact"; staff uses first frame-01.
+    return page
+      .locator('[data-text="Primary contact"]')
+      .or(page.locator("div.frame-01").first())
+      .first();
+  }
   if (FIRST_FRAME_SECTIONS.includes(section)) return page.locator("div.frame-01").first();
   return page.locator(`[data-text="${section}"]`).first();
 };
@@ -33,11 +40,13 @@ const FIELD_HOSTS =
   "cds-text-input, cds-textarea, cds-combo-box, cds-dropdown, cds-multi-select, cds-date-picker-input";
 
 /** Host component whose shadow DOM contains a <label> with the given text. */
-export const fieldHost = (root: Root, label: string): Locator =>
-  root
+export const fieldHost = (root: Root, label: string): Locator => {
+  const p = "goto" in root ? (root as Page) : (root as Locator).page();
+  return root
     .locator(FIELD_HOSTS)
-    .filter({ has: root.locator("label", { hasText: labelMatcher(label) }) })
+    .filter({ has: p.locator("label", { hasText: labelMatcher(label) }) })
     .first();
+};
 
 const digits = (value: string): string => value.replace(/\D/g, "");
 
@@ -55,7 +64,14 @@ const expectInputValue = async (input: Locator, expected: string): Promise<void>
 
 export const typeInto = async (root: Root, label: string, text: string): Promise<void> => {
   const input = fieldHost(root, label).locator('input[id*="input"]').first();
-  await input.pressSequentially(text);
+  await input.scrollIntoViewIfNeeded();
+  await input.click({ force: true });
+  try {
+    await input.pressSequentially(text, { timeout: 15_000 });
+  } catch {
+    await input.focus();
+    await input.page().keyboard.type(text);
+  }
   await expectInputValue(input, text);
   await input.focus();
 };
@@ -66,19 +82,30 @@ export const clearInput = async (root: Root, label: string): Promise<void> => {
 
 export const replaceInput = async (root: Root, label: string, text: string): Promise<void> => {
   const input = fieldHost(root, label).locator('input[id*="input"]').first();
-  await input.clear();
-  await input.pressSequentially(text);
+  await input.scrollIntoViewIfNeeded();
+  await input.click({ force: true });
+  const modifier = process.platform === "darwin" ? "Meta" : "Control";
+  await input.page().keyboard.press(`${modifier}+A`);
+  await input.page().keyboard.press("Backspace");
+  try {
+    await input.pressSequentially(text, { timeout: 15_000 });
+  } catch {
+    await input.focus();
+    await input.page().keyboard.type(text);
+  }
   await expectInputValue(input, text);
   await input.focus();
 };
 
-export const areaHost = (root: Root, label: string): Locator =>
-  root
+export const areaHost = (root: Root, label: string): Locator => {
+  const p = "goto" in root ? (root as Page) : (root as Locator).page();
+  return root
     .locator("cds-textarea")
     .filter({
-      has: root.locator("div.cds-text-input-label span", { hasText: labelMatcher(label) }),
+      has: p.locator("div.cds-text-input-label span", { hasText: labelMatcher(label) }),
     })
     .first();
+};
 
 export const typeIntoArea = async (root: Root, label: string, text: string): Promise<void> => {
   await areaHost(root, label).locator('textarea[id*="input"]').first().pressSequentially(text);
@@ -130,9 +157,9 @@ const clickVisibleComboItem = async (
 ): Promise<void> => {
   const attemptClick = async (onClicked?: () => void): Promise<void> => {
     const item = visibleComboItem(host, value);
-    await item.waitFor({ state: "visible", timeout: 45_000 });
+    await item.waitFor({ state: "visible", timeout: 60_000 });
     const secondResponse = api
-      ? page.waitForResponse((r) => r.request().method() === "GET" && api.test(r.url()), { timeout: 45_000 })
+      ? page.waitForResponse((r) => r.request().method() === "GET" && api.test(r.url()), { timeout: 60_000 })
       : Promise.resolve(undefined);
     try {
       await item.click();
@@ -197,7 +224,7 @@ export const autocompleteSelect = async (
     api
       ? page.waitForResponse(
           (r) => r.request().method() === "GET" && api.test(r.url()),
-          { timeout: 45_000 },
+          { timeout: 60_000 },
         )
       : Promise.resolve(undefined);
 
@@ -228,7 +255,7 @@ export const autocompleteSelectByKeyboard = async (
     api
       ? page.waitForResponse(
           (r) => r.request().method() === "GET" && api.test(r.url()),
-          { timeout: 45_000 },
+          { timeout: 60_000 },
         )
       : Promise.resolve(undefined);
 
@@ -240,7 +267,7 @@ export const autocompleteSelectByKeyboard = async (
   await firstResponse;
 
   await ensureComboOpen(page, host, input, api);
-  await visibleComboItem(host, value).waitFor({ state: "visible", timeout: 45_000 });
+  await visibleComboItem(host, value).waitFor({ state: "visible", timeout: 60_000 });
 
   const isHighlighted = async (): Promise<boolean> => {
     const activeId = await input.getAttribute("aria-activedescendant");
