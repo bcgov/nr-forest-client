@@ -25,7 +25,7 @@ Feature: BceID User Tests
     And I fill the "PARMJIT BHAYANA" information with the following
       | Field name      | Value              | Type          |
       | Email address   | parmjitbha@mail.ca | text          |
-      | Phone number    | 7787787078         | text          |      
+      | Phone number    | 7787787078         | text          |
       | Primary role    | Director           | select        |
     And I click on next
     Then I submit
