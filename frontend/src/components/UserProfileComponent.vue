@@ -64,12 +64,12 @@ svg {
 }
 
 .color-blue {
-  fill: var(--cds-link-primary);
+  fill: var(--cds-background-brand);
 }
 
 .avatar-text {
   position: absolute;
-  color: white;
+  color: var(--cds-text-on-color);
   font-size: 20px;
   font-weight: bold;
   text-align: center;
