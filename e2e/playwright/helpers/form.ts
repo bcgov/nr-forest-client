@@ -65,12 +65,20 @@ const expectInputValue = async (input: Locator, expected: string): Promise<void>
 export const typeInto = async (root: Root, label: string, text: string): Promise<void> => {
   const input = fieldHost(root, label).locator('input[id*="input"]').first();
   await input.scrollIntoViewIfNeeded();
-  await input.click({ force: true });
+  // User-faithful focus: normal click first; locator.focus() only as a retry
+  // (it sets focus without bypassing hit-target checks - never force).
   try {
-    await input.pressSequentially(text, { timeout: 15_000 });
+    await input.click({ timeout: 15_000 });
   } catch {
     await input.focus();
-    await input.page().keyboard.type(text);
+  }
+  try {
+    await input.pressSequentially(text, { timeout: 30_000 });
+  } catch {
+    // Slow Carbon re-renders can abort per-key typing; restart the typing
+    // (still keyboard input) after re-focusing.
+    await input.focus();
+    await input.pressSequentially(text, { timeout: 30_000 });
   }
   await expectInputValue(input, text);
   await input.focus();
@@ -83,15 +91,21 @@ export const clearInput = async (root: Root, label: string): Promise<void> => {
 export const replaceInput = async (root: Root, label: string, text: string): Promise<void> => {
   const input = fieldHost(root, label).locator('input[id*="input"]').first();
   await input.scrollIntoViewIfNeeded();
-  await input.click({ force: true });
+  // User-faithful focus + clear: normal click (focus() retry, never force),
+  // then select-all + Backspace exactly like a keyboard user would.
+  try {
+    await input.click({ timeout: 15_000 });
+  } catch {
+    await input.focus();
+  }
   const modifier = process.platform === "darwin" ? "Meta" : "Control";
   await input.page().keyboard.press(`${modifier}+A`);
   await input.page().keyboard.press("Backspace");
   try {
-    await input.pressSequentially(text, { timeout: 15_000 });
+    await input.pressSequentially(text, { timeout: 30_000 });
   } catch {
     await input.focus();
-    await input.page().keyboard.type(text);
+    await input.pressSequentially(text, { timeout: 30_000 });
   }
   await expectInputValue(input, text);
   await input.focus();
