@@ -3,7 +3,7 @@ import path from "node:path";
 
 import type { BrowserContext, Page } from "@playwright/test";
 
-const AUTH_DIR = path.resolve(process.cwd(), "test-results/.auth");
+const AUTH_DIR = path.resolve(process.cwd(), ".auth");
 const SESSION_PREFIX = "nr-fc:";
 
 export type SsoProvider = string;
