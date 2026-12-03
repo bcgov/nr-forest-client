@@ -12,6 +12,14 @@ export const escapeRegExp = (value: string): string =>
 
 export const textMatcher = (value: string): RegExp => new RegExp(escapeRegExp(value));
 
+/**
+ * Exact label match with tolerance for surrounding whitespace and optional
+ * required/parenthetical markers. Anchored to avoid substring over-matches
+ * such as "Phone number" matching "Secondary phone number".
+ */
+export const labelMatcher = (value: string): RegExp =>
+  new RegExp(`^\\s*${escapeRegExp(value)}(?:\\s*\\*|\\s*\\([^)]*\\))*\\s*$`);
+
 /** Sections that Cypress resolved with `div.frame-01:first`. */
 const FIRST_FRAME_SECTIONS = ["Primary location", "Primary contact"];
 
@@ -28,7 +36,7 @@ const FIELD_HOSTS =
 export const fieldHost = (root: Root, label: string): Locator =>
   root
     .locator(FIELD_HOSTS)
-    .filter({ has: root.locator("label", { hasText: textMatcher(label) }) })
+    .filter({ has: root.locator("label", { hasText: labelMatcher(label) }) })
     .first();
 
 const digits = (value: string): string => value.replace(/\D/g, "");
@@ -68,7 +76,7 @@ export const areaHost = (root: Root, label: string): Locator =>
   root
     .locator("cds-textarea")
     .filter({
-      has: root.locator("div.cds-text-input-label span", { hasText: textMatcher(label) }),
+      has: root.locator("div.cds-text-input-label span", { hasText: labelMatcher(label) }),
     })
     .first();
 
@@ -80,10 +88,82 @@ export const clearArea = async (root: Root, label: string): Promise<void> => {
   await areaHost(root, label).locator('textarea[id*="input"]').first().clear();
 };
 
+const comboItemSelector = (value: string): string =>
+  `cds-combo-box-item[data-value="${value}"], cds-combo-box-item[data-value^="${value}"]`;
+
+const isComboOpen = async (host: Locator): Promise<boolean> => {
+  if ((await host.locator('[aria-expanded="true"]').count()) > 0) return true;
+  if ((await host.getAttribute("open")) !== null) return true;
+  return (await host.locator("[role='option']").filter({ visible: true }).count()) > 0;
+};
+
+const waitOptionalApi = async (page: Page, api?: RegExp): Promise<void> => {
+  if (!api) return;
+  await page
+    .waitForResponse((r) => r.request().method() === "GET" && api.test(r.url()), { timeout: 3_000 })
+    .catch(() => undefined);
+};
+
+const ensureComboOpen = async (
+  page: Page,
+  host: Locator,
+  opener: Locator,
+  api?: RegExp,
+  force = false,
+): Promise<void> => {
+  if (!force && (await isComboOpen(host))) return;
+  const maybeResponse = waitOptionalApi(page, api);
+  await opener.click();
+  await maybeResponse;
+  await expect.poll(async () => isComboOpen(host), { timeout: 5_000 }).toBe(true);
+};
+
+const visibleComboItem = (host: Locator, value: string): Locator =>
+  host.locator(comboItemSelector(value)).filter({ visible: true }).first();
+
+const clickVisibleComboItem = async (
+  page: Page,
+  host: Locator,
+  opener: Locator,
+  value: string,
+  api?: RegExp,
+): Promise<void> => {
+  const attemptClick = async (onClicked?: () => void): Promise<void> => {
+    const item = visibleComboItem(host, value);
+    await item.waitFor({ state: "visible", timeout: 45_000 });
+    const secondResponse = api
+      ? page.waitForResponse((r) => r.request().method() === "GET" && api.test(r.url()), { timeout: 45_000 })
+      : Promise.resolve(undefined);
+    try {
+      await item.click();
+      onClicked?.();
+    } catch (clickError) {
+      void Promise.resolve(secondResponse).catch(() => undefined);
+      throw clickError;
+    }
+    await secondResponse;
+  };
+
+  let clicked = false;
+  try {
+    await attemptClick(() => {
+      clicked = true;
+    });
+  } catch (error) {
+    if (clicked) throw error;
+    // Retry once only for click/actionability failures: re-open, re-wait, click again.
+    await ensureComboOpen(page, host, opener, api, true);
+    await attemptClick();
+  }
+};
+
 export const selectFromInput = async (root: Root, label: string, value: string): Promise<void> => {
   const host = fieldHost(root, label);
-  await host.locator("[part='trigger-button']").first().click();
-  await host.locator(`cds-combo-box-item[data-value="${value}"]`).first().click();
+  const trigger = host.locator("[part='trigger-button']").first();
+  // selectFromInput is used by BDD steps with a Page root; scope the page lookup from the host.
+  const page = host.page();
+  await ensureComboOpen(page, host, trigger);
+  await clickVisibleComboItem(page, host, trigger, value);
 };
 
 export const selectFromMultiselect = async (
@@ -122,17 +202,13 @@ export const autocompleteSelect = async (
       : Promise.resolve(undefined);
 
   const host = fieldHost(root, label);
+  const input = host.locator("input").first();
   const firstResponse = waitApi();
-  await host.locator("input").first().pressSequentially(search, { delay: 30 });
+  await input.pressSequentially(search, { delay: 30 });
   await firstResponse;
 
-  const item = host
-    .locator(`cds-combo-box-item[data-value="${value}"], cds-combo-box-item[data-value^="${value}"]`)
-    .first();
-  await item.waitFor({ state: "attached", timeout: 45_000 });
-  const secondResponse = waitApi();
-  await item.click();
-  await secondResponse;
+  await ensureComboOpen(page, host, input, api);
+  await clickVisibleComboItem(page, host, input, value, api);
 };
 
 const BUTTON_KINDS = ["input", "button", "cds-button", "cds-modal-footer-button", "cds-side-nav-link"];
