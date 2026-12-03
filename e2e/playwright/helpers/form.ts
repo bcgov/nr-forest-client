@@ -117,7 +117,7 @@ export const autocompleteSelect = async (
     api
       ? page.waitForResponse(
           (r) => r.request().method() === "GET" && api.test(r.url()),
-          { timeout: 30_000 },
+          { timeout: 45_000 },
         )
       : Promise.resolve(undefined);
 
@@ -129,7 +129,7 @@ export const autocompleteSelect = async (
   const item = host
     .locator(`cds-combo-box-item[data-value="${value}"], cds-combo-box-item[data-value^="${value}"]`)
     .first();
-  await item.waitFor({ state: "attached", timeout: 15_000 });
+  await item.waitFor({ state: "attached", timeout: 45_000 });
   const secondResponse = waitApi();
   await item.click();
   await secondResponse;

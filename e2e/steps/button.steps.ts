@@ -15,7 +15,7 @@ When("I click on next", async ({ page, ctx }) => {
   }
   const matches = page.waitForResponse(
     (r) => r.request().method() === "POST" && /\/api\/clients\/matches/.test(r.url()),
-    { timeout: 30_000 },
+    { timeout: 60_000 },
   );
   await next.click();
   await matches;

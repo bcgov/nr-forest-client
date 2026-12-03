@@ -43,6 +43,9 @@ const bddTestDir = defineBddConfig({
 
 export default defineConfig({
   fullyParallel: true,
+  // 2 workers in CI: ~2x faster than serial while halving route pressure vs the
+  // prior 4-way default that correlated with frontend net::ERR_CONNECTION_REFUSED/TIMEOUT flakies.
+  workers: process.env.CI ? 2 : undefined,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   reporter: [["html", { open: "never" }], ["github"]],
