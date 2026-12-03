@@ -8,7 +8,6 @@ import { useTheme } from "@/composables/useTheme";
 
 defineProps<{
   buttonId?: string;
-  dataId?: string;
 }>();
 
 const { isDark, toggleTheme } = useTheme();
@@ -18,7 +17,7 @@ const { isDark, toggleTheme } = useTheme();
   <cds-tooltip align="bottom" class="theme-toggle-tooltip">
     <button
       :id="buttonId"
-      :data-id="dataId"
+      :data-id="buttonId"
       type="button"
       role="switch"
       :aria-checked="isDark"

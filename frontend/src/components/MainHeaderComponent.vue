@@ -162,7 +162,6 @@ const currentDate = new Date();
     <theme-toggle-component
       v-if="!$route.meta.profile"
       button-id="theme-toggle-btn"
-      data-id="theme-toggle-btn"
     />
     <cds-button
     v-if="!$route.meta.profile"
@@ -199,10 +198,7 @@ const currentDate = new Date();
     </div>
 
     <div v-if="$route.meta.profile" class="theme-toggle-header-action">
-      <theme-toggle-component
-        button-id="theme-toggle-action"
-        data-id="theme-toggle-action"
-      />
+      <theme-toggle-component button-id="theme-toggle-action" />
     </div>
 
     <cds-header-global-action
