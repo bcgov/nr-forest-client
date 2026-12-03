@@ -140,13 +140,18 @@ After(
     }
 
     const loggedIn = await isLoggedIn(page);
-    if (loggedIn && !isLogoutsFeature($testInfo.file)) {
+    if (loggedIn) {
       // Preserve the authenticated session for worker-scoped cache reuse.
       // The browser context is discarded by Playwright after this test; the
       // cache file retains cookies/sessionStorage for the next scenario.
       return;
     }
 
-    await invalidateSsoSession(kind, $testInfo.workerIndex).catch(() => undefined);
+    // The scenario logged out (e.g. login.feature/logouts.feature). Keep the
+    // cache unless this is logouts.feature, which must always force fresh login.
+    // A stale cache is detected and replaced on next restore.
+    if (isLogoutsFeature($testInfo.file)) {
+      await invalidateSsoSession(kind, $testInfo.workerIndex).catch(() => undefined);
+    }
   },
 );
