@@ -16,12 +16,29 @@ export const addToLocalStorage = async (page: Page, key: string, value: unknown)
 
 /**
  * Feature flags are read from localStorage (VITE_FEATURE_FLAGS) before the build
- * env (src/CoreConstants.ts), so an init script sets them exactly like the Cypress
- * `cy.addToLocalStorage` did. Editing /data/params.js instead breaks on the dev
- * server, which serves that file empty.
+ * env (src/CoreConstants.ts).
+ *
+ * On the deployed Caddy app, /data/params.js overwrites VITE_FEATURE_FLAGS on
+ * load, so we intercept and rewrite that line (the original route-based approach,
+ * which provably works against the deployed app). On the dev server params.js is
+ * served empty, so the localStorage init script is kept as belt-and-braces.
  */
 export const setFeatureFlags = async (page: Page, flags: Record<string, boolean>) => {
+  const serialized = JSON.stringify(flags);
   await addToLocalStorage(page, "VITE_FEATURE_FLAGS", flags);
+  await page.route("**/data/params.js", async (route) => {
+    const response = await route.fetch();
+    let body = await response.text();
+    const rewritten = body.replace(
+      /window\.localStorage\.setItem\((["'])VITE_FEATURE_FLAGS\1,\s*(['"])[^'"]*\2\);?/,
+      `window.localStorage.setItem("VITE_FEATURE_FLAGS",'${serialized}');`,
+    );
+    await route.fulfill({
+      response,
+      body: rewritten,
+      contentType: response.headers()["content-type"] ?? "application/javascript",
+    });
+  });
 };
 
 /** Port of cy.fillFormEntry (Carbon cds-text-input/textarea inside shadow DOM). */
