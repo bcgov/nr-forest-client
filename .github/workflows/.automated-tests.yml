@@ -56,6 +56,15 @@ jobs:
         working-directory: e2e
         run: npm run test:reporters
 
+      - name: Wait for app readiness
+        run: |
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "https://${{ inputs.url }}/landing" || true)
+            if [ "$code" = "200" ]; then echo "App ready after attempt $i"; exit 0; fi
+            echo "attempt $i: HTTP $code"; sleep 5
+          done
+          echo "::warning::App not returning 200 after 30 attempts; continuing anyway"
+
       - name: Run Playwright tests
         working-directory: e2e
         env:
