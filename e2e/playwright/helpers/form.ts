@@ -344,6 +344,9 @@ export const clickButton = async (page: Page, name: string): Promise<void> => {
   const inModal = (await modal.count()) > 0 && (await buttonCandidates(modal, name).count()) > 0;
   const target = buttonCandidates(inModal ? modal : page, name).first();
   await expect(target).toBeVisible();
+  // cds-button can be below viewport; actionability alone may not scroll in time.
+  // Re-resolve per click by keeping locators lazy and scrolling before each click.
+  await target.scrollIntoViewIfNeeded();
   await target.click();
 };
 

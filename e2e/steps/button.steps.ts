@@ -8,16 +8,20 @@ When("I click on the {string} button", async ({ page }, name: string) => {
 });
 
 When("I click on next", async ({ page, ctx }) => {
-  const next = page.locator('cds-button[data-text="Next"]');
+  // cds-button can re-render between wizard steps; re-resolve per click and
+  // scroll into view to avoid below-viewport hit-testing stalls (trap 3).
+  const nextButton = () => page.locator('cds-button[data-text="Next"]').first();
+  const target = nextButton();
+  await target.scrollIntoViewIfNeeded();
   if (!ctx.idir) {
-    await next.click();
+    await target.click();
     return;
   }
   const matches = page.waitForResponse(
     (r) => r.request().method() === "POST" && /\/api\/clients\/matches/.test(r.url()),
     { timeout: 90_000 },
   );
-  await next.click();
+  await nextButton().click();
   await matches;
 });
 
@@ -27,7 +31,8 @@ When("I submit", async ({ page, ctx }) => {
     (r) => r.request().method() === "POST" && url.test(r.url()),
     { timeout: 90_000 },
   );
-  const button = page.locator('cds-button[data-text="Submit"]');
+  // Re-resolve per click: cds-button may re-render; scroll to avoid viewport stalls.
+  const button = page.locator('cds-button[data-text="Submit"]').first();
   await button.scrollIntoViewIfNeeded();
   await button.click();
   await submit;
