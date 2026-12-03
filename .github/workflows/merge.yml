@@ -28,7 +28,7 @@ jobs:
           fetch-depth: 2
       - name: API Diff Triggers
         id: triggers
-        uses: bcgov/actions/diff-triggers@01c3fa1c94c8ccea526ce718b40d8a93bb0a2279 # v0.16.0
+        uses: bcgov/actions/diff-triggers@92b2d30258fc67af14cdaa1b6ffddbf6dce86118 # v0.17.0
         with:
           triggers: |
             api/
@@ -145,7 +145,7 @@ jobs:
           git-push: "true"
 
       - name: Create Release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         if: steps.changelog.outputs.tag != ''
         continue-on-error: true
         env:

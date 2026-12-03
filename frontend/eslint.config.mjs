@@ -36,6 +36,20 @@ const cypressFiles = [
   "tests/**/*.cy.{js,jsx,ts,tsx}",
 ];
 
+const sharedIgnores = [
+  "coverage/**",
+  "dist/**",
+  "node_modules/**",
+  "reports/**",
+  "reports-merge/**",
+  ".nyc_output/**",
+  "stub-tests/**",
+  "cypress/results/**",
+  "cypress/reports/**",
+  "cypress/screenshots/**",
+  "cypress/videos/**",
+];
+
 export default defineConfigWithVueTs(
   {
     ignores: sharedIgnores,
