@@ -5,8 +5,14 @@ import { Given, Then } from "./fixtures";
 
 // Ported from cypress/cypress/support/step_definitions/general_steps.ts
 
+const base = process.env.BASE_URL ?? process.env.E2E_BASE_URL ?? "http://localhost:3000";
+const isLocalEnv = /localhost|127\.0\.0\.1/.test(base);
+
 Given("I visit {string}", async ({ page }, url: string) => {
-  await page.goto(url, { waitUntil: "load" });
+  await page.goto(
+    url,
+    isLocalEnv ? { waitUntil: "load" } : { waitUntil: "domcontentloaded", timeout: 60_000 },
+  );
 });
 
 Then("I can read {string}", async ({ page }, title: string) => {

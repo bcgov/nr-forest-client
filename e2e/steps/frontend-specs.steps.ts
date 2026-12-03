@@ -50,8 +50,14 @@ Given(
 // Navigation / viewport
 // ---------------------------------------------------------------------------
 
+const base = process.env.BASE_URL ?? process.env.E2E_BASE_URL ?? "http://localhost:3000";
+const isLocalEnv = /localhost|127\.0\.0\.1/.test(base);
+
 When("I navigate to {string}", async ({ page }, path: string) => {
-  await page.goto(path);
+  await page.goto(
+    path,
+    isLocalEnv ? undefined : { waitUntil: "domcontentloaded", timeout: 60_000 },
+  );
 });
 
 Given("the viewport is {int} x {int}", async ({ page }, width: number, height: number) => {

@@ -9,6 +9,9 @@ import { Before, Given, Then, When } from "./fixtures";
 /** Deliberate wait: the search box debounces input and Cypress waited the same way. */
 const DEBOUNCE_MS = 500;
 
+const base = process.env.BASE_URL ?? process.env.E2E_BASE_URL ?? "http://localhost:3000";
+const isLocalEnv = /localhost|127\.0\.0\.1/.test(base);
+
 const searchBox = (page: Page) => page.locator("#search-box").first();
 
 type ClientRow = { clientNumber: string; clientAcronym?: string | null };
@@ -33,11 +36,16 @@ const expectLastResponse = (page: Page, alias: string): ClientRow[] => {
 // ---------------------------------------------------------------------------
 
 When("I open the client search page", async ({ page }) => {
-  await page.goto("/");
+  await page.goto(
+    "/",
+    isLocalEnv ? undefined : { waitUntil: "domcontentloaded", timeout: 60_000 },
+  );
   const menu = page.locator("#menu-list-search").first();
-  await expect(menu).toBeVisible();
+  await expect(menu).toBeVisible({ timeout: isLocalEnv ? 5_000 : 30_000 });
   await menu.click();
-  await expect(page.locator("h1").filter({ hasText: "Client search" }).first()).toBeVisible();
+  await expect(page.locator("h1").filter({ hasText: "Client search" }).first()).toBeVisible({
+    timeout: isLocalEnv ? 5_000 : 30_000,
+  });
 });
 
 /** Types like Cypress `.type()`: appends to the current value, one key at a time. */

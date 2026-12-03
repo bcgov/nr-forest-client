@@ -38,6 +38,12 @@ const waitForHeader = async (page: import("@playwright/test").Page) => {
 const isLogoutsFeature = (filePath: string): boolean =>
   filePath.replace(/\\/g, "/").includes("logouts.feature");
 
+const isLocalBaseUrl = /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(baseURL);
+
+Before(async ({ $testInfo }) => {
+  if (!isLocalBaseUrl) $testInfo.setTimeout(Math.max($testInfo.timeout, 90_000));
+});
+
 const annotate = (testInfo: { annotations: Array<{ type: string; description?: string }> }, type: string, description: string) => {
   testInfo.annotations.push({ type, description });
 };
@@ -104,7 +110,7 @@ Before({ tags: "@loginAsViewer" }, async ({ page, $testInfo }) => {
 });
 
 Before({ tags: "@loginAsBCeID" }, async ({ page, $testInfo }) => {
-  $testInfo.setTimeout(180_000);
+  $testInfo.setTimeout(300_000);
   await loginWithCache(page, $testInfo, "bceid");
 });
 
