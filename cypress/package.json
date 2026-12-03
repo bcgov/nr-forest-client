@@ -41,10 +41,10 @@
     "fast-uri": "4.2.3",
     "shelljs": {
       ".": "0.8.5",
-      "glob": "13.0.6"
+      "glob": "15.0.0"
     },
     "module-lookup-amd": {
-      "glob": "13.0.6"
+      "glob": "15.0.0"
     },
     "postcss": "8.5.28",
     "nanoid": "6.0.1",
