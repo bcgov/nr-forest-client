@@ -31,10 +31,24 @@ export const fieldHost = (root: Root, label: string): Locator =>
     .filter({ has: root.locator("label", { hasText: textMatcher(label) }) })
     .first();
 
+const digits = (value: string): string => value.replace(/\D/g, "");
+
+const expectInputValue = async (input: Locator, expected: string): Promise<void> => {
+  const masked = await input.evaluate((el) => {
+    const field = el as HTMLInputElement;
+    return Boolean(field.getAttribute("v-mask") || field.getAttribute("mask"));
+  });
+  if (masked) {
+    await expect.poll(async () => digits(await input.inputValue())).toBe(digits(expected));
+  } else {
+    await expect(input).toHaveValue(expected);
+  }
+};
+
 export const typeInto = async (root: Root, label: string, text: string): Promise<void> => {
   const input = fieldHost(root, label).locator('input[id*="input"]').first();
   await input.pressSequentially(text);
-  await expect(input).toHaveValue(text);
+  await expectInputValue(input, text);
   await input.focus();
 };
 
@@ -46,7 +60,7 @@ export const replaceInput = async (root: Root, label: string, text: string): Pro
   const input = fieldHost(root, label).locator('input[id*="input"]').first();
   await input.clear();
   await input.pressSequentially(text);
-  await expect(input).toHaveValue(text);
+  await expectInputValue(input, text);
   await input.focus();
 };
 
