@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-import { connectionBudget, shouldBudgetPageLoad } from "../playwright/helpers/connection-budget.ts";
+import { budgetedPageGoto } from "../playwright/helpers/connection-budget.ts";
 import { textMatcher } from "../playwright/helpers/form";
 import { Given, Then } from "./fixtures";
 
@@ -10,8 +10,8 @@ const base = process.env.BASE_URL ?? process.env.E2E_BASE_URL ?? "http://localho
 const isLocalEnv = /localhost|127\.0\.0\.1/.test(base);
 
 Given("I visit {string}", async ({ page }, url: string) => {
-  if (shouldBudgetPageLoad()) await connectionBudget.beforePageLoad();
-  await page.goto(
+  await budgetedPageGoto(
+    page,
     url,
     isLocalEnv ? { waitUntil: "load" } : { waitUntil: "domcontentloaded", timeout: 60_000 },
   );

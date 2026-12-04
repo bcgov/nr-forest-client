@@ -3,7 +3,7 @@ import path from "node:path";
 
 import type { BrowserContext, Page } from "@playwright/test";
 
-import { connectionBudget, shouldBudgetPageLoad } from "../helpers/connection-budget.ts";
+import { budgetedPageGoto, budgetedPageReload } from "../helpers/connection-budget.ts";
 
 const AUTH_DIR = path.resolve(process.cwd(), ".auth");
 const SESSION_PREFIX = "nr-fc:";
@@ -159,8 +159,7 @@ export const tryRestoreSsoSession = async (
 
   // Navigate to the app origin so sessionStorage/localStorage can be set, then
   // reload so the app boots with the restored OIDC session already present.
-  if (shouldBudgetPageLoad()) await connectionBudget.beforePageLoad();
-  await page.goto(baseOrigin, { waitUntil: "domcontentloaded", timeout: 30_000 });
+  await budgetedPageGoto(page, baseOrigin, { waitUntil: "domcontentloaded", timeout: 30_000 });
   await page.evaluate(
     ({ origin, sessionEntries, localEntries, prefix }) => {
       if (window.location.origin !== origin) return;
@@ -181,8 +180,7 @@ export const tryRestoreSsoSession = async (
       prefix: SESSION_PREFIX,
     },
   );
-  if (shouldBudgetPageLoad()) await connectionBudget.beforePageLoad();
-  await page.reload({ waitUntil: "domcontentloaded", timeout: 30_000 });
+  await budgetedPageReload(page, { waitUntil: "domcontentloaded", timeout: 30_000 });
   return true;
 };
 

@@ -61,11 +61,38 @@ export const connectionBudget = new ConnectionBudget();
 /** Gate budget use on deployed targets only (localhost mocked runs stay fast). */
 export const shouldBudgetPageLoad = (): boolean => !isLocalBaseUrl;
 
+const TRANSIENT_NAVIGATION =
+  /net::ERR_(CONNECTION_REFUSED|EMPTY_RESPONSE|CONNECTION_RESET|NETWORK_CHANGED|TIMED_OUT)|ECONNREFUSED|Timeout \d+ms exceeded.*goto|page\.goto: Timeout/i;
+
+const withNavigationRetry = async <T>(navigate: () => Promise<T>): Promise<T> => {
+  const maxAttempts = isLocalBaseUrl ? 1 : 3;
+  let lastError: unknown;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    if (shouldBudgetPageLoad()) await connectionBudget.beforePageLoad();
+    try {
+      return await navigate();
+    } catch (error) {
+      lastError = error;
+      const message = error instanceof Error ? error.message : String(error);
+      if (!TRANSIENT_NAVIGATION.test(message)) throw error;
+      if (attempt < maxAttempts - 1) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 15_000 * (attempt + 1)));
+      }
+    }
+  }
+  throw lastError;
+};
+
 export const budgetedPageGoto = async (
   page: { goto: (...args: any[]) => Promise<any> },
   url: string,
   options?: Parameters<import("@playwright/test").Page["goto"]>[1],
-): Promise<ReturnType<import("@playwright/test").Page["goto"]>> => {
-  if (shouldBudgetPageLoad()) await connectionBudget.beforePageLoad();
-  return page.goto(url, options);
-};
+): Promise<ReturnType<import("@playwright/test").Page["goto"]>> =>
+  withNavigationRetry(() => page.goto(url, options));
+
+/** Session restore reloads the app too - same burst, same saturation exposure. */
+export const budgetedPageReload = async (
+  page: { reload: (...args: any[]) => Promise<any> },
+  options?: Parameters<import("@playwright/test").Page["reload"]>[0],
+): Promise<ReturnType<import("@playwright/test").Page["reload"]> | null> =>
+  withNavigationRetry(() => page.reload(options));

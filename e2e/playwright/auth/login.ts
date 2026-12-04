@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { connectionBudget, shouldBudgetPageLoad } from "../helpers/connection-budget.ts";
+import { budgetedPageGoto } from "../helpers/connection-budget.ts";
 import { fillSecret } from "./secrets";
 import { freshTotp } from "./totp";
 
@@ -30,6 +30,11 @@ class RetryableMfaError extends Error {
     this.name = "RetryableMfaError";
   }
 }
+
+/** Entra sat on an interstitial page: neither the credential form nor the
+ *  app redirect appeared. Same Microsoft-side family as the MFA dead ends,
+ *  so it is worth one whole-sign-in retry before failing the scenario. */
+class LoginStalledError extends RetryableMfaError {}
 
 export interface LoginCredentials {
   username: string;
@@ -201,8 +206,7 @@ export const loginIdir = async (
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       await reached("landing page", async () => {
-        if (shouldBudgetPageLoad()) await connectionBudget.beforePageLoad();
-        await page.goto(landing, { timeout: 30_000 });
+        await budgetedPageGoto(page, landing, { timeout: 30_000 });
         await expect(page.getByRole("button", { name: "Log in with IDIR" })).toBeVisible({
           timeout: 30_000,
         });
@@ -242,7 +246,7 @@ export const loginIdir = async (
         if (entry === "app") {
           warn("IDIR: Entra completed silently after the SSO hop - skipped credential entry.");
         } else if (entry === "none") {
-          throw new Error(
+          throw new LoginStalledError(
             `IDIR sign-in stalled: neither the Entra credential form nor the app redirect appeared (last url: ${page.url()}).`,
           );
         } else {
@@ -279,7 +283,7 @@ export const loginIdir = async (
     } catch (error) {
       if (error instanceof RetryableMfaError && attempt === 0) {
         warn(
-          `IDIR MFA failed with no recovery control; retrying whole sign-in once from landing (attempt ${attempt + 1}/2).`,
+          "IDIR sign-in hit a retryable Entra dead end (MFA or stalled interstitial); retrying whole sign-in once from landing.",
         );
         continue;
       }
@@ -298,8 +302,7 @@ export const loginBceid = async (
   const onApp = () => EXTERNAL_APP_PATH.test(new URL(page.url()).pathname);
 
   await reached("landing page (ref=external auto-login)", async () => {
-    if (shouldBudgetPageLoad()) await connectionBudget.beforePageLoad();
-    await page.goto("/landing?ref=external", { timeout: 30_000 });
+    await budgetedPageGoto(page, "/landing?ref=external", { timeout: 30_000 });
   });
 
   // Shared contexts may carry stale SSO/SiteMinder cookies. Race app redirect vs SSO page.
@@ -361,8 +364,7 @@ export const loginBcsc = async (
   const onApp = () => EXTERNAL_APP_PATH.test(new URL(page.url()).pathname);
 
   await reached("landing page (ref=individual auto-login)", async () => {
-    if (shouldBudgetPageLoad()) await connectionBudget.beforePageLoad();
-    await page.goto("/landing?ref=individual", { timeout: 30_000 });
+    await budgetedPageGoto(page, "/landing?ref=individual", { timeout: 30_000 });
     // Silent re-auth (live Keycloak/idtest cookies) can bounce straight back to
     // the app without rendering the idtest form; race it against the SSO hop.
     await Promise.race([
