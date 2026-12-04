@@ -407,6 +407,13 @@ export const clickButton = async (page: Page, name: string): Promise<void> => {
   // cds-button can be below viewport; actionability alone may not scroll in time.
   // Re-resolve per click by keeping locators lazy and scrolling before each click.
   await target.scrollIntoViewIfNeeded();
+  // Shadow-DOM trap: for cds-button / cds-modal-footer-button the HOST never reports
+  // "disabled"; the real <button> lives in the shadow root. Wait for it to be enabled
+  // (as a user waits for the button to light up) so the click is not swallowed.
+  const inner = target.locator("button");
+  if ((await inner.count()) > 0) {
+    await expect(inner.first()).toBeEnabled({ timeout: 30_000 });
+  }
   await target.click();
 };
 

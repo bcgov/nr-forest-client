@@ -1,3 +1,5 @@
+import { expect } from "@playwright/test";
+
 import { clickButton } from "../playwright/helpers/form";
 import { When } from "./fixtures";
 
@@ -13,6 +15,12 @@ When("I click on next", async ({ page, ctx }) => {
   const nextButton = () => page.locator('cds-button[data-text="Next"]').first();
   const target = nextButton();
   await target.scrollIntoViewIfNeeded();
+  // Shadow-DOM trap: the cds-button HOST never reports "disabled" to Playwright,
+  // so a click can land while the inner <button> is still disabled (async
+  // validation) and silently do nothing. Like the Cypress step
+  // (`.shadow().find("button").should("be.enabled")`) and like a real user,
+  // wait until the real button is enabled before clicking.
+  await expect(target.locator("button")).toBeEnabled({ timeout: 30_000 });
   if (!ctx.idir) {
     await target.click();
     return;
@@ -34,6 +42,8 @@ When("I submit", async ({ page, ctx }) => {
   // Re-resolve per click: cds-button may re-render; scroll to avoid viewport stalls.
   const button = page.locator('cds-button[data-text="Submit"]').first();
   await button.scrollIntoViewIfNeeded();
+  // Same shadow-DOM trap as Next: wait for the inner <button> to be enabled.
+  await expect(button.locator("button")).toBeEnabled({ timeout: 30_000 });
   await button.click();
   await submit;
 });
