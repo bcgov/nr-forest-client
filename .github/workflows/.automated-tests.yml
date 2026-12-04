@@ -39,21 +39,36 @@ jobs:
         with:
           node-version: 26
 
-      # Must run BEFORE npm ci: action-oc-runner re-checks out with `git clean -ffdx`,
-      # which deletes e2e/node_modules (and made `npx bddgen` fetch a rogue package).
-      - name: Wait for backend and legacy (Oracle chain)
-        uses: bcgov/action-oc-runner@111868d1fc50db0a40417ba321d865ef5c931bbd # v1.7.0
-        with:
-          oc_namespace: ${{ secrets.oc_namespace }}
-          oc_token: ${{ secrets.oc_token }}
-          oc_server: ${{ secrets.oc_server }}
-          commands: |
-            # Deployment names use the real PR number (2641); the URL uses PR % 50 (41).
-            PR=${{ inputs.pr-number }}
-            NS=d2723f-dev
-            echo "Waiting for PR ${PR} workloads in ${NS}"
-            oc rollout status deploy/nr-forest-client-${PR}-backend -n ${NS} --timeout=600s
-            oc rollout status deploy/nr-forest-client-${PR}-legacy -n ${NS} --timeout=900s
+      # No cluster credentials needed: the backend root /health aggregates
+      # LegacyApiHealthIndicator, which probes the in-cluster legacy /health — so one
+      # anonymous HTTP poll proves backend AND legacy are up. (The previous oc
+      # rollout gate used the `tools` environment token, whose service account has
+      # no get on deployments in d2723f-dev, failing every run in ~13s.)
+      # Requiring two consecutive UPs also covers the indicator's first-call UNKNOWN
+      # warm-up, where a stale cached result could otherwise report UP too early.
+      - name: Wait for backend and legacy (health chain)
+        run: |
+          URL="${{ inputs.url }}"
+          SUFFIX=".${URL#*.}"
+          HEALTH="https://nr-forest-client-${{ inputs.pr-number }}-backend${SUFFIX}/health"
+          echo "Waiting for ${HEALTH} (backend + Oracle legacy chain)"
+          ups=0
+          for i in $(seq 1 60); do
+            status=$(curl -s -m 10 "${HEALTH}" | grep -o '"status":"[A-Z_]*"' | head -1 | cut -d'"' -f4)
+            if [ "${status}" = "UP" ]; then
+              ups=$((ups + 1))
+              if [ "${ups}" -ge 2 ]; then
+                echo "Backend + legacy healthy (2 consecutive UPs, attempt $i)"
+                exit 0
+              fi
+            else
+              ups=0
+              echo "attempt $i: status=${status:-none}"
+            fi
+            sleep 5
+          done
+          echo "::error::Backend/legacy health did not reach UP twice in a row (last: ${status:-none}, url: ${HEALTH})"
+          exit 1
 
       - name: Cache Playwright browsers
         uses: actions/cache@v6
