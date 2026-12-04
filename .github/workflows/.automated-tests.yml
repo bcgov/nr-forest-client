@@ -14,6 +14,9 @@ on:
         required: false
         type: boolean
         default: false
+      pr-number:
+        required: true
+        type: number
 
 permissions: {}
 
@@ -45,7 +48,8 @@ jobs:
           oc_token: ${{ secrets.oc_token }}
           oc_server: ${{ secrets.oc_server }}
           commands: |
-            PR=$(echo "${{ inputs.url }}" | sed -E 's|.*nr-forest-client-([0-9]+)-frontend.*|\1|')
+            # Deployment names use the real PR number (2641); the URL uses PR % 50 (41).
+            PR=${{ inputs.pr-number }}
             NS=d2723f-dev
             echo "Waiting for PR ${PR} workloads in ${NS}"
             oc rollout status deploy/nr-forest-client-${PR}-backend -n ${NS} --timeout=600s

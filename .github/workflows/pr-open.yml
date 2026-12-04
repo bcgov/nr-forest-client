@@ -94,6 +94,7 @@ jobs:
     secrets: inherit
     with:
       url: ${{ needs.vars.outputs.url }}
+      pr-number: ${{ github.event.number }}
       api-url: ${{ github.event.repository.name }}-${{ github.event.number }}-api.apps.silver.devops.gov.bc.ca
       test-api: ${{ needs.vars.outputs.api-triggered == 'true' }}
 
