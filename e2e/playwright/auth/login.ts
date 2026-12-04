@@ -227,31 +227,48 @@ export const loginIdir = async (
       } else {
         await chooseFromKeycloakChooser(page, /IDIR/i, "IDIR");
 
-        await reached("IDIR: loginfmt submitted", async () => {
-          await fillSecret(
-            page.locator('input[name="loginfmt"], input[type="email"]').first(),
-            username,
-          );
-          await page.locator('input[type="submit"], button[type="submit"]').first().click({
-            timeout: 30_000,
-          });
-          await assertNoEntraError(page);
-        });
+        // Entra may also complete silently AFTER matching the SSO host (live Entra
+        // session resolves on an intermediate page). Race the credential form
+        // against the app bounce instead of assuming the form will render.
+        const loginForm = page.locator('input[name="loginfmt"], input[type="email"]').first();
+        const entry = await Promise.race([
+          loginForm.waitFor({ state: "visible", timeout: 60_000 }).then(() => "form" as const).catch(() => "none" as const),
+          page
+            .waitForURL((url) => STAFF_APP_PATH.test(url.pathname), { timeout: 60_000 })
+            .then(() => "app" as const)
+            .catch(() => "none" as const),
+        ]);
 
-        await reached("IDIR: passwd submitted", async () => {
-          await fillSecret(
-            page.locator('input[name="passwd"], input[type="password"]').first(),
-            password,
+        if (entry === "app") {
+          warn("IDIR: Entra completed silently after the SSO hop - skipped credential entry.");
+        } else if (entry === "none") {
+          throw new Error(
+            `IDIR sign-in stalled: neither the Entra credential form nor the app redirect appeared (last url: ${page.url()}).`,
           );
-          await page.locator('input[type="submit"], button[type="submit"]').first().click({
-            timeout: 30_000,
+        } else {
+          await reached("IDIR: loginfmt submitted", async () => {
+            await fillSecret(loginForm, username);
+            await page.locator('input[type="submit"], button[type="submit"]').first().click({
+              timeout: 30_000,
+            });
+            await assertNoEntraError(page);
           });
-        });
 
-        await completeTotpChallenge(page, totpSecret);
-        await reached("IDIR: post-MFA prompts", async () => {
-          await finishPostMfaPrompts(page, username, (p) => STAFF_APP_PATH.test(p));
-        });
+          await reached("IDIR: passwd submitted", async () => {
+            await fillSecret(
+              page.locator('input[name="passwd"], input[type="password"]').first(),
+              password,
+            );
+            await page.locator('input[type="submit"], button[type="submit"]').first().click({
+              timeout: 30_000,
+            });
+          });
+
+          await completeTotpChallenge(page, totpSecret);
+          await reached("IDIR: post-MFA prompts", async () => {
+            await finishPostMfaPrompts(page, username, (p) => STAFF_APP_PATH.test(p));
+          });
+        }
       }
 
       await reached("app redirect / logged in", async () => {

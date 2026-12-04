@@ -31,9 +31,13 @@ Wipes **only data**, keeping all deployments in place:
 3. `createDatabase` + `createAppUser` — the password is read from the tools
    migrate CronJob env at runtime (or `ORACLEDB_PASSWORD` override) and is
    never echoed.
-4. `DROP SCHEMA public CASCADE` + recreate inside the postgres pod — the
-   backend's Flyway rebuilds and reseeds it on next boot.
-5. Calls `pr-oracle-migrate.sh` (Oracle seed data).
+4. Drops BOTH postgres schemas (`nrfc` tables + `public` with
+   `flyway_schema_history`) so backend boot replays Flyway V1..V16 from
+   scratch. No dump restore: the V scripts contain the full schema + fixture
+   data, and the nightly backup dump is data-only INSERTs that would re-add
+   clients created by earlier E2E runs.
+5. Calls `pr-oracle-migrate.sh` (Oracle seed data) — full mode only; in
+   `--postgres-only` mode the next CI push recreates/reseeds Oracle anyway.
 6. Starts `legacy`, then `backend`, waits on the backend root `/health`
    aggregate (which includes `LegacyApiHealthIndicator`) for two
    consecutive UPs, then starts `processor`.

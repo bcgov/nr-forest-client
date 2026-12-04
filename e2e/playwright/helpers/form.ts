@@ -194,7 +194,24 @@ const clickVisibleComboItem = async (
 ): Promise<void> => {
   const attemptClick = async (onClicked?: () => void): Promise<void> => {
     const item = visibleComboItem(host, value);
-    await item.waitFor({ state: "visible", timeout: 60_000 });
+    try {
+      await item.waitFor({ state: "visible", timeout: 60_000 });
+    } catch (error) {
+      // A failed upstream lookup renders a network-error notification and leaves
+      // the suggestion list empty; without this the failure looks like a locator
+      // bug. (Observed: registries test system 502 on /api/clients/name/... .)
+      const notice = host
+        .page()
+        .locator("cds-actionable-notification")
+        .filter({ hasText: /something went wrong|network|error/i })
+        .first();
+      const noticeText = (await notice.innerText().catch(() => "")).replace(/\s+/g, " ");
+      throw new Error(
+        `Autocomplete suggestion "${value}" never appeared` +
+          (noticeText ? `; app reported: ${noticeText.slice(0, 220)}` : "; no error notification was visible"),
+        { cause: error },
+      );
+    }
     const secondResponse = api
       ? page.waitForResponse((r) => r.request().method() === "GET" && api.test(r.url()), { timeout: 60_000 })
       : undefined;
