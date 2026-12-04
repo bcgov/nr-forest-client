@@ -3,32 +3,59 @@
 @use '@carbon/styles/scss/theme';
 @use '@carbon/themes';
 @use "@bcgov-nr/nr-fsa-theme/design-tokens/type-family.scss" as typeFamily;
+@use '@bcgov-nr/nr-fsa-theme/design-tokens/light-theme.scss' as light;
+@use '@bcgov-nr/nr-fsa-theme/design-tokens/dark-theme.scss' as dark;
+@use '@bcgov-nr/nr-fsa-theme/design-tokens/light-buttons.scss' as light-button-overrides;
+@use '@bcgov-nr/nr-fsa-theme/design-tokens/dark-buttons.scss' as dark-button-overrides;
 @use '@bcgov-nr/nr-fsa-theme/design-tokens/light-tags.scss' as light-tag-overrides;
+@use '@bcgov-nr/nr-fsa-theme/design-tokens/dark-tags.scss' as dark-tag-overrides;
+@use '@bcgov-nr/nr-fsa-theme/design-tokens/light-notifications.scss' as light-notification-overrides;
+@use '@bcgov-nr/nr-fsa-theme/design-tokens/dark-notifications.scss' as dark-notification-overrides;
 
 // adds cds-tag related tokens
 @include theme.add-component-tokens(light-tag-overrides.$light-tag-token-overrides);
 
-:root {
+@mixin emit-tokens($token-map) {
+  @each $token, $value in $token-map {
+    --cds-#{$token}: #{$value};
+  }
+}
+
+:root,
+[data-carbon-theme="g10"] {
+  color-scheme: light;
   // the empty list passed in prevents from emitting the full theme
   @include themes.theme(());
+  @include emit-tokens(light.$light-theme);
+  @include emit-tokens(light-button-overrides.$light-button-token-overrides);
+  @include emit-tokens(light-tag-overrides.$light-tag-token-overrides);
+  @include emit-tokens(light-notification-overrides.$light-notification-token-overrides);
+}
 
+[data-carbon-theme="g100"] {
+  color-scheme: dark;
+  @include emit-tokens(dark.$dark-theme);
+  @include emit-tokens(dark-button-overrides.$dark-button-token-overrides);
+  @include emit-tokens(dark-tag-overrides.$dark-tag-token-overrides);
+  @include emit-tokens(dark-notification-overrides.$dark-notification-token-overrides);
+
+  // Ensure Carbon's --cds-layer tracks layer-01 in dark mode
+  --cds-layer: var(--cds-layer-01);
+  --cds-layer-hover: var(--cds-layer-hover-01);
+  --cds-layer-active: var(--cds-layer-active-01);
+  --cds-layer-selected: var(--cds-layer-selected-01);
+  --cds-field: var(--cds-field-01);
+  --cds-field-hover: var(--cds-field-hover-01);
+  --cds-border-subtle: var(--cds-border-subtle-01);
+  --cds-border-strong: var(--cds-border-strong-01);
+
+  .landing-subtitle {
+    color: var(--cds-link-primary);
+  }
+}
+
+:root {
   --others-transparent-transparent: rgba(255, 255, 255, 0);
-  --light-theme-border-subtle-01: #dfdfe1;
-  --light-theme-button-button-primary: #0073e6;
-  --light-theme-button-button-secondary: #464648;
-  --light-theme-button-button-tertiary: #005cb8;
-  --light-theme-button-danger-secondary: #b32001;
-  --light-theme-button-danger-hover: #b32001;
-  --cds-focus: #0073e6;
-  --light-theme-layer-accent-layer-accent-01: #dfdfe1;
-  --light-theme-layer-layer-01: #f3f3f5;
-  --light-theme-layer-layer-02: #fff;
-  --light-theme-link-link-primary: #005cb8;
-  --light-theme-link-link-primary-hover: #00478f;
-  --light-theme-link-link-secondary: #00478f;
-  --light-theme-link-link-secondary-hover: #00478f;
-  --light-theme-link-link-inverse: #5cadff;
-  --light-theme-link-link-visited: #7c1cdf;
   --dark-theme-link-link-primary: #5cadff;
   --dark-theme-link-link-primary-hover: #85c2ff;
   --dark-theme-link-link-secondary: #85c2ff;
@@ -41,68 +68,15 @@
   --dark-theme-background-background-hover: rgba(147, 147, 149, 0.16);
   --dark-theme-background-background-active: rgba(147, 147, 149, 0.4);
   --dark-theme-text-text-primary: #f3f3f5;
-  --light-theme-support-support-info: #00478f;
-  --light-theme-notifications-support-info-border: rgba(0, 102, 204, 1);
-  --light-theme-notifications-notification-info-background: #c2e0ff;
-  --light-theme-background-background-inverse: #2d2d2f;
   --light-theme-text-text-primary: #131315;
-  --light-theme-text-text-secondary: #606062;
-  --border-subtle-02: #dfdfe1;
-  --light-theme-tag-blue-background: #c2e0ff;
-  --light-theme-tag-blue-text: #00478f;
-  --light-theme-focus: #0073e6;
-  --light-theme-miscellaneous-interactive: #0073e6;
-  --light-theme-background-background-selected: #93939533;
-  --light-theme-text-text-disabled: rgba(19, 19, 21, 0.25);
   --light-theme-text-text-on-color: #ffffff;
+  --border-subtle-02: #dfdfe1;
 
   --cds-body-02-font-size: 0.875rem;
   --heading-compact-02-font-size-rem: 0.875; // This is used to perform calculations only.
   --heading-compact-02-font-size: calc(
     var(--heading-compact-02-font-size-rem) * 1rem
   );
-
-  //Buttons
-  --cds-button-disabled: #c6c6c8;
-
-  //Primary button
-  --cds-button-primary: #0073e6;
-  --cds-button-primary-hover: #0066cc;
-  --cds-button-primary-active: #00478f;
-
-  //Secondary button
-  --cds-button-secondary: #464648;
-  --cds-button-secondary-hover: #535355;
-  --cds-button-secondary-active: #606062;
-
-  //Tertiary button
-  --cds-button-tertiary: #005cb8;
-  --cds-button-tertiary-hover: #0052a3;
-  --cds-button-tertiary-active: #00478f;
-
-  //Danger button
-  --cds-button-danger: #e72000;
-  --cds-button-danger-primary: #e72000;
-  --cds-button-danger-hover: var(--light-theme-button-danger-hover);
-  --cds-button-danger-active: #801701;
-
-  //Primary link
-  --cds-link-primary: #005cb8;
-
-  //Notifications
-  --cds-notification-background-info: #c2e0ff;
-  --cds-support-info: #00478f;
-
-  --cds-notification-background-success: #cce5cc;
-  --cds-support-success: #007b00;
-
-  --cds-notification-background-warning: #fff3cc;
-  --cds-support-warning: #ffc300;
-
-  --cds-notification-background-error: #ffeae5;
-  --cds-support-error: #e72000;
-
-  --light-theme-background-background-selected: #93939533;
 
   //Layout
   --header-height: 3.5rem;
@@ -144,6 +118,8 @@
 //This ensures that the BC Sans font applies to all text elements across the entire application
 body {
   font-family: BC Sans, sans-serif !important;
+  background-color: var(--cds-background);
+  color: var(--cds-text-primary);
 }
 
 b {
@@ -153,6 +129,7 @@ b {
 .heading-buttons {
   display: flex;
   flex-grow: 1;
+  align-items: center;
   justify-content: flex-end;
   gap: 1.5rem;
   margin-right: 2.5rem;
@@ -210,7 +187,7 @@ cds-button span {
 }
 
 .close-panel-button svg {
-  color: var(--light-theme-text-text-primary, #131315);
+  color: var(--cds-text-primary);
 }
 
 .hide-show-button cds-button[kind="ghost"]::part(button) {
@@ -223,7 +200,7 @@ cds-button span {
 }
 
 .step-active {
-  --cds-border-subtle: var(--light-theme-miscellaneous-interactive);
+  --cds-border-subtle: var(--cds-interactive);
 }
 
 cds-progress-step[vertical] {
@@ -250,7 +227,7 @@ cds-progress-step::part(cds--progress-label):hover {
 }
 
 cds-progress-step.step-inactive::part(cds--progress-optional) {
-  color: #939395;
+  color: var(--cds-text-placeholder);
 }
 
 cds-inline-notification {
@@ -280,14 +257,14 @@ cds-actionable-notification,
 
 cds-radio-button-group,
 cds-checkbox-group {
-  --cds-text-secondary: var(--light-theme-text-text-primary);
+  --cds-text-secondary: var(--cds-text-primary);
 }
 
 :is(
     cds-radio-button-group,
     cds-checkbox-group
   )[data-required-label="true"]::part(legend)::before {
-  color: var(--light-theme-text-text-error, #b32001);
+  color: var(--cds-text-error);
   content: "* ";
 }
 
@@ -296,13 +273,13 @@ cds-radio-button:not(:last-child) {
 }
 
 :is(cds-combo-box, cds-multi-select, cds-dropdown)::part(title-text) {
-  color: var(--light-theme-text-text-primary, #131315);
+  color: var(--cds-text-primary);
 }
 
 :is(cds-combo-box, cds-multi-select, cds-dropdown)[data-required-label="true"]::part(
     title-text
   )::before {
-  color: var(--light-theme-text-text-error, #b32001);
+  color: var(--cds-text-error);
   content: "* ";
 }
 
@@ -351,22 +328,22 @@ cds-combo-box#identificationProvince::part(menu-body) {
 
 a:link,
 cds-breadcrumb-link::part(link) {
-  color: var(--light-theme-link-link-primary, #005cb8);
+  color: var(--cds-link-primary);
 }
 
 a:hover,
 cds-breadcrumb-link::part(link):hover {
-  color: var(--light-theme-link-link-primary-hover, #00478f);
+  color: var(--cds-link-primary-hover);
 }
 
 a:visited {
-  color: var(--light-theme-link-link-visited, #7c1cdf);
+  color: var(--cds-link-visited);
 }
 
 hr {
   display: block;
   border: 0;
-  border-top: 1px solid var(--border-subtle-02, #dfdfe1);
+  border-top: 1px solid var(--cds-border-subtle-02);
   padding: 0;
   align-self: stretch;
   width: 100%;
@@ -427,7 +404,7 @@ div#app {
   display: flex;
   padding: 8.125rem 0 2rem 0;
   align-items: center;
-  background: var(--light-theme-layer-layer-02, #fff);
+  background: var(--cds-layer-02);
   flex-grow: 1;
   margin-top: var(--header-height);
 }
@@ -437,14 +414,14 @@ div#app {
   padding-bottom: 0px;
   display: flex;
   align-items: stretch;
-  background: var(--light-theme-background-background, #fff);
+  background: var(--cds-background);
   flex-grow: 1;
 }
 
 .screen {
   display: flex;
   align-items: stretch;
-  background: var(--light-theme-background-background, #fff);
+  background: var(--cds-background);
   flex-grow: 1;
   margin-top: var(--header-height);
 }
@@ -506,7 +483,7 @@ div#app {
 
 .heading-compact-01,
 cds-accordion-item::part(title) {
-  color: var(--light-theme-text-text-primary, #131315);
+  color: var(--cds-text-primary);
 
   /* Fixed heading styles/heading-compact-01 */
 
@@ -518,7 +495,7 @@ cds-accordion-item::part(title) {
 }
 
 .heading-compact-02 {
-  color: var(--light-theme-text-text-on-color, #ffffff);
+  color: var(--cds-text-on-color);
 
   /* Fixed heading styles/heading-compact-02 */
 
@@ -534,7 +511,7 @@ cds-accordion-item::part(title) {
 }
 
 cds-tab > div {
-  color: var(--light-theme-text-text-primary, #131315);
+  color: var(--cds-text-primary);
   font-size: var(--heading-compact-02-font-size);
   font-style: normal;
   letter-spacing: 0.01rem;
@@ -546,11 +523,11 @@ cds-tab > div {
 }
 
 .light-theme-text-text-primary {
-  color: var(--light-theme-text-text-primary, #131315) !important;
+  color: var(--cds-text-primary) !important;
 }
 
 .light-theme-text-text-secondary {
-  color: var(--light-theme-text-text-secondary, #606062) !important;
+  color: var(--cds-text-secondary) !important;
 }
 
 /*
@@ -564,7 +541,7 @@ Class names should be useful when the semantic of a specific tag level wouldn't 
 h5,
 .heading-07,
 cds-accordion-item.grouping-05-internal::part(title) {
-  color: var(--light-theme-text-text-primary, #131315);
+  color: var(--cds-text-primary);
   /* Fixed heading styles/heading-07 */
   font-family: BC Sans;
   font-size: 0.875rem;
@@ -576,7 +553,7 @@ cds-accordion-item.grouping-05-internal::part(title) {
 
 h4,
 .heading-06 {
-  color: var(--light-theme-text-text-primary, #131315) !important;
+  color: var(--cds-text-primary) !important;
 
   /* Fixed heading styles/heading-06 */
 
@@ -588,7 +565,7 @@ h4,
 
 h3,
 .heading-05 {
-  color: var(--light-theme-text-text-primary, #131315);
+  color: var(--cds-text-primary);
 
   /* Fixed heading styles/heading-05 */
 
@@ -600,7 +577,7 @@ h3,
 
 h2,
 .heading-04 {
-  color: var(--light-theme-text-text-primary, #131315);
+  color: var(--cds-text-primary);
 
   /* Fixed heading styles/heading-04 */
 
@@ -611,7 +588,7 @@ h2,
 }
 
 .heading-02 {
-  color: var(--light-theme-text-text-primary, #131315);
+  color: var(--cds-text-primary);
   font-size: 1rem;
   font-style: normal;
   font-weight: 700;
@@ -620,7 +597,7 @@ h2,
 
 h1,
 .heading-03 {
-  color: var(--light-theme-text-text-primary, #131315);
+  color: var(--cds-text-primary);
 
   /* Fixed heading styles/heading-03 */
 
@@ -633,7 +610,7 @@ h1,
 h2.fluid,
 .fluid-heading-04 {
   align-self: stretch;
-  color: var(--light-theme-text-text-primary, #131315);
+  color: var(--cds-text-primary);
 
   /* Fluid styles/MAX/fluid-heading-04 */
 
@@ -646,7 +623,7 @@ h2.fluid,
 
 .fluid-paragraph-01 {
   align-self: stretch;
-  color: var(--light-theme-text-text-secondary, #606062);
+  color: var(--cds-text-secondary);
 
   /* Fluid styles/MAX/fluid-paragraph-01 */
 
@@ -657,7 +634,7 @@ h2.fluid,
 }
 
 .body-01 {
-  color: var(--light-theme-text-text-secondary, #606062);
+  color: var(--cds-text-secondary);
 
   /* Body styles/body-01 */
 
@@ -669,7 +646,7 @@ h2.fluid,
 }
 
 .body-02 {
-  color: var(--light-theme-text-text-primary, #131315);
+  color: var(--cds-text-primary);
 
   /* Body styles/body-02 */
   font-family: BC Sans;
@@ -682,7 +659,7 @@ h2.fluid,
 
 .body-compact-01,
 cds-actionable-notification * {
-  color: var(--light-theme-text-text-primary, #131315);
+  color: var(--cds-text-primary);
 
   /* Body styles/body-compact-01 */
 
@@ -721,7 +698,7 @@ cds-actionable-notification * {
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
-  --cds-icon-primary: var(--light-theme-miscellaneous-interactive);
+  --cds-icon-primary: var(--cds-interactive);
 }
 
 .form-header-application-submitted {
@@ -911,8 +888,8 @@ cds-actionable-notification * {
   flex-direction: column;
   padding: 2rem;
   border-radius: 0.5rem;
-  border: 1px solid var(--light-theme-border-border-subtle-00, #dfdfe1);
-  background: #fff;
+  border: 1px solid var(--cds-border-subtle-00);
+  background: var(--cds-layer-02);
   max-width: 50.4375rem;
   box-sizing: border-box;
 }
@@ -923,8 +900,8 @@ cds-actionable-notification * {
   flex-direction: column;
   padding: 2rem;
   border-radius: 0.5rem;
-  border: 1px solid var(--light-theme-border-border-subtle-00, #dfdfe1);
-  background: #fff;
+  border: 1px solid var(--cds-border-subtle-00);
+  background: var(--cds-layer-02);
   box-sizing: border-box;
 
   &.history-card {
@@ -944,10 +921,10 @@ cds-actionable-notification * {
         border-left: none;
         border-right: none;
         border-bottom: none;
-        border-top: 1px solid var(--light-theme-border-border-subtle-01, #dfdfe1);
+        border-top: 1px solid var(--cds-border-subtle-01);
         border-radius: 0 0 0.5rem 0.5rem;
-        background: var(--light-theme-layer-layer-02, #ffffff);
-        --cds-layer: #ffffff;
+        background: var(--cds-layer-02);
+        --cds-layer: var(--cds-layer-02);
       }
     }
   }
@@ -960,8 +937,8 @@ cds-actionable-notification * {
   padding: 2rem;
   gap: 1.5rem;
   border-radius: 0.5rem;
-  border: 1px solid var(--light-theme-border-border-subtle-00, #dfdfe1);
-  background: #fff;
+  border: 1px solid var(--cds-border-subtle-00);
+  background: var(--cds-layer-02);
   max-width: 50.4375rem;
 }
 
@@ -975,7 +952,7 @@ cds-actionable-notification * {
 }
 
 .history-indicator-line {
-  border-left: 0.1rem solid var(--light-theme-border-border-subtle-00, #dfdfe1);
+  border-left: 0.1rem solid var(--cds-border-subtle-00);
   padding-left: 1rem;
   padding-bottom: 2rem;
 }
@@ -1104,7 +1081,7 @@ del {
     display: flex;
     flex-direction: column;
     gap: 2.5rem;
-    background: #fff;
+    background: var(--cds-layer-02);
     padding: 1rem 1rem 1rem 1rem;
 
     .frame-01 {
@@ -1137,8 +1114,8 @@ del {
   padding: 2rem;
   gap: 2.5rem;
   border-radius: 0.5rem;
-  border: 1px solid var(--light-theme-border-border-subtle-00, #dfdfe1);
-  background: #fff;
+  border: 1px solid var(--cds-border-subtle-00);
+  background: var(--cds-layer-02);
 }
 
 .grouping-05-internal {
@@ -1147,7 +1124,7 @@ del {
   flex-direction: column;
   gap: 1rem;
   border-radius: 0 0 0.5rem 0.5rem;
-  background: #fff;
+  background: var(--cds-layer-02);
   padding: 1rem;
 }
 
@@ -1157,8 +1134,8 @@ del {
   flex-direction: column;
   gap: 2.5rem;
   border-radius: 0.5rem;
-  border: 1px solid var(--light-theme-border-border-subtle-00, #dfdfe1);
-  background: #fff;
+  border: 1px solid var(--cds-border-subtle-00);
+  background: var(--cds-layer-02);
 }
 
 .grouping-06 {
@@ -1264,8 +1241,8 @@ del {
   padding: 1rem;
   gap: 1rem;
   border-radius: 0.5rem;
-  border: 1px solid var(--light-theme-border-border-subtle-00, #dfdfe1);
-  background: #fff;
+  border: 1px solid var(--cds-border-subtle-00);
+  background: var(--cds-layer-02);
 
   @media print {
     padding: unset;
@@ -1423,7 +1400,7 @@ cds-accordion-item:not([open]) {
 .label-01 {
   align-self: stretch;
   padding-bottom: 0.25rem;
-  color: var(--light-theme-text-text-secondary, #606062);
+  color: var(--cds-text-secondary);
 
   /* Utility styles/label-01 */
 
@@ -1437,7 +1414,7 @@ cds-accordion-item:not([open]) {
 .label-02 {
   align-self: stretch;
   padding-bottom: 0.25rem;
-  color: var(--light-theme-text-text-primary, #131315);
+  color: var(--cds-text-primary);
   font-size: 0.75rem;
   font-style: normal;
   font-weight: 400;
@@ -1478,7 +1455,7 @@ cds-accordion-item:not([open]) {
 
 cds-text-input::part(label),
 .cds-text-input-label {
-  color: var(--light-theme-text-text-primary, #131315);
+  color: var(--cds-text-primary);
   font-family: BC Sans;
   font-size: 0.75rem;
   font-style: normal;
@@ -1494,7 +1471,7 @@ cds-text-input::part(label) {
 
 :is(cds-text-input, cds-textarea)::part(label)::before,
 .cds-text-input-required-label {
-  color: var(--light-theme-text-text-error, #b32001);
+  color: var(--cds-text-error);
 }
 
 .label-with-icon .cds-text-input-label {
@@ -1527,7 +1504,7 @@ children: Year, Month, Day.
 cds-textarea::part(label),
 cds-toggle::part(cds--toggle__label-text),
 .cds-text-input-label {
-  color: var(--light-theme-text-text-primary, #131315);
+  color: var(--cds-text-primary);
 }
 
 cds-text-input.warning::part(input),
@@ -1565,8 +1542,6 @@ cds-modal-footer-button::part(button) {
   margin-bottom: 0;
   margin-top: auto;
   white-space: nowrap;
-
-  --cds-button-danger-hover: var(--light-theme-button-danger-hover, #b32001);
 }
 
 cds-modal:is(#reject-modal, #approve-modal)
@@ -1606,7 +1581,7 @@ cds-modal {
     right: 0; 
     transform: translateY(-50%); 
     margin: 0; 
-    color: var(--light-theme-link-link-primary, #005CB8);
+    color: var(--cds-link-primary);
     font-family: BC Sans, sans-serif;
     font-size: 0.875rem;
     font-style: normal;
@@ -1648,9 +1623,21 @@ cds-header-global-action {
   justify-content: flex-end;
 }
 
+.theme-toggle-header-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 0 0.75rem;
+
+  &:hover {
+    background: var(--dark-theme-background-background-hover);
+  }
+}
+
 // Needs an id to beat Carbon shipped style on specificity.
 #my-profile-action[active]::part(button) {
-  background: var(--light-theme-layer-layer-02, #fff) !important;
+  background: var(--cds-layer-02) !important;
 }
 
 cds-header-menu-button::part(svg) {
@@ -1659,7 +1646,7 @@ cds-header-menu-button::part(svg) {
 }
 
 cds-header-menu-button:not([active])::part(svg) {
-  fill: var(--light-theme-text-text-on-color, #fff);
+  fill: var(--cds-text-on-color);
 }
 
 cds-header-global-action svg {
@@ -1667,25 +1654,19 @@ cds-header-global-action svg {
 }
 
 cds-header-global-action[active] svg {
-  fill: #000;
+  fill: var(--cds-icon-primary);
 }
 
 cds-side-nav-link svg {
-  fill: var(--light-theme-link-link-primary, #005cb8);
+  fill: var(--cds-link-primary);
 }
 
 cds-side-nav-link:hover {
-  background: var(
-    --light-theme-background-background-hover,
-    rgba(147, 147, 149, 0.12)
-  );
+  background: var(--cds-background-hover);
 }
 
 cds-side-nav-link:active {
-  background: var(
-    --light-theme-background-background-active,
-    rgba(147, 147, 149, 0.5)
-  );
+  background: var(--cds-background-active);
 }
 
 cds-header-global-action[active]::part(button):hover,
@@ -1714,8 +1695,8 @@ cds-header a.bclogotop {
 }
 
 .disabled {
-  color: var(--light-theme-text-text-disabled);
-  fill: var(--light-theme-text-text-disabled);
+  color: var(--cds-text-disabled);
+  fill: var(--cds-text-disabled);
 }
 
 cds-side-nav-items.lower-side-nav {
@@ -1753,7 +1734,7 @@ cds-side-nav-items.lower-side-nav {
 cds-side-nav::part(
     div cds--side-nav__navigation cds--side-nav cds--side-nav--ux
   ) {
-  border-right: solid 1px var(--light-theme-background-background-selected);
+  border-right: solid 1px var(--cds-background-selected);
 }
 cds-side-nav {
   flex: 1;
@@ -1868,7 +1849,7 @@ cds-table {
 
 cds-table-header-row,
 cds-table-row {
-  box-shadow: 0 0.0625rem 0 0 var(--light-theme-border-subtle-01, #dfdfe1) inset;
+  box-shadow: 0 0.0625rem 0 0 var(--cds-border-subtle-01) inset;
 }
 
 cds-table-row:hover {
@@ -1876,13 +1857,13 @@ cds-table-row:hover {
 }
 
 cds-table-row[even] {
-  background: var(--light-theme-layer-layer-01, #f3f3f5);
+  background: var(--cds-layer-01);
 }
 cds-table-row[even] cds-table-cell {
   background-color: unset;
 }
 cds-table-row[odd] {
-  background: var(--light-theme-layer-layer-02, #fff);
+  background: var(--cds-layer-02);
 }
 
 cds-table-row[even]:hover {
@@ -1893,7 +1874,7 @@ cds-table-row[odd]:hover {
 }
 
 cds-table-header-cell {
-  background: var(--light-theme-layer-accent-layer-accent-01, #dfdfe1);
+  background: var(--cds-layer-accent-01);
 }
 
 #search-table {
@@ -2025,11 +2006,11 @@ cds-table-header-cell {
   }
 
   cds-table-row[odd].edit:hover {
-    background: var(--light-theme-layer-layer-02, #fff);
+    background: var(--cds-layer-02);
   }
 
   cds-table-row[even].edit:hover {
-    background: var(--light-theme-layer-layer-01, #f3f3f5)
+    background: var(--cds-layer-01)
   }
 }
 
@@ -2083,7 +2064,7 @@ cds-table-header-cell {
 
 cds-table-row[even] {
   // Input fields on an even row
-  --cds-field: var(--light-theme-layer-layer-02, #fff);
+  --cds-field: var(--cds-layer-02);
 }
 
 .table-form-container {
@@ -2109,7 +2090,7 @@ cds-table-row[even] {
 
 .svg-danger:not([disabled]) {
   svg {
-    color: var(--light-theme-button-danger-secondary);
+    color: var(--cds-button-danger-secondary);
   }
 }
 
@@ -2120,9 +2101,9 @@ cds-table-row[even] {
 
 cds-pagination {
   border-radius: 0px 0px 4px 4px;
-  border-top: 1px solid var(--light-theme-border-border-subtle-01, #dfdfe1);
-  border-bottom: 1px solid var(--light-theme-border-border-subtle-01, #dfdfe1);
-  background: var(--light-theme-layer-accent-layer-accent-01, #dfdfe1);
+  border-top: 1px solid var(--cds-border-subtle-01);
+  border-bottom: 1px solid var(--cds-border-subtle-01);
+  background: var(--cds-layer-accent-01);
 }
 
 cds-tag {
@@ -2135,7 +2116,7 @@ cds-header-panel[expanded] {
     25rem,
     100%
   ); // instead of mixing min-width or max-width, this works perfectly while animating the panel opening/closing.
-  background: var(--light-theme-layer-layer-02, #fff);
+  background: var(--cds-layer-02);
 }
 
 .margin-left-1_75rem {
@@ -2276,7 +2257,7 @@ But it's not working on Safari with dynamic updates.
 
 .empty-table-list {
   height: 16rem;
-  background: var(--light-theme-layer-layer-01, #f3f3f5);
+  background: var(--cds-layer-01);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -2310,7 +2291,7 @@ svg.warning path[data-icon-path="inner-path"] {
 
 div.internal-grouping-01:has(svg.warning) span.body-compact-01:not(.default-typography) {
   font-weight: 900;
-  background-color: color-mix(in srgb, var(--cds-support-warning) 40%, white);
+  background-color: color-mix(in srgb, var(--cds-support-warning) 25%, transparent);
 }
 
 #datatable {
@@ -2349,7 +2330,7 @@ div.internal-grouping-01:has(svg.warning) span.body-compact-01:not(.default-typo
   }
 
   &::part(input)::placeholder {
-    color: var(--light-theme-text-text-primary);
+    color: var(--cds-text-primary);
   }
 }
 
@@ -2393,7 +2374,7 @@ div.internal-grouping-01:has(svg.warning) span.body-compact-01:not(.default-typo
   --p: var(--tab-panel-padding);
   --g: var(--tab-panel-gap);
 
-  background: var(--light-theme-layer-layer-01, #f3f3f5);
+  background: var(--cds-layer-01);
 
   @media not print {
     padding: var(--p) var(--p) var(--g) var(--p);
@@ -2415,7 +2396,7 @@ div.internal-grouping-01:has(svg.warning) span.body-compact-01:not(.default-typo
 
 .tab-panel {
   height: 100%;
-  background: var(--light-theme-layer-layer-01, #f3f3f5);
+  background: var(--cds-layer-01);
   box-sizing: border-box;
 
   @media print {

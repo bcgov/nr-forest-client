@@ -293,4 +293,52 @@ describe("MainHeaderComponent.vue", () => {
       expect(wrapper.find("#header-date").text()).toContain("Dec 31, 2025");
     });
   });
+
+  describe("theme toggle", () => {
+    beforeEach(() => {
+      localStorage.clear();
+      document.documentElement.removeAttribute("data-carbon-theme");
+    });
+
+    it("toggles dark mode from the header button when profile is false", async () => {
+      const wrapper = mount(MainHeaderComponent, {
+        global: {
+          mocks: {
+            $session: session,
+            $route: mockRoute,
+          },
+        },
+      });
+
+      const toggleBtn = wrapper.find("[data-id='theme-toggle-btn']");
+      expect(toggleBtn.exists()).toBe(true);
+      expect(document.documentElement.getAttribute("data-carbon-theme")).toBe("g10");
+
+      await toggleBtn.trigger("click");
+      expect(document.documentElement.getAttribute("data-carbon-theme")).toBe("g100");
+    });
+
+    it("toggles dark mode from the header global action when profile is true", async () => {
+      const wrapper = mount(MainHeaderComponent, {
+        global: {
+          mocks: {
+            $session: idirSession,
+            $route: {
+              path: "/",
+              meta: {
+                profile: true,
+              },
+            },
+          },
+        },
+      });
+
+      const toggleAction = wrapper.find("[data-id='theme-toggle-action']");
+      expect(toggleAction.exists()).toBe(true);
+      expect(document.documentElement.getAttribute("data-carbon-theme")).toBe("g10");
+
+      await toggleAction.trigger("click");
+      expect(document.documentElement.getAttribute("data-carbon-theme")).toBe("g100");
+    });
+  });
 });
