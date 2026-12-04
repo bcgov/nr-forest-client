@@ -12,7 +12,7 @@
     "pw:ui": "bddgen && playwright test --ui",
     "pw:report": "playwright show-report",
     "pw:typecheck": "tsc --noEmit -p tsconfig.json",
-    "test:reporters": "node --experimental-strip-types --test playwright/reporters/quality/*.test.ts"
+    "test:reporters": "node --experimental-strip-types --test playwright/reporters/quality/*.test.ts playwright/helpers/*.test.{ts,cjs}"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",

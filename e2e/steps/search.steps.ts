@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
 import { installStub, hitCount, lastHit, waitForAlias, waitForHitCount } from "../playwright/helpers/api-mocks";
+import { connectionBudget, shouldBudgetPageLoad } from "../playwright/helpers/connection-budget.ts";
 import { autocompleteById, fillById, selectOptionById, textMatcher } from "../playwright/helpers/form";
 import { Before, Given, Then, When } from "./fixtures";
 
@@ -36,6 +37,7 @@ const expectLastResponse = (page: Page, alias: string): ClientRow[] => {
 // ---------------------------------------------------------------------------
 
 When("I open the client search page", async ({ page }) => {
+  if (shouldBudgetPageLoad()) await connectionBudget.beforePageLoad();
   await page.goto(
     "/",
     isLocalEnv ? undefined : { waitUntil: "domcontentloaded", timeout: 60_000 },
@@ -142,6 +144,7 @@ When("I select autocomplete result {string} with keyboard", async ({ page }, cli
 });
 
 When("I go back", async ({ page }) => {
+  if (shouldBudgetPageLoad()) await connectionBudget.beforePageLoad();
   await page.goBack();
 });
 

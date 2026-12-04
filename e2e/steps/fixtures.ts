@@ -1,5 +1,7 @@
-import type { Response } from "@playwright/test";
+import type { BrowserContext, Page, Response } from "@playwright/test";
 import { test as base, createBdd } from "playwright-bdd";
+
+import { connectionBudget, isLocalBaseUrl } from "../playwright/helpers/connection-budget.ts";
 
 /**
  * Per-scenario context shared by step definitions.
@@ -27,13 +29,116 @@ const redactUrl = (url: string): string => {
   }
 };
 
-export const test = base.extend<{ ctx: ScenarioContext; diagnostics: void }>({
+type ContextKind = "anonymous" | "editor" | "admin" | "viewer" | "bceid" | "bcsc";
+
+const kindFromTags = (tags: readonly string[]): ContextKind => {
+  if (tags.includes("@loginAsEditor")) return "editor";
+  if (tags.includes("@loginAsAdmin")) return "admin";
+  if (tags.includes("@loginAsViewer")) return "viewer";
+  if (tags.includes("@loginAsBCeID")) return "bceid";
+  if (tags.includes("@loginAsBCSC")) return "bcsc";
+  return "anonymous";
+};
+
+interface SharedContexts {
+  get(kind: ContextKind): Promise<BrowserContext>;
+  invalidate(kind: ContextKind): void;
+}
+
+type SharedContextWorkerFixtures = {
+  sharedContexts: SharedContexts;
+};
+
+export const test = base.extend<{ ctx: ScenarioContext; diagnostics: void }, SharedContextWorkerFixtures>({
+  sharedContexts: [
+    async ({ browser }, use) => {
+      if (isLocalBaseUrl) {
+        // Local mocked runs keep Playwright's default per-test context isolation.
+        await use({
+          async get() {
+            throw new Error("sharedContexts unused on localhost");
+          },
+          invalidate() {
+            // no-op
+          },
+        });
+        return;
+      }
+
+      const contexts = new Map<ContextKind, BrowserContext>();
+      const stale = new Set<ContextKind>();
+      await use({
+        async get(kind) {
+          if (stale.has(kind)) {
+            const invalid = contexts.get(kind);
+            if (invalid) await invalid.close().catch(() => undefined);
+            contexts.delete(kind);
+            stale.delete(kind);
+          }
+          const existing = contexts.get(kind);
+          if (existing) return existing;
+
+          await connectionBudget.beforeNewContext();
+          const context = await browser.newContext();
+          if (kind === "anonymous") {
+            await context.addInitScript(() => {
+              try {
+                if (window.sessionStorage.getItem("__nrfcStorageReset") === null) {
+                  window.localStorage.clear();
+                  window.sessionStorage.clear();
+                  window.sessionStorage.setItem("__nrfcStorageReset", "1");
+                }
+              } catch {
+                // Storage unavailable on opaque origins.
+              }
+            });
+          }
+          contexts.set(kind, context);
+          return context;
+        },
+        invalidate(kind) {
+          stale.add(kind);
+        },
+      });
+
+      await Promise.all([...contexts.values()].map((context) => context.close().catch(() => undefined)));
+    },
+    { scope: "worker" },
+  ],
+
+  context: async ({ context, sharedContexts, $tags }, use) => {
+    if (isLocalBaseUrl) {
+      await use(context);
+      return;
+    }
+
+    const kind = kindFromTags($tags);
+    const shared = await sharedContexts.get(kind);
+    if (kind === "anonymous") {
+      await shared.clearCookies().catch(() => undefined);
+      await shared.clearPermissions().catch(() => undefined);
+      await shared.unrouteAll({ behavior: "ignoreErrors" }).catch(() => undefined);
+    }
+    const existingPages = new Set(shared.pages());
+    try {
+      await use(shared);
+    } finally {
+      await Promise.all(
+        shared
+          .pages()
+          .filter((page) => !existingPages.has(page))
+          .map((page) => page.close().catch(() => undefined)),
+      );
+    }
+  },
+
   ctx: async ({ $tags }, use) => {
     const external = $tags.some((tag) => tag === "@loginAsBCeID" || tag === "@loginAsBCSC");
     await use({ idir: !external });
   },
   // Adapted from nr-waste-plus diagnostics.fixture.ts: capture console/page/http
-  // issues, attach on failure, and fail on unhandled page errors.
+  // issues, attach on failure. Do not fail solely on pageerror to keep mocked
+  // flows stable.
   diagnostics: [
     async ({ page }, use, testInfo) => {
       const data: Diagnostics = { console: [], pageErrors: [], httpErrors: [] };
@@ -66,9 +171,6 @@ export const test = base.extend<{ ctx: ScenarioContext; diagnostics: void }>({
           contentType: "application/json",
         });
       }
-      // Note: waste-plus throws on page errors; in our app some mocked flows
-      // trigger benign uncaught errors, so we attach them but do not fail the
-      // test solely on pageerror to keep the regression green.
     },
     { auto: true },
   ],

@@ -2,6 +2,8 @@ import { randomBytes } from "node:crypto";
 
 import type { Page } from "@playwright/test";
 
+import { connectionBudget, shouldBudgetPageLoad } from "../helpers/connection-budget.ts";
+
 export interface MockUserOptions {
   email: string;
   name: string;
@@ -93,5 +95,6 @@ export const endMockSession = async (page: Page): Promise<void> => {
     window.sessionStorage.setItem(flag, "1");
   }, ENDED_FLAG);
   await page.context().clearCookies({ name: "idToken" });
+  if (shouldBudgetPageLoad()) await connectionBudget.beforePageLoad();
   await page.reload();
 };

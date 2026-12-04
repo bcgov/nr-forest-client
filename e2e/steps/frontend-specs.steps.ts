@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { seedMockSession } from "../playwright/auth/mock-session";
+import { connectionBudget, shouldBudgetPageLoad } from "../playwright/helpers/connection-budget.ts";
 import { setFeatureFlags } from "../playwright/helpers/cypress-compat";
 import { Given, When, Then } from "./fixtures";
 
@@ -54,6 +55,7 @@ const base = process.env.BASE_URL ?? process.env.E2E_BASE_URL ?? "http://localho
 const isLocalEnv = /localhost|127\.0\.0\.1/.test(base);
 
 When("I navigate to {string}", async ({ page }, path: string) => {
+  if (shouldBudgetPageLoad()) await connectionBudget.beforePageLoad();
   await page.goto(
     path,
     isLocalEnv ? undefined : { waitUntil: "domcontentloaded", timeout: 60_000 },
