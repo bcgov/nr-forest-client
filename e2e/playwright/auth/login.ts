@@ -265,23 +265,57 @@ export const loginBceid = async (
   page: Page,
   { username, password }: LoginCredentials,
 ): Promise<void> => {
+  const onApp = () => EXTERNAL_APP_PATH.test(new URL(page.url()).pathname);
+
   await reached("landing page (ref=external auto-login)", async () => {
     if (shouldBudgetPageLoad()) await connectionBudget.beforePageLoad();
     await page.goto("/landing?ref=external", { timeout: 30_000 });
-    await page.waitForURL(SSO_URL, { timeout: 60_000 });
   });
 
-  await chooseFromKeycloakChooser(page, /Business BCeID/i, "BCeID");
+  // Shared contexts may carry stale SSO/SiteMinder cookies. Race app redirect vs SSO page.
+  const initialState = await Promise.race([
+    page.waitForURL((url) => EXTERNAL_APP_PATH.test(url.pathname), { timeout: 60_000 }).then(() => "app" as const),
+    page.waitForURL(SSO_URL, { timeout: 60_000 }).then(() => "sso" as const),
+  ]).catch(() => "unknown" as const);
+  if (initialState === "unknown") {
+    if (onApp()) {
+      // fall through to final assertion
+    } else {
+      throw new Error(`BCeID login did not reach SSO or app (url: ${page.url()})`);
+    }
+  }
 
-  await reached("BCeID: SiteMinder logon", async () => {
-    await expect(page.getByText(/SiteMinder|Log in/i).first()).toBeVisible({ timeout: 30_000 });
-  });
+  if (!onApp()) {
+    await chooseFromKeycloakChooser(page, /Business BCeID/i, "BCeID");
 
-  await reached("BCeID: credentials submitted", async () => {
-    await fillSecret(page.locator("#user").first(), username);
-    await fillSecret(page.locator("#password").first(), password);
-    await page.locator('input[type="submit"], button[type="submit"]').first().click({ timeout: 30_000 });
-  });
+    // SMSESSION/cached SiteMinder state can show a different page (already logged in,
+    // chooser/error) or auto-redirect to app without exposing #user.
+    const siteMinderState = await Promise.race([
+      page.locator("#user").first().waitFor({ state: "visible", timeout: 30_000 }).then(() => "form" as const),
+      page.waitForURL((url) => EXTERNAL_APP_PATH.test(url.pathname), { timeout: 30_000 }).then(() => "app" as const),
+    ]).catch(() => "unknown" as const);
+
+    if (siteMinderState === "form") {
+      await reached("BCeID: SiteMinder logon", async () => {
+        await expect(page.getByText(/SiteMinder|Log in/i).first()).toBeVisible({ timeout: 30_000 });
+      });
+
+      await reached("BCeID: credentials submitted", async () => {
+        await fillSecret(page.locator("#user").first(), username);
+        await fillSecret(page.locator("#password").first(), password);
+        await page.locator('input[type="submit"], button[type="submit"]').first().click({ timeout: 30_000 });
+      });
+    } else if (siteMinderState === "unknown" && !onApp()) {
+      // Last resort: if a continue/submit button is present on SSO page, click it.
+      const continueBtn = page.locator('input[type="submit"], button[type="submit"]').first();
+      if (SSO_URL.test(page.url()) && (await continueBtn.isVisible().catch(() => false))) {
+        warn("BCeID: SiteMinder #user not visible; clicking continue on current SSO page.");
+        await continueBtn.click({ timeout: 30_000 }).catch(() => undefined);
+      } else if (!onApp()) {
+        throw new Error(`BCeID SiteMinder logon form not visible and app not reached (url: ${page.url()})`);
+      }
+    }
+  }
 
   await reached("app redirect / logged in", async () => {
     await page.waitForURL((url) => EXTERNAL_APP_PATH.test(url.pathname), { timeout: 60_000 });

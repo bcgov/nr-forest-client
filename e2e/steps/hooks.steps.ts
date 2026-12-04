@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 
 import { baseURL } from "../playwright/env";
+import { budgetedPageGoto } from "../playwright/helpers/connection-budget";
 import {
   isLoggedIn,
   loginBcsc,
@@ -63,6 +64,25 @@ const performFreshLogin = async (
   }
 };
 
+const clearContextState = async (
+  page: import("@playwright/test").Page,
+  baseOrigin: string,
+): Promise<void> => {
+  const context = page.context();
+  await context.clearCookies().catch(() => undefined);
+  await context.clearPermissions().catch(() => undefined);
+  // Clear app-origin storage so a shared context cannot keep stale nr-fc session keys.
+  try {
+    await budgetedPageGoto(page, baseOrigin, { waitUntil: "domcontentloaded", timeout: 30_000 });
+    await page.evaluate(() => {
+      window.localStorage.clear();
+      window.sessionStorage.clear();
+    });
+  } catch {
+    // Best-effort: cookies are already cleared; login flow will navigate again.
+  }
+};
+
 const loginWithCache = async (
   page: import("@playwright/test").Page,
   $testInfo: {
@@ -74,6 +94,11 @@ const loginWithCache = async (
 ): Promise<void> => {
   const forceFresh = isLogoutsFeature($testInfo.file);
   const baseOrigin = new URL(baseURL).origin;
+
+  if (forceFresh) {
+    await invalidateSsoSession(kind).catch(() => undefined);
+    await clearContextState(page, baseOrigin);
+  }
 
   if (!forceFresh) {
     const restored = await tryRestoreSsoSession(page, kind, baseOrigin);
@@ -88,7 +113,11 @@ const loginWithCache = async (
   }
 
   await withProviderLock(kind, async () => {
-    if (!forceFresh) {
+    if (forceFresh) {
+      // Another worker/scenario may have left state in the shared context or disk cache.
+      await invalidateSsoSession(kind).catch(() => undefined);
+      await clearContextState(page, baseOrigin);
+    } else {
       const restored = await tryRestoreSsoSession(page, kind, baseOrigin);
       if (restored) {
         await waitForHeader(page);
