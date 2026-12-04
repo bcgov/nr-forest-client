@@ -174,7 +174,7 @@ const clickVisibleComboItem = async (
     await item.waitFor({ state: "visible", timeout: 60_000 });
     const secondResponse = api
       ? page.waitForResponse((r) => r.request().method() === "GET" && api.test(r.url()), { timeout: 60_000 })
-      : Promise.resolve(undefined);
+      : undefined;
     try {
       await item.click();
       onClicked?.();
@@ -182,7 +182,13 @@ const clickVisibleComboItem = async (
       void Promise.resolve(secondResponse).catch(() => undefined);
       throw clickError;
     }
-    await secondResponse;
+    if (secondResponse) {
+      // Browser may serve cached code responses without a network request; accept UI state.
+      await Promise.race([
+        secondResponse.catch(() => undefined),
+        expect.poll(async () => !(await isComboOpen(host)), { timeout: 15_000 }).toBe(true).catch(() => undefined),
+      ]);
+    }
   };
 
   let clicked = false;
@@ -207,17 +213,70 @@ export const selectFromInput = async (root: Root, label: string, value: string):
   await clickVisibleComboItem(page, host, trigger, value);
 };
 
+const isMultiselectOpen = async (host: Locator): Promise<boolean> => {
+  if ((await host.getAttribute("open")) !== null) return true;
+  if ((await host.locator('[aria-expanded="true"]').count()) > 0) return true;
+  return (await host.locator("cds-multi-select-item").filter({ visible: true }).count()) > 0;
+};
+
+const multiselectTrigger = (host: Locator): Locator =>
+  host.locator("[part='trigger-button'], button[aria-haspopup='listbox'], [role='button']").first();
+
+const ensureMultiselectOpen = async (host: Locator): Promise<void> => {
+  if (await isMultiselectOpen(host)) return;
+  await multiselectTrigger(host).click();
+  await expect.poll(async () => isMultiselectOpen(host), { timeout: 5_000 }).toBe(true);
+};
+
+const visibleMultiselectItem = (host: Locator, value: string): Locator =>
+  host
+    .locator(`cds-multi-select-item[data-value="${value}"], cds-multi-select-item[value="${value}"]`)
+    .filter({ visible: true })
+    .first();
+
+const isMultiselectItemSelected = async (item: Locator): Promise<boolean> =>
+  item.evaluate((el) => {
+    const node = el as HTMLElement & { selected?: boolean };
+    return Boolean(node.selected) || node.getAttribute("aria-selected") === "true";
+  });
+
 export const selectFromMultiselect = async (
   root: Root,
   label: string,
   value: string,
 ): Promise<void> => {
   const host = fieldHost(root, label);
-  await host.locator("[part='trigger-button']").first().click();
-  const item = host.locator(`cds-multi-select-item[data-value="${value}"]`).first();
-  // Prevents clicking the item if it's already selected.
-  const selected = await item.evaluate((el) => Boolean((el as unknown as { selected?: boolean }).selected));
-  if (!selected) await item.click();
+  await host.scrollIntoViewIfNeeded();
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await ensureMultiselectOpen(host);
+    const item = visibleMultiselectItem(host, value);
+    await item.waitFor({ state: "visible", timeout: 30_000 });
+    await item.scrollIntoViewIfNeeded();
+
+    if (await isMultiselectItemSelected(item)) return;
+
+    await item.click();
+
+    const selected = await expect
+      .poll(async () => isMultiselectItemSelected(visibleMultiselectItem(host, value)), { timeout: 5_000 })
+      .toBe(true)
+      .then(() => true)
+      .catch(() => false);
+    if (selected) {
+      // Carbon multiselect may close after a pick; leave state stable for the next pick.
+      if (await isMultiselectOpen(host)) {
+        await multiselectTrigger(host).click().catch(() => undefined);
+        await expect.poll(async () => isMultiselectOpen(host), { timeout: 3_000 }).toBe(false).catch(() => undefined);
+      }
+      return;
+    }
+
+    // Menu/item can re-render or close; retry from a known open state.
+    if (!(await isMultiselectOpen(host))) continue;
+  }
+
+  throw new Error(`Could not select multiselect option "${value}" for "${label}".`);
 };
 
 const AUTOCOMPLETE_API: Record<string, RegExp> = {
@@ -246,7 +305,8 @@ export const autocompleteSelect = async (
   const input = host.locator("input").first();
   const firstResponse = waitApi();
   await input.pressSequentially(search, { delay: 30 });
-  await firstResponse;
+  // Cached responses may not produce a network request; UI state (open/items) is the fallback.
+  await Promise.resolve(firstResponse).catch(() => undefined);
 
   await ensureComboOpen(page, host, input, api);
   await clickVisibleComboItem(page, host, input, value, api);
@@ -278,7 +338,7 @@ export const autocompleteSelectByKeyboard = async (
   await input.focus();
   const firstResponse = waitApi();
   await input.pressSequentially(search, { delay: 30 });
-  await firstResponse;
+  await Promise.resolve(firstResponse).catch(() => undefined);
 
   await ensureComboOpen(page, host, input, api);
   await visibleComboItem(host, value).waitFor({ state: "visible", timeout: 60_000 });
