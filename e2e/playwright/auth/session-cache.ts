@@ -3,8 +3,11 @@ import path from "node:path";
 
 import type { BrowserContext, Page } from "@playwright/test";
 
+import { connectionBudget, shouldBudgetPageLoad } from "../helpers/connection-budget.ts";
+
 const AUTH_DIR = path.resolve(process.cwd(), ".auth");
 const SESSION_PREFIX = "nr-fc:";
+const LOCK_STALE_MS = 5 * 60_000;
 
 export type SsoProvider = string;
 
@@ -14,8 +17,8 @@ interface CachedSession {
   storageState: Awaited<ReturnType<BrowserContext["storageState"]>>;
 }
 
-const cachePath = (provider: SsoProvider, workerIndex: number): string =>
-  path.join(AUTH_DIR, `${provider}-${workerIndex}.json`);
+const cachePath = (provider: SsoProvider): string => path.join(AUTH_DIR, `${provider}.json`);
+const lockPath = (provider: SsoProvider): string => path.join(AUTH_DIR, `${provider}.lock`);
 
 const isExpired = (expiresAt: number): boolean =>
   !Number.isFinite(expiresAt) || expiresAt <= Math.floor(Date.now() / 1000) + 30;
@@ -38,30 +41,48 @@ const parseCache = (raw: string): CachedSession | null => {
   }
 };
 
-const readCache = async (
-  provider: SsoProvider,
-  workerIndex: number,
-): Promise<CachedSession | null> => {
+export const readSsoSession = async (provider: SsoProvider): Promise<CachedSession | null> => {
   try {
-    const raw = await readFile(cachePath(provider, workerIndex), "utf8");
-    const parsed = parseCache(raw);
-    if (parsed) return parsed;
-  } catch {
-    // fall back to any worker cache for this provider
-  }
-  try {
-    const files = await readdir(AUTH_DIR);
-    for (const file of files) {
-      if (!file.startsWith(`${provider}-`) || !file.endsWith(".json")) continue;
-      if (file === path.basename(cachePath(provider, workerIndex))) continue;
-      const raw = await readFile(path.join(AUTH_DIR, file), "utf8");
-      const parsed = parseCache(raw);
-      if (parsed && !isExpired(parsed.expiresAt)) return parsed;
-    }
+    const raw = await readFile(cachePath(provider), "utf8");
+    return parseCache(raw);
   } catch {
     return null;
   }
-  return null;
+};
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+export const withProviderLock = async <T>(provider: SsoProvider, fn: () => Promise<T>): Promise<T> => {
+  await mkdir(AUTH_DIR, { recursive: true });
+  const lock = lockPath(provider);
+  const deadline = Date.now() + LOCK_STALE_MS;
+  while (true) {
+    try {
+      await writeFile(lock, String(Date.now()), { flag: "wx" });
+      break;
+    } catch (error) {
+      const err = error as NodeJS.ErrnoException;
+      if (err.code !== "EEXIST") throw error;
+      try {
+        const created = Number(await readFile(lock, "utf8"));
+        if (Number.isFinite(created) && Date.now() - created > LOCK_STALE_MS) {
+          await rm(lock, { force: true });
+          continue;
+        }
+      } catch {
+        // Lock may have been released; retry.
+      }
+      if (Date.now() > deadline) {
+        throw new Error(`Timed out waiting for SSO lock: ${provider}`);
+      }
+      await sleep(250 + Math.floor(Math.random() * 250));
+    }
+  }
+  try {
+    return await fn();
+  } finally {
+    await rm(lock, { force: true });
+  }
 };
 
 const captureSessionStorage = async (page: Page): Promise<Record<string, string>> =>
@@ -93,7 +114,7 @@ const expiresAtFromSessionStorage = (entries: Record<string, string>): number =>
 export const saveSsoSession = async (
   page: Page,
   provider: SsoProvider,
-  workerIndex: number,
+  _workerIndex?: number,
 ): Promise<void> => {
   const sessionStorage = await captureSessionStorage(page);
   const expiresAt = expiresAtFromSessionStorage(sessionStorage);
@@ -102,25 +123,27 @@ export const saveSsoSession = async (
   const storageState = await page.context().storageState();
   const cache: CachedSession = { expiresAt, sessionStorage, storageState };
   await mkdir(AUTH_DIR, { recursive: true });
-  await writeFile(cachePath(provider, workerIndex), JSON.stringify(cache), "utf8");
+  await writeFile(cachePath(provider), JSON.stringify(cache), "utf8");
 };
 
 export const invalidateSsoSession = async (
   provider: SsoProvider,
-  workerIndex: number,
+  _workerIndex?: number,
 ): Promise<void> => {
-  await rm(cachePath(provider, workerIndex), { force: true });
+  await rm(cachePath(provider), { force: true });
 };
 
 export const tryRestoreSsoSession = async (
   page: Page,
   provider: SsoProvider,
-  workerIndex: number,
-  baseOrigin: string,
+  workerIndexOrBaseOrigin: number | string,
+  baseOriginArg?: string,
 ): Promise<boolean> => {
-  const cache = await readCache(provider, workerIndex);
+  const baseOrigin =
+    typeof workerIndexOrBaseOrigin === "string" ? workerIndexOrBaseOrigin : (baseOriginArg ?? "");
+  const cache = await readSsoSession(provider);
   if (!cache || isExpired(cache.expiresAt)) {
-    await invalidateSsoSession(provider, workerIndex);
+    await invalidateSsoSession(provider);
     return false;
   }
 
@@ -136,6 +159,7 @@ export const tryRestoreSsoSession = async (
 
   // Navigate to the app origin so sessionStorage/localStorage can be set, then
   // reload so the app boots with the restored OIDC session already present.
+  if (shouldBudgetPageLoad()) await connectionBudget.beforePageLoad();
   await page.goto(baseOrigin, { waitUntil: "domcontentloaded", timeout: 30_000 });
   await page.evaluate(
     ({ origin, sessionEntries, localEntries, prefix }) => {
@@ -157,6 +181,20 @@ export const tryRestoreSsoSession = async (
       prefix: SESSION_PREFIX,
     },
   );
+  if (shouldBudgetPageLoad()) await connectionBudget.beforePageLoad();
   await page.reload({ waitUntil: "domcontentloaded", timeout: 30_000 });
   return true;
+};
+
+export const clearAllSsoSessions = async (): Promise<void> => {
+  try {
+    const files = await readdir(AUTH_DIR);
+    await Promise.all(
+      files
+        .filter((file) => file.endsWith(".json") || file.endsWith(".lock"))
+        .map((file) => rm(path.join(AUTH_DIR, file), { force: true })),
+    );
+  } catch {
+    // no auth dir
+  }
 };

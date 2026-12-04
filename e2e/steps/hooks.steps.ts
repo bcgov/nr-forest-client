@@ -12,6 +12,7 @@ import {
   invalidateSsoSession,
   saveSsoSession,
   tryRestoreSsoSession,
+  withProviderLock,
 } from "../playwright/auth/session-cache";
 import { credentials } from "../playwright/env";
 import { After, Before } from "./fixtures";
@@ -75,23 +76,37 @@ const loginWithCache = async (
   const baseOrigin = new URL(baseURL).origin;
 
   if (!forceFresh) {
-    const restored = await tryRestoreSsoSession(page, kind, $testInfo.workerIndex, baseOrigin);
+    const restored = await tryRestoreSsoSession(page, kind, baseOrigin);
     if (restored) {
       await waitForHeader(page);
       if (await isLoggedIn(page, 30_000)) {
         annotate($testInfo, "sso-session", "using cached SSO session");
         return;
       }
-      await invalidateSsoSession(kind, $testInfo.workerIndex);
+      await invalidateSsoSession(kind);
     }
   }
 
-  annotate($testInfo, "sso-session", "fresh SSO login");
-  await performFreshLogin(page, kind);
-  await waitForHeader(page);
-  if (!forceFresh) {
-    await saveSsoSession(page, kind, $testInfo.workerIndex).catch(() => undefined);
-  }
+  await withProviderLock(kind, async () => {
+    if (!forceFresh) {
+      const restored = await tryRestoreSsoSession(page, kind, baseOrigin);
+      if (restored) {
+        await waitForHeader(page);
+        if (await isLoggedIn(page, 30_000)) {
+          annotate($testInfo, "sso-session", "using cached SSO session (after lock)");
+          return;
+        }
+        await invalidateSsoSession(kind);
+      }
+    }
+
+    annotate($testInfo, "sso-session", "fresh SSO login");
+    await performFreshLogin(page, kind);
+    await waitForHeader(page);
+    if (!forceFresh) {
+      await saveSsoSession(page, kind).catch(() => undefined);
+    }
+  });
 };
 
 Before({ tags: "@loginAsEditor" }, async ({ page, $testInfo }) => {

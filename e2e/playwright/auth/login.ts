@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { connectionBudget, shouldBudgetPageLoad } from "../helpers/connection-budget.ts";
 import { fillSecret } from "./secrets";
 import { freshTotp } from "./totp";
 
@@ -36,13 +37,32 @@ export interface LoginCredentials {
   totpSecret?: string;
 }
 
+const safeTestInfo = (): ReturnType<typeof test.info> | undefined => {
+  try {
+    return test.info();
+  } catch {
+    return undefined;
+  }
+};
+
 export const reached = async (stage: string, action: () => Promise<void>): Promise<void> => {
-  test.info().annotations.push({ type: "auth-stage", description: stage });
-  await test.step(stage, action);
+  const info = safeTestInfo();
+  if (info) {
+    info.annotations.push({ type: "auth-stage", description: stage });
+    await test.step(stage, action);
+    return;
+  }
+  console.log(`[auth] ${stage}`);
+  await action();
 };
 
 const warn = (message: string): void => {
-  test.info().annotations.push({ type: "warning", description: message });
+  const info = safeTestInfo();
+  if (info) {
+    info.annotations.push({ type: "warning", description: message });
+    return;
+  }
+  console.warn(`[auth] ${message}`);
 };
 
 const assertNoEntraError = async (page: Page): Promise<void> => {
@@ -181,6 +201,7 @@ export const loginIdir = async (
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       await reached("landing page", async () => {
+        if (shouldBudgetPageLoad()) await connectionBudget.beforePageLoad();
         await page.goto(landing, { timeout: 30_000 });
         await expect(page.getByRole("button", { name: "Log in with IDIR" })).toBeVisible({
           timeout: 30_000,
@@ -245,6 +266,7 @@ export const loginBceid = async (
   { username, password }: LoginCredentials,
 ): Promise<void> => {
   await reached("landing page (ref=external auto-login)", async () => {
+    if (shouldBudgetPageLoad()) await connectionBudget.beforePageLoad();
     await page.goto("/landing?ref=external", { timeout: 30_000 });
     await page.waitForURL(SSO_URL, { timeout: 60_000 });
   });
@@ -273,6 +295,7 @@ export const loginBcsc = async (
   { username, password }: LoginCredentials,
 ): Promise<void> => {
   await reached("landing page (ref=individual auto-login)", async () => {
+    if (shouldBudgetPageLoad()) await connectionBudget.beforePageLoad();
     await page.goto("/landing?ref=individual", { timeout: 30_000 });
     await page.waitForURL(SSO_URL, { timeout: 60_000 });
   });
