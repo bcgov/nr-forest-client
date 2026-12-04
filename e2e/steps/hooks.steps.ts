@@ -139,7 +139,9 @@ const loginWithCache = async (
 };
 
 Before({ tags: "@loginAsEditor" }, async ({ page, $testInfo }) => {
-  $testInfo.setTimeout(240_000);
+  // Staff wizard scenarios hit real registries/address/create APIs end-to-end;
+  // 240 s was routinely exhausted on deployed latency (bceid already uses 300 s).
+  $testInfo.setTimeout(300_000);
   await loginWithCache(page, $testInfo, "editor");
 });
 

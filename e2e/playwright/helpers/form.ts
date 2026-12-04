@@ -169,7 +169,17 @@ const ensureComboOpen = async (
   const maybeResponse = waitOptionalApi(page, api);
   await opener.click();
   await maybeResponse;
-  await expect.poll(async () => isComboOpen(host), { timeout: 5_000 }).toBe(true);
+  const opened = await expect
+    .poll(async () => isComboOpen(host), { timeout: 5_000 })
+    .toBe(true)
+    .then(() => true)
+    .catch(() => false);
+  if (opened) return;
+  // The first click can land mid-re-render, or toggle a momentarily-open menu
+  // closed (observed on deployed opendata latency). Re-click and allow a longer
+  // settle before failing.
+  await opener.click();
+  await expect.poll(async () => isComboOpen(host), { timeout: 10_000 }).toBe(true);
 };
 
 const visibleComboItem = (host: Locator, value: string): Locator =>
