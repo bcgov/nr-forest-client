@@ -25,7 +25,7 @@ jobs:
       checks: write
       pull-requests: write
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     environment: tools
     steps:
       - name: Checkout
@@ -44,7 +44,7 @@ jobs:
           oc_namespace: ${{ secrets.oc_namespace }}
           oc_token: ${{ secrets.oc_token }}
           oc_server: ${{ secrets.oc_server }}
-          command: |
+          commands: |
             PR=$(echo "${{ inputs.url }}" | sed -E 's|.*nr-forest-client-([0-9]+)-frontend.*|\1|')
             NS=d2723f-dev
             echo "Waiting for PR ${PR} workloads in ${NS}"
