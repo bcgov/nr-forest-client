@@ -210,36 +210,49 @@ export const loginIdir = async (
 
       await reached("IDIR: start login", async () => {
         await page.getByRole("button", { name: "Log in with IDIR" }).click();
-        await page.waitForURL(SSO_URL, { timeout: 60_000 });
+        // A live Keycloak/Entra session in the context silently re-authenticates
+        // straight back to the app; the IdP forms never appear (waiting for them
+        // would hang until timeout). Race the app redirect against the SSO hop.
+        await Promise.race([
+          page.waitForURL(SSO_URL, { timeout: 60_000 }).then(() => "sso" as const).catch(() => undefined),
+          page
+            .waitForURL((url) => STAFF_APP_PATH.test(url.pathname), { timeout: 60_000 })
+            .then(() => "app" as const)
+            .catch(() => undefined),
+        ]);
       });
 
-      await chooseFromKeycloakChooser(page, /IDIR/i, "IDIR");
+      if (STAFF_APP_PATH.test(new URL(page.url()).pathname)) {
+        warn("IDIR: silent IdP re-auth (valid Entra/Keycloak cookies) - skipped credential entry.");
+      } else {
+        await chooseFromKeycloakChooser(page, /IDIR/i, "IDIR");
 
-      await reached("IDIR: loginfmt submitted", async () => {
-        await fillSecret(
-          page.locator('input[name="loginfmt"], input[type="email"]').first(),
-          username,
-        );
-        await page.locator('input[type="submit"], button[type="submit"]').first().click({
-          timeout: 30_000,
+        await reached("IDIR: loginfmt submitted", async () => {
+          await fillSecret(
+            page.locator('input[name="loginfmt"], input[type="email"]').first(),
+            username,
+          );
+          await page.locator('input[type="submit"], button[type="submit"]').first().click({
+            timeout: 30_000,
+          });
+          await assertNoEntraError(page);
         });
-        await assertNoEntraError(page);
-      });
 
-      await reached("IDIR: passwd submitted", async () => {
-        await fillSecret(
-          page.locator('input[name="passwd"], input[type="password"]').first(),
-          password,
-        );
-        await page.locator('input[type="submit"], button[type="submit"]').first().click({
-          timeout: 30_000,
+        await reached("IDIR: passwd submitted", async () => {
+          await fillSecret(
+            page.locator('input[name="passwd"], input[type="password"]').first(),
+            password,
+          );
+          await page.locator('input[type="submit"], button[type="submit"]').first().click({
+            timeout: 30_000,
+          });
         });
-      });
 
-      await completeTotpChallenge(page, totpSecret);
-      await reached("IDIR: post-MFA prompts", async () => {
-        await finishPostMfaPrompts(page, username, (p) => STAFF_APP_PATH.test(p));
-      });
+        await completeTotpChallenge(page, totpSecret);
+        await reached("IDIR: post-MFA prompts", async () => {
+          await finishPostMfaPrompts(page, username, (p) => STAFF_APP_PATH.test(p));
+        });
+      }
 
       await reached("app redirect / logged in", async () => {
         await page.waitForURL((url) => STAFF_APP_PATH.test(url.pathname), { timeout: 60_000 });
@@ -328,36 +341,63 @@ export const loginBcsc = async (
   page: Page,
   { username, password }: LoginCredentials,
 ): Promise<void> => {
+  const onApp = () => EXTERNAL_APP_PATH.test(new URL(page.url()).pathname);
+
   await reached("landing page (ref=individual auto-login)", async () => {
     if (shouldBudgetPageLoad()) await connectionBudget.beforePageLoad();
     await page.goto("/landing?ref=individual", { timeout: 30_000 });
-    await page.waitForURL(SSO_URL, { timeout: 60_000 });
+    // Silent re-auth (live Keycloak/idtest cookies) can bounce straight back to
+    // the app without rendering the idtest form; race it against the SSO hop.
+    await Promise.race([
+      page.waitForURL(SSO_URL, { timeout: 60_000 }).then(() => "sso" as const).catch(() => undefined),
+      page
+        .waitForURL((url) => EXTERNAL_APP_PATH.test(url.pathname), { timeout: 60_000 })
+        .then(() => "app" as const)
+        .catch(() => undefined),
+    ]);
   });
 
-  await chooseFromKeycloakChooser(page, /BC Services Card/i, "BCSC");
+  if (onApp()) {
+    warn("BCSC: silent IdP re-auth (valid Keycloak/idtest cookies) - skipped credential entry.");
+  } else {
+    await chooseFromKeycloakChooser(page, /BC Services Card/i, "BCSC");
 
-  await reached("BCSC: idtest entry page", async () => {
-    await page.waitForURL(/idtest\.gov\.bc\.ca/i, { timeout: 60_000 });
-    await expect(page.getByRole("heading", { level: 1, name: /Log in to/i }).first()).toBeVisible({
-      timeout: 30_000,
+    await reached("BCSC: idtest entry page", async () => {
+      await Promise.race([
+        page
+          .waitForURL(/idtest\.gov\.bc\.ca/i, { timeout: 60_000 })
+          .then(() => "idtest" as const)
+          .catch(() => undefined),
+        page
+          .waitForURL((url) => EXTERNAL_APP_PATH.test(url.pathname), { timeout: 60_000 })
+          .then(() => "app" as const)
+          .catch(() => undefined),
+      ]);
+      if (!onApp()) {
+        await expect(page.getByRole("heading", { level: 1, name: /Log in to/i }).first()).toBeVisible({
+          timeout: 30_000,
+        });
+      }
     });
-  });
 
-  const testLoginBtn = page.getByRole("button", { name: /Test with username and password/i });
-  if (await testLoginBtn.isVisible().catch(() => false)) {
-    await reached("BCSC: select test username/password login", async () => {
-      await testLoginBtn.click();
-    });
+    if (!onApp()) {
+      const testLoginBtn = page.getByRole("button", { name: /Test with username and password/i });
+      if (await testLoginBtn.isVisible().catch(() => false)) {
+        await reached("BCSC: select test username/password login", async () => {
+          await testLoginBtn.click();
+        });
+      }
+
+      await reached("BCSC: credentials submitted", async () => {
+        const userField = page.getByRole("textbox", { name: /Email or username/i }).first();
+        const passwordField = page.getByRole("textbox", { name: /Password/i }).first();
+        await expect(userField).toBeVisible({ timeout: 30_000 });
+        await fillSecret(userField, username);
+        await fillSecret(passwordField, password);
+        await page.getByRole("button", { name: "Continue" }).click({ timeout: 30_000 });
+      });
+    }
   }
-
-  await reached("BCSC: credentials submitted", async () => {
-    const userField = page.getByRole("textbox", { name: /Email or username/i }).first();
-    const passwordField = page.getByRole("textbox", { name: /Password/i }).first();
-    await expect(userField).toBeVisible({ timeout: 30_000 });
-    await fillSecret(userField, username);
-    await fillSecret(passwordField, password);
-    await page.getByRole("button", { name: "Continue" }).click({ timeout: 30_000 });
-  });
 
   await reached("app redirect / logged in", async () => {
     const deadline = Date.now() + 90_000;

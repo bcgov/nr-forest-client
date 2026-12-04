@@ -39,13 +39,26 @@ export const scopeRoot = (page: Page, section?: string): Root => {
 const FIELD_HOSTS =
   "cds-text-input, cds-textarea, cds-combo-box, cds-dropdown, cds-multi-select, cds-date-picker-input";
 
-/** Host component whose shadow DOM contains a <label> with the given text. */
+const cssAttrValue = (value: string): string => value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+
+/**
+ * Host component labelled with the given text. Carbon text inputs/combo boxes
+ * render a real <label> inside their shadow root (pierced by Playwright), but
+ * cds-multi-select shows its title-text as a plain div and only exposes the
+ * label as aria-label — so union in the attribute form, otherwise fields like
+ * "Associated locations" never resolve and actions hang until timeout.
+ */
 export const fieldHost = (root: Root, label: string): Locator => {
   const p = "goto" in root ? (root as Page) : (root as Locator).page();
-  return root
+  const byShadowLabel = root
     .locator(FIELD_HOSTS)
-    .filter({ has: p.locator("label", { hasText: labelMatcher(label) }) })
-    .first();
+    .filter({ has: p.locator("label", { hasText: labelMatcher(label) }) });
+  const byAriaLabel = root.locator(
+    FIELD_HOSTS.split(",")
+      .map((tag) => `${tag.trim()}[aria-label="${cssAttrValue(label)}"]`)
+      .join(", "),
+  );
+  return byShadowLabel.or(byAriaLabel).first();
 };
 
 const digits = (value: string): string => value.replace(/\D/g, "");
