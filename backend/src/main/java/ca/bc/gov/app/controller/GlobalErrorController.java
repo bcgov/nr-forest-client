@@ -6,7 +6,6 @@ import ca.bc.gov.app.exception.ValidationException;
 import java.util.Arrays;
 import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.boot.autoconfigure.web.WebProperties;
 import org.springframework.boot.webflux.autoconfigure.error.AbstractErrorWebExceptionHandler;
@@ -60,6 +59,10 @@ import reactor.core.publisher.Mono;
 @Component
 @Order(-2)
 public class GlobalErrorController extends AbstractErrorWebExceptionHandler {
+
+  private static final String GENERIC_ERROR_MESSAGE = "An unexpected error occurred";
+  private static final String GENERIC_UPSTREAM_MESSAGE = "An upstream service is unavailable";
+  private static final String GENERIC_TIMEOUT_MESSAGE = "The request could not be completed in time";
 
   public GlobalErrorController(
       ErrorAttributes errorAttributes,
@@ -147,22 +150,26 @@ public class GlobalErrorController extends AbstractErrorWebExceptionHandler {
       log.error("Request encountered an illegal state", exception);
       return ServerResponse.status(HttpStatus.REQUEST_TIMEOUT)
           .contentType(MediaType.APPLICATION_JSON)
-          .body(BodyInserters.fromValue(e.getMessage()));
+          .body(BodyInserters.fromValue(GENERIC_TIMEOUT_MESSAGE));
     }
 
-    // Get the error message
-    String errorMessage = exception.getMessage();
     // Set the default error status to INTERNAL_SERVER_ERROR
     HttpStatusCode errorStatus = HttpStatus.INTERNAL_SERVER_ERROR;
+    // Public message; developer-authored ResponseStatusException reasons are kept below
+    String errorMessage = GENERIC_ERROR_MESSAGE;
 
-    // If the error is a ResponseStatusException, get the reason and status code from the exception
+    // If the error is a ResponseStatusException, keep the reason and status code. Reasons are
+    // authored by the application for the client, so they are considered public.
     if (exception instanceof ResponseStatusException responseStatusException) {
       errorMessage = responseStatusException.getReason();
       errorStatus = responseStatusException.getStatusCode();
     }
 
+    // Upstream response bodies are never echoed back to the client; they are logged only.
     if (exception instanceof WebClientResponseException wcre) {
-      errorMessage = wcre.getResponseBodyAsString();
+      log.error("Upstream call failed with status {}: {}", wcre.getStatusCode(),
+          wcre.getResponseBodyAsString());
+      errorMessage = GENERIC_UPSTREAM_MESSAGE;
       errorStatus = wcre.getStatusCode();
     }
 
@@ -171,18 +178,20 @@ public class GlobalErrorController extends AbstractErrorWebExceptionHandler {
     // it has no HTTP status of its own, but it should still be surfaced as a Bad Gateway
     // rather than falling through as an unqualified Internal Server Error.
     if (exception instanceof WebClientRequestException wcre) {
-      errorMessage = wcre.getMessage();
+      log.error("Upstream request failed: {}", wcre.getMessage());
+      errorMessage = GENERIC_UPSTREAM_MESSAGE;
       errorStatus = HttpStatus.BAD_GATEWAY;
     }
 
-    // If the error message is blank, set it to an empty string
-    errorMessage =
-        BooleanUtils.toString(StringUtils.isBlank(errorMessage), StringUtils.EMPTY, errorMessage);
+    // If the error message is blank, use the generic message
+    if (StringUtils.isBlank(errorMessage)) {
+      errorMessage = GENERIC_ERROR_MESSAGE;
+    }
 
-    // Log the error status and message
-    log.error("{} - {}", errorStatus, errorMessage, exception);
+    // Log the error status and details server-side only
+    log.error("{} - {}", errorStatus, exception.getClass().getName(), exception);
 
-    // Return a response with the status code and error message
+    // Return a response with the status code and a fixed public message
     return ServerResponse.status(errorStatus)
         .contentType(MediaType.APPLICATION_JSON)
         .body(BodyInserters.fromValue(errorMessage));

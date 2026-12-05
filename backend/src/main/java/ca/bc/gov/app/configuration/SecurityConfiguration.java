@@ -7,6 +7,8 @@ import ca.bc.gov.app.security.CsrfCustomizer;
 import ca.bc.gov.app.security.HeadersCustomizer;
 import ca.bc.gov.app.security.Oauth2Customizer;
 import java.util.List;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
@@ -16,6 +18,12 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.MapReactiveUserDetailsService;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusReactiveJwtDecoder;
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
 import org.springframework.security.web.server.SecurityWebFilterChain;
@@ -68,17 +76,51 @@ public class SecurityConfiguration {
   }
 
   /**
-   * This method creates a ReactiveJwtDecoder bean. The ReactiveJwtDecoder is used to decode JWTs in
-   * a reactive context. It is configured with the JWKS URL from the ForestClientConfiguration.
+   * Creates a {@link ReactiveJwtDecoder} configured for Keycloak/CSS JWT validation.
    *
-   * @param configuration The configuration object that contains the JWKS URL.
-   * @return The configured ReactiveJwtDecoder.
+   * <p>Validates issuer, timestamp/signature (via JWKS), and {@code azp} against the configured
+   * client id.
+   *
+   * @param issuerUri expected JWT issuer URI
+   * @param jwkSetUri JWKS URI used to verify token signatures
+   * @param expectedClientId expected {@code azp} client id
+   * @return configured reactive JWT decoder
    */
   @Bean
-  public ReactiveJwtDecoder jwtDecoder(ForestClientConfiguration configuration) {
-    return NimbusReactiveJwtDecoder
-        .withJwkSetUri(configuration.getSecurity().getJwksUrl())
-        .build();
+  public ReactiveJwtDecoder jwtDecoder(
+      @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuerUri,
+      @Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}") String jwkSetUri,
+      @Value("${spring.security.oauth2.resourceserver.jwt.client-id}") String expectedClientId
+  ) {
+    NimbusReactiveJwtDecoder decoder = NimbusReactiveJwtDecoder.withJwkSetUri(jwkSetUri).build();
+    OAuth2TokenValidator<Jwt> validator =
+        new DelegatingOAuth2TokenValidator<>(
+            JwtValidators.createDefaultWithIssuer(issuerUri),
+            new AzpClientIdValidator(expectedClientId)
+        );
+    decoder.setJwtValidator(validator);
+    return decoder;
+  }
+
+  /** Validates that the token was issued for the configured client via {@code azp}. */
+  static final class AzpClientIdValidator implements OAuth2TokenValidator<Jwt> {
+
+    private final String expectedClientId;
+
+    AzpClientIdValidator(String expectedClientId) {
+      this.expectedClientId = StringUtils.defaultString(expectedClientId);
+    }
+
+    @Override
+    public OAuth2TokenValidatorResult validate(Jwt token) {
+      if (StringUtils.isNotBlank(expectedClientId)
+          && expectedClientId.equals(token.getClaimAsString("azp"))) {
+        return OAuth2TokenValidatorResult.success();
+      }
+      return OAuth2TokenValidatorResult.failure(
+          new OAuth2Error("invalid_token", "Token azp is not authorized", null)
+      );
+    }
   }
 
   /**
@@ -96,6 +138,13 @@ public class SecurityConfiguration {
             .getSecurity()
             .getServiceAccounts()
             .stream()
+            .peek(serviceAccount -> {
+              if (StringUtils.isBlank(serviceAccount.secret())) {
+                throw new IllegalStateException(
+                    "Service account secret is not configured (set PROCESSOR_SERVICE_ACCOUNT_SECRET)"
+                );
+              }
+            })
             .map(serviceAccount ->
                 new User(
                     serviceAccount.name(),

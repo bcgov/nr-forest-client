@@ -523,8 +523,8 @@ class ClientSubmissionControllerIntegrationTest
               mockJwt()
                   .jwt(jwt -> jwt.claims(claims -> {
                       claims.putAll(TestConstants.getClaims("bceidbusiness"));
-                      claims.put("custom:idp_name", "FAKE");
-                      claims.put("custom:idp_username", "user123");
+                      claims.put("identity_provider", "FAKE");
+                      claims.put("preferred_username", "user123");
                   }))
                   .authorities(new SimpleGrantedAuthority(
                       "ROLE_" + ApplicationConstant.USERTYPE_BCEIDBUSINESS_USER))
@@ -536,7 +536,8 @@ class ClientSubmissionControllerIntegrationTest
           .expectBody(String.class)
           .consumeWith(result ->
               assertThat(result.getResponseBody())
-                  .contains("Invalid provider")
+                  .contains("An unexpected error occurred")
+                  .doesNotContain("Invalid provider")
           );
   }
 

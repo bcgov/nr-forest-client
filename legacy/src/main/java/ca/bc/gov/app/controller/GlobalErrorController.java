@@ -2,7 +2,6 @@ package ca.bc.gov.app.controller;
 
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.boot.autoconfigure.web.WebProperties;
 import org.springframework.boot.webflux.autoconfigure.error.AbstractErrorWebExceptionHandler;
@@ -32,6 +31,9 @@ import reactor.core.publisher.Mono;
 @Order(-2)
 public class GlobalErrorController extends AbstractErrorWebExceptionHandler {
 
+  private static final String GENERIC_ERROR_MESSAGE = "An unexpected error occurred";
+  private static final String INVALID_REQUEST_MESSAGE = "Invalid request";
+
   public GlobalErrorController(
       ErrorAttributes errorAttributes,
       WebProperties webProperties,
@@ -51,7 +53,7 @@ public class GlobalErrorController extends AbstractErrorWebExceptionHandler {
       ServerRequest request, ErrorAttributes errorAttributes) {
 
     Throwable exception = errorAttributes.getError(request).fillInStackTrace();
-    String errorMessage = exception.getMessage();
+    String errorMessage = GENERIC_ERROR_MESSAGE;
     HttpStatusCode errorStatus = HttpStatus.INTERNAL_SERVER_ERROR;
 
     log.error(
@@ -61,17 +63,20 @@ public class GlobalErrorController extends AbstractErrorWebExceptionHandler {
         exception);
 
     if (exception instanceof ResponseStatusException responseStatusException) {
+      // Reasons are authored by the application and are considered public
       errorMessage = responseStatusException.getReason();
       errorStatus = responseStatusException.getStatusCode();
-    } else if (exception instanceof ConstraintViolationException constraintViolationException) {
-      errorMessage = constraintViolationException.getMessage();
+    } else if (exception instanceof ConstraintViolationException) {
+      // Violation messages echo rejected input; they are logged above, never returned
+      errorMessage = INVALID_REQUEST_MESSAGE;
       errorStatus = HttpStatus.BAD_REQUEST;
     }
 
-    errorMessage =
-        BooleanUtils.toString(StringUtils.isBlank(errorMessage), StringUtils.EMPTY, errorMessage);
+    if (StringUtils.isBlank(errorMessage)) {
+      errorMessage = GENERIC_ERROR_MESSAGE;
+    }
 
-    log.error("{} - {}", errorStatus, errorMessage);
+    log.error("{} - {}", errorStatus, exception.getClass().getName());
 
     return ServerResponse.status(errorStatus)
         .contentType(MediaType.APPLICATION_JSON)

@@ -57,7 +57,12 @@ public class ChesHealthIndicator implements HealthIndicator {
         .tap(Micrometer.observation(registry))
         .subscribe(
             health -> apiHealth = health,
-            error -> apiHealth = Health.down().withException(error).build()
+            error -> {
+              // Do not expose exception messages (they can contain upstream hosts/URIs)
+              log.warn("CHES health check failed: {}", error.getClass().getSimpleName());
+              log.debug("CHES health check failure detail", error);
+              apiHealth = Health.down().withDetail("error", error.getClass().getSimpleName()).build();
+            }
         );
     return apiHealth;
   }
