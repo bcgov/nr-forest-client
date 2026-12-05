@@ -162,22 +162,31 @@ const finishPostMfaPrompts = async (
 
   const deadline = Date.now() + 60_000;
   while (Date.now() < deadline) {
+    const remaining = Math.max(1_000, deadline - Date.now());
+    // Web-first: race the next real signal instead of polling visibility on a
+    // 500 ms tick (EGM F-02).
+    const raced = await Promise.race([
+      page.waitForURL((url) => isAppUrl(new URL(url).pathname), { timeout: remaining }).then(() => "app" as const),
+      pickAccount.waitFor({ state: "visible", timeout: remaining }).then(() => "pick" as const),
+      staySignedIn.waitFor({ state: "visible", timeout: remaining }).then(() => "stay" as const),
+      page
+        .waitForURL((url) => {
+          const p = new URL(url).pathname;
+          return p === "/error" || p.includes("unauthorized");
+        }, { timeout: remaining })
+        .then(() => "error" as const),
+    ]).catch(() => "stalled" as const);
+    if (raced === "app") return;
+    if (raced === "error") {
+      throw new Error(`App redirected to ${new URL(page.url()).pathname} after IDIR login`);
+    }
+    if (raced === "stalled") break;
     await assertNoEntraError(page);
-    const p = new URL(page.url()).pathname;
-    if (isAppUrl(p)) return;
-    if (p === "/error" || p.includes("unauthorized")) {
-      throw new Error(`App redirected to ${p} after IDIR login`);
-    }
-    if (await pickAccount.isVisible().catch(() => false)) {
-      await accountTile.click();
-      continue;
-    }
-    if (await staySignedIn.isVisible().catch(() => false)) {
-      await staySignedIn.click();
-      continue;
-    }
-    await page.waitForTimeout(500);
+    if (raced === "pick") await accountTile.click();
+    else await staySignedIn.click();
   }
+  await assertNoEntraError(page);
+  if (isAppUrl(new URL(page.url()).pathname)) return;
   throw new Error(
     `Entra post-MFA prompts did not resolve within 60 s (last page: ${new URL(page.url()).pathname}).`,
   );
@@ -421,26 +430,54 @@ export const loginBcsc = async (
   await reached("app redirect / logged in", async () => {
     const deadline = Date.now() + 90_000;
     while (Date.now() < deadline) {
-      const current = new URL(page.url());
-      if (EXTERNAL_APP_PATH.test(current.pathname)) break;
-      if (current.pathname === "/error" || current.pathname.includes("unauthorized")) {
-        throw new Error(`App redirected to ${current.pathname} after BCSC login`);
+      const remaining = Math.max(1_000, deadline - Date.now());
+      // Web-first race over the possible idtest hops (EGM F-02): app arrival,
+      // terms checkbox, continue button, or an error bounce - whichever signal
+      // appears next, instead of a 1 s tick poll.
+      const raced = await Promise.race([
+        page
+          .waitForURL((url) => EXTERNAL_APP_PATH.test(url.pathname), { timeout: remaining })
+          .then(() => "app" as const),
+        page
+          .getByRole("checkbox", { name: /I agree.*Terms of Use/i })
+          .first()
+          .waitFor({ state: "visible", timeout: remaining })
+          .then(() => "terms" as const),
+        page
+          .getByRole("button", { name: "Continue" })
+          .first()
+          .waitFor({ state: "visible", timeout: remaining })
+          .then(() => "continue" as const),
+        page
+          .waitForURL((url) => url.pathname === "/error" || url.pathname.includes("unauthorized"), {
+            timeout: remaining,
+          })
+          .then(() => "error" as const),
+      ]).catch(() => "stalled" as const);
+
+      if (raced === "app") break;
+      if (raced === "error") {
+        throw new Error(`App redirected to ${new URL(page.url()).pathname} after BCSC login`);
       }
-      if (/idtest\.gov\.bc\.ca/.test(page.url())) {
-        const agree = page.getByRole("checkbox", { name: /I agree.*Terms of Use/i });
-        if ((await agree.isVisible().catch(() => false)) && !(await agree.isChecked().catch(() => false))) {
-          await reached("BCSC: idtest Terms of Use agreement", async () => {
-            await agree.check({ timeout: 10_000 }).catch(() => undefined);
-          });
-        }
-        const next = page.getByRole("button", { name: "Continue" });
-        if (await next.isVisible().catch(() => false)) {
-          await reached("BCSC: idtest continue", async () => {
-            await next.click({ timeout: 30_000 }).catch(() => undefined);
-          });
-        }
+      if (raced === "terms") {
+        await page
+          .getByRole("checkbox", { name: /I agree.*Terms of Use/i })
+          .first()
+          .check({ timeout: 10_000 })
+          .catch(() => undefined);
+        continue;
       }
-      await page.waitForTimeout(1000);
+      if (raced === "continue") {
+        await reached("BCSC: idtest continue", async () => {
+          await page
+            .getByRole("button", { name: "Continue" })
+            .first()
+            .click({ timeout: 30_000 })
+            .catch(() => undefined);
+        });
+        continue;
+      }
+      break; // stalled
     }
     await page.waitForURL((url) => EXTERNAL_APP_PATH.test(url.pathname), { timeout: 30_000 });
     await expect(logoutControl(page).first()).toBeVisible({ timeout: 30_000 });
@@ -467,9 +504,14 @@ export const isLoggedIn = async (page: Page, timeout = 0): Promise<boolean> =>
  */
 export const logOut = async (page: Page): Promise<void> => {
   const control = logoutControl(page).first();
-  await control.evaluate((el) => (el as HTMLElement).click());
+  // Real click with actionability - the previous evaluate(el=>el.click()) was a
+  // force-click-ism that sailed past dead overlays exactly where the app is
+  // most likely broken (EGM V-05).
+  await control.click();
   const confirm = page
-    .locator("cds-modal[open] cds-modal-footer-button", { hasText: "Logout" })
+    .getByRole("dialog")
+    .getByRole("button", { name: "Logout", exact: true })
+    .or(page.locator("cds-modal[open] cds-modal-footer-button").filter({ hasText: "Logout" }))
     .first();
   if (await confirm.isVisible({ timeout: 5_000 }).catch(() => false)) {
     await confirm.click({ timeout: 30_000 });

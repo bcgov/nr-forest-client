@@ -42,18 +42,22 @@ Then(
 
 Then(
   "The {string} component is using the font {string} for the {string}",
-  async ({ page, ctx }, component: string, font: string, scope: string) => {
+  async ({ page }, component: string, font: string, scope: string) => {
     let root: Root;
     if (scope === "Primary location" || scope === "Primary contact") {
       root = scopeRoot(page, scope);
-    } else if (ctx.idir) {
-      root = page
-        .locator("cds-accordion cds-accordion-item")
-        .locator("div", { hasText: scope })
-        .first()
-        .locator("xpath=../..");
     } else {
-      root = page.locator(`div.frame-01[data-text="${cssAttrValue(scope)}"]`);
+      // Audience no longer forks the scope (EGM F-13): try the explicit
+      // data-text contract first, then the staff accordion - located by its
+      // header button instead of xpath parent hops (V-19).
+      const byDataText = page.locator(`div.frame-01[data-text="${cssAttrValue(scope)}"]`);
+      root =
+        (await byDataText.count()) > 0
+          ? byDataText.first()
+          : page
+              .locator("cds-accordion-item")
+              .filter({ has: page.locator("button", { hasText: scope }) })
+              .first();
     }
     await expectComputedStyle(fieldHost(root, component), "font-family", font);
   },

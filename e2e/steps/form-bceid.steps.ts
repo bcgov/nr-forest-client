@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { cssAttrValue, fillById } from "../playwright/helpers/form";
+import { cssAttrValue, fieldHost, fillById } from "../playwright/helpers/form";
 import { Then, When } from "./fixtures";
 
 // Ported from frontend/cypress/e2e/pages/FormBCeIDPage.cy.ts
@@ -57,22 +57,28 @@ When(
     const clientExists = page
       .getByText("Client already exists")
       .or(page.getByRole("button", { name: "Receive email and logout" }));
+    // The following step types into "Year"; its appearance means the form
+    // booted without a blocker, so the probe costs zero on the happy path
+    // (EGM F-11: the old wall-clock loop burned 20 s every run).
+    const formReady = fieldHost(page, "Year");
+    const outcome = await Promise.race([
+      inProgress.first().waitFor({ state: "visible", timeout: 20_000 }).then(() => "inProgress" as const),
+      clientExists.first().waitFor({ state: "visible", timeout: 20_000 }).then(() => "clientExists" as const),
+      formReady.waitFor({ state: "visible", timeout: 20_000 }).then(() => "ready" as const),
+      new Promise<"none">((resolve) => setTimeout(() => resolve("none"), 20_000)),
+    ]).catch(() => "none" as const);
 
-    const deadline = Date.now() + 20_000;
-    while (Date.now() < deadline) {
-      if (await inProgress.first().isVisible().catch(() => false)) {
-        test.skip(
-          true,
-          "in-progress submission exists for the BCeID test identity; needs env data reset",
-        );
-      }
-      if (await clientExists.first().isVisible().catch(() => false)) {
-        test.skip(
-          true,
-          "BCeID test business already has a client number in this environment; needs env data reset or a dedicated test identity",
-        );
-      }
-      await page.waitForTimeout(500);
+    if (outcome === "inProgress") {
+      test.skip(
+        true,
+        "in-progress submission exists for the BCeID test identity; needs env data reset",
+      );
+    }
+    if (outcome === "clientExists") {
+      test.skip(
+        true,
+        "BCeID test business already has a client number in this environment; needs env data reset or a dedicated test identity",
+      );
     }
   },
 );

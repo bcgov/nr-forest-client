@@ -27,8 +27,8 @@ Then("I add a new contact called {string}", async ({ page }, contactName: string
 
 Then(
   "I should see the {string} message {string} on the {string}",
-  async ({ page, ctx }, kind: string, message: string, location: string) => {
-    const notification = notificationLocator(page, ctx.idir, location, kind);
+  async ({ page }, kind: string, message: string, location: string) => {
+    const notification = notificationLocator(page, location, kind);
     await expect(notification.first()).toBeAttached();
     await expect(notification.first()).toContainText(message);
   },

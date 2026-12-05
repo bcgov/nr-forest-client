@@ -61,7 +61,7 @@ export const fieldHost = (root: Root, label: string): Locator => {
   return byShadowLabel.or(byAriaLabel).first();
 };
 
-const digits = (value: string): string => value.replace(/\D/g, "");
+const alphanumeric = (value: string): string => value.replace(/[^a-z0-9]/gi, "").toLowerCase();
 
 const expectInputValue = async (input: Locator, expected: string): Promise<void> => {
   const masked = await input.evaluate((el) => {
@@ -69,7 +69,12 @@ const expectInputValue = async (input: Locator, expected: string): Promise<void>
     return Boolean(field.getAttribute("v-mask") || field.getAttribute("mask"));
   });
   if (masked) {
-    await expect.poll(async () => digits(await input.inputValue())).toBe(digits(expected));
+    // Compare the FULL alphanumeric content, not just digits: masks can include
+    // letter tokens (identification numbers), and digit-only comparison passed
+    // even when every character was wrong (EGM V-11).
+    await expect.poll(async () => alphanumeric(await input.inputValue()), {
+      message: `masked input did not settle to "${expected}"`,
+    }).toBe(alphanumeric(expected));
   } else {
     await expect(input).toHaveValue(expected);
   }
@@ -88,13 +93,16 @@ export const typeInto = async (root: Root, label: string, text: string): Promise
   try {
     await input.pressSequentially(text, { timeout: 30_000 });
   } catch {
-    // Slow Carbon re-renders can abort per-key typing; restart the typing
-    // (still keyboard input) after re-focusing.
+    // Slow Carbon re-renders can abort per-key typing. Clear first, then retype
+    // as keyboard input - retrying onto a partially-typed value would append
+    // (EGM V-12).
     await input.focus();
+    const modifier = process.platform === "darwin" ? "Meta" : "Control";
+    await input.page().keyboard.press(`${modifier}+A`);
+    await input.page().keyboard.press("Backspace");
     await input.pressSequentially(text, { timeout: 30_000 });
   }
   await expectInputValue(input, text);
-  await input.focus();
 };
 
 export const clearInput = async (root: Root, label: string): Promise<void> => {
@@ -118,10 +126,11 @@ export const replaceInput = async (root: Root, label: string, text: string): Pro
     await input.pressSequentially(text, { timeout: 30_000 });
   } catch {
     await input.focus();
+    await input.page().keyboard.press(`${modifier}+A`);
+    await input.page().keyboard.press("Backspace");
     await input.pressSequentially(text, { timeout: 30_000 });
   }
   await expectInputValue(input, text);
-  await input.focus();
 };
 
 export const areaHost = (root: Root, label: string): Locator => {
@@ -196,22 +205,25 @@ const clickVisibleComboItem = async (
 ): Promise<void> => {
   const attemptClick = async (onClicked?: () => void): Promise<void> => {
     const item = visibleComboItem(host, value);
-    try {
-      await item.waitFor({ state: "visible", timeout: 60_000 });
-    } catch (error) {
-      // A failed upstream lookup renders a network-error notification and leaves
-      // the suggestion list empty; without this the failure looks like a locator
-      // bug. (Observed: registries test system 502 on /api/clients/name/... .)
-      const notice = host
-        .page()
-        .locator("cds-actionable-notification")
-        .filter({ hasText: /something went wrong|network|error/i })
-        .first();
+    // Fast-fail on upstream outage instead of burning the full wait, and keep
+    // the wait itself inside the scenario budget (EGM F-09/V-16; a 60 s wait
+    // inside a 30 s test timeout only "works" thanks to CI retries).
+    const notice = host
+      .page()
+      .locator("cds-actionable-notification")
+      .filter({ hasText: /something went wrong|network|error/i })
+      .first();
+    const outcome = await Promise.race([
+      item.waitFor({ state: "visible", timeout: 20_000 }).then(() => "item" as const).catch(() => "none" as const),
+      notice.waitFor({ state: "visible", timeout: 20_000 }).then(() => "notice" as const).catch(() => "none" as const),
+    ]);
+    if (outcome !== "item") {
       const noticeText = (await notice.innerText().catch(() => "")).replace(/\s+/g, " ");
       throw new Error(
         `Autocomplete suggestion "${value}" never appeared` +
-          (noticeText ? `; app reported: ${noticeText.slice(0, 220)}` : "; no error notification was visible"),
-        { cause: error },
+          (outcome === "notice"
+            ? `; app reported: ${noticeText.slice(0, 220)}`
+            : "; neither a suggestion nor an error notification within 20 s"),
       );
     }
     const secondResponse = api
@@ -461,20 +473,21 @@ export const clickButton = async (page: Page, name: string): Promise<void> => {
   await target.click();
 };
 
-export const notificationLocator = (
-  page: Page,
-  idir: boolean,
-  location: string,
-  kind: string,
-): Locator => {
+/**
+ * Notification host for a location/kind pair. One locator for both audiences:
+ * assertions read host textContent, which pierces open shadow roots, so the
+ * old `div span.body-compact-01` tail and the idir fork were Cypress residue
+ * (EGM F-13/V-09).
+ */
+export const notificationLocator = (page: Page, location: string, kind: string): Locator => {
   if (location.toLowerCase().includes("top")) {
     return page.locator(
-      `cds-actionable-notification[id="fuzzy-match-notification-global"][kind="${cssAttrValue(kind)}"] div span.body-compact-01`,
+      `cds-actionable-notification[id="fuzzy-match-notification-global"][kind="${cssAttrValue(kind)}"]`,
     );
   }
-  return idir
-    ? page.locator(`cds-inline-notification[data-text="${cssAttrValue(location)}"][kind="${cssAttrValue(kind)}"] div span.body-compact-01`)
-    : page.locator(`cds-inline-notification[data-text="${cssAttrValue(location)}"][kind="${cssAttrValue(kind)}"]`);
+  return page.locator(
+    `cds-inline-notification[data-text="${cssAttrValue(location)}"][kind="${cssAttrValue(kind)}"]`,
+  );
 };
 
 export type FieldKind = "text" | "textreplace" | "select" | "autocomplete" | "multiselect" | string;
@@ -538,42 +551,36 @@ export const fillById = async (page: Page, selector: string, value: string): Pro
   await input.blur();
 };
 
-/** Port of cy.selectFormEntry: opens the trigger, then clicks the item by data-value. */
+/** Opens, clicks the item by data-value, closes like a user (EGM A2/F-03: no
+ *  more writing `el.open=false`, which skipped the component's close logic). */
 export const selectOptionById = async (page: Page, selector: string, value: string): Promise<void> => {
   const host = page.locator(selector).first();
   await expect(host).toBeVisible();
   const isMulti = await host.evaluate((el) => el.tagName.toLowerCase() === "cds-multi-select");
+  const listboxOpen = async (): Promise<boolean> =>
+    isMulti ? isMultiselectOpen(host) : isComboOpen(host);
 
-  const ensureOpen = async (): Promise<void> => {
-    const open = await host.evaluate((el) => Boolean((el as unknown as { open?: boolean }).open));
-    if (!open) {
-      await host.locator("[part='trigger-button']").first().click();
-    }
-    await expect
-      .poll(() => host.evaluate((el) => Boolean((el as unknown as { open?: boolean }).open)), {
-        timeout: 5_000,
-      })
-      .toBe(true);
+  const closeMenu = async (): Promise<void> => {
+    // Toggle via the trigger - NOT Escape: traced live, Escape bubbles up and
+    // closes the whole advanced-search panel (Carbon overlays are Esc-dismissable),
+    // hiding every field for the remaining steps.
+    if (!(await listboxOpen())) return;
+    await host.locator("[part='trigger-button']").first().click({ timeout: 10_000 });
+    await expect.poll(listboxOpen, { timeout: 5_000 }).toBe(false);
   };
 
   for (let attempt = 0; attempt < 3; attempt++) {
-    await ensureOpen();
+    if (!(await listboxOpen())) {
+      await host.locator("[part='trigger-button']").first().click();
+      await expect.poll(listboxOpen, { timeout: 5_000 }).toBe(true);
+    }
     const item = host.locator(`[data-value="${cssAttrValue(value)}"]`).first();
     try {
       await item.waitFor({ state: "attached", timeout: 5_000 });
       if (isMulti) {
         const selected = await item.evaluate((el) => Boolean((el as unknown as { selected?: boolean }).selected));
         if (!selected) await item.click({ timeout: 5_000 });
-        // Close the menu so the next selection starts from a known state.
-        await host.evaluate((el) => {
-          const dropdown = el as unknown as { open?: boolean };
-          if (dropdown.open) dropdown.open = false;
-        });
-        await expect
-          .poll(() => host.evaluate((el) => Boolean((el as unknown as { open?: boolean }).open)), {
-            timeout: 5_000,
-          })
-          .toBe(false);
+        await closeMenu();
       } else {
         await item.click({ timeout: 5_000 });
       }
@@ -581,10 +588,7 @@ export const selectOptionById = async (page: Page, selector: string, value: stri
     } catch (error) {
       if (attempt === 2) throw error;
       // The menu/item can detach during Carbon re-renders; close and retry.
-      await host.evaluate((el) => {
-        const dropdown = el as unknown as { open?: boolean };
-        if (dropdown.open) dropdown.open = false;
-      }).catch(() => undefined);
+      await closeMenu().catch(() => undefined);
     }
   }
 };

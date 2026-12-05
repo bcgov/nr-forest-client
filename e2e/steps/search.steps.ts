@@ -85,18 +85,23 @@ Then("the {string} API should have been called {int} time(s)", async ({ page }, 
   await waitForHitCount(page, alias, count);
 });
 
-/** Cypress waited 100 ms (or the debounce) to prove no duplicate call follows. */
+/** Cypress waited 100 ms (or the debounce) to prove no duplicate call follows.
+ *  Proving ABSENCE over a window genuinely requires observing the window -
+ *  a locator poll would pass at tick 0. What we remove is the double wait:
+ *  settle to the expected count first (EGM F-10), then observe one debounce
+ *  window, then assert with the alias named in the failure message. */
 Then(
   "the {string} API should have been called {int} time(s) after the debounce",
   async ({ page }, alias: string, count: number) => {
-    await page.waitForTimeout(DEBOUNCE_MS);
-    expect(hitCount(page, alias)).toBe(count);
+    await waitForHitCount(page, alias, count);
+    await page.waitForTimeout(DEBOUNCE_MS); // absence-observation window, see above
+    expect(hitCount(page, alias), `${alias}: expected exactly ${count} call(s) within the debounce window`).toBe(count);
   },
 );
 
 Then("no {string} API call should be made", async ({ page }, alias: string) => {
-  await page.waitForTimeout(DEBOUNCE_MS);
-  expect(hitCount(page, alias)).toBe(0);
+  await page.waitForTimeout(DEBOUNCE_MS); // absence-observation window
+  expect(hitCount(page, alias), `expected no ${alias} calls, saw ${hitCount(page, alias)}`).toBe(0);
 });
 
 Then("the {string} API should have been called with keyword {string}", async ({ page }, alias: string, keyword: string) => {
@@ -136,15 +141,35 @@ When("I click autocomplete result {string}", async ({ page }, clientNumber: stri
   await page.locator(`#search-box cds-combo-box-item[data-id="${cssAttrValue(clientNumber)}"] a`).first().click();
 });
 
-/** Dispatches the custom event the combo box fires on keyboard selection (no mouse click). */
+/** Real keyboard selection: walk the highlight with ArrowDown, confirm with
+ *  Enter - the same user-faithful routine the generic autocomplete step uses
+ *  (EGM A1/F-18: the previous body dispatched a synthetic component event,
+ *  which tested app wiring, not the keyboard). */
 When("I select autocomplete result {string} with keyboard", async ({ page }, clientNumber: string) => {
-  await searchBox(page).evaluate((element, value) => {
-    element.dispatchEvent(
-      new CustomEvent("cds-combo-box-beingselected", {
-        detail: { item: { "data-id": value, getAttribute: () => value } },
-      }),
+  const input = searchBox(page).locator("input").first();
+  await input.click({ timeout: 10_000 });
+  const target = searchBox(page)
+    .locator(`cds-combo-box-item[data-id="${cssAttrValue(clientNumber)}"]`)
+    .first();
+  const isHighlighted = async (): Promise<boolean> => {
+    const activeId = await input.getAttribute("aria-activedescendant");
+    if (activeId) {
+      const active = searchBox(page).locator(`[id="${cssAttrValue(activeId)}"]`).first();
+      if ((await active.getAttribute("data-id").catch(() => null)) === clientNumber) return true;
+    }
+    return (
+      (await target.getAttribute("highlighted").catch(() => null)) !== null ||
+      (await target.getAttribute("active").catch(() => null)) !== null
     );
-  }, clientNumber);
+  };
+  for (let step = 0; step < 25; step++) {
+    if (await isHighlighted()) {
+      await input.press("Enter", { timeout: 5_000 });
+      return;
+    }
+    await input.press("ArrowDown", { timeout: 5_000 });
+  }
+  throw new Error(`Keyboard selection never highlighted autocomplete result "${clientNumber}" in 25 ArrowDown steps.`);
 });
 
 When("I go back", async ({ page }) => {

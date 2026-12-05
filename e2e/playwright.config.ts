@@ -62,6 +62,10 @@ export default defineConfig({
   ],
   use: {
     baseURL,
+    // Hard cap on any single action's actionability wait. Without it a covered
+    // or perpetually-re-rendering Carbon element silently consumes the whole
+    // test timeout (traced live: an opener.click() held 350 s of a 360 s run).
+    actionTimeout: 20_000,
     // Public repo: CI artifacts are downloadable by any GitHub user. Traces record
     // request headers/tokens and videos capture typed MFA codes, so keep both off in
     // CI; they stay available for local debugging.
