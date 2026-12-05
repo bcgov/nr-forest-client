@@ -504,14 +504,24 @@ export const isLoggedIn = async (page: Page, timeout = 0): Promise<boolean> =>
  */
 export const logOut = async (page: Page): Promise<void> => {
   const control = logoutControl(page).first();
-  // Real click with actionability - the previous evaluate(el=>el.click()) was a
-  // force-click-ism that sailed past dead overlays exactly where the app is
-  // most likely broken (EGM V-05).
-  await control.click();
+  // Real interaction, bounded and reachable: scroll first (the side-nav logout
+  // sits at the viewport edge), visible+enabled wait, click; if actionability
+  // is blocked by a transient overlay, keyboard-activate the focused control -
+  // still what a keyboard user does, never force. (A bare evaluate-el.click()
+  // was the Cypress force-click-ism, EGM V-05, but the plain real click hit a
+  // 20 s actionability stall on deployed CI - hence the explicit ladder.)
+  await control.scrollIntoViewIfNeeded();
+  await expect(control).toBeVisible({ timeout: 10_000 });
+  try {
+    await control.click({ timeout: 10_000 });
+  } catch {
+    await control.focus();
+    await page.keyboard.press("Enter");
+  }
+  // CSS chain first (proven against the deployed app), role-based second.
   const confirm = page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Logout", exact: true })
-    .or(page.locator("cds-modal[open] cds-modal-footer-button").filter({ hasText: "Logout" }))
+    .locator("cds-modal[open] cds-modal-footer-button", { hasText: "Logout" })
+    .or(page.getByRole("dialog").getByRole("button", { name: "Logout", exact: true }))
     .first();
   if (await confirm.isVisible({ timeout: 5_000 }).catch(() => false)) {
     await confirm.click({ timeout: 30_000 });

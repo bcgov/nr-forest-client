@@ -29,18 +29,23 @@ export const setFeatureFlags = async (page: Page, flags: Record<string, boolean>
   await addToLocalStorage(page, "VITE_FEATURE_FLAGS", flags);
   await page.route("**/data/params.js", async (route) => {
     const response = await route.fetch();
-    let body = await response.text();
+    const body = await response.text();
+    const rewrite = /window\.localStorage\.setItem\((["'`])VITE_FEATURE_FLAGS\1,\s*(['"`])[\s\S]*?\2\);?/;
+    // Test MATCHING explicitly: when the deployed flags are already exactly the
+    // requested value (e.g. '{}' == '{}'), the rewrite is a legitimate no-op and
+    // body-equality would misdiagnose it as format drift. (Seen live: the CI
+    // fail-loud fired on every flags-pinned scenario for precisely that reason.)
+    if (!rewrite.test(body)) {
+      if (body.includes("VITE_FEATURE_FLAGS")) {
+        throw new Error(
+          "setFeatureFlags: params.js VITE_FEATURE_FLAGS line does not match the rewrite regex — update cypress-compat.ts before trusting flag-scoped scenarios.",
+        );
+      }
+    }
     const rewritten = body.replace(
-      /window\.localStorage\.setItem\((["'`])VITE_FEATURE_FLAGS\1,\s*(['"`])[\s\S]*?\2\);?/,
+      rewrite,
       `window.localStorage.setItem("VITE_FEATURE_FLAGS",'${serialized}');`,
     );
-    // Fail loudly instead of silently keeping production flags: a format drift
-    // here would flip "I cannot see …" scenarios with no explanatory failure.
-    if (rewritten === body && body.includes("VITE_FEATURE_FLAGS")) {
-      throw new Error(
-        "setFeatureFlags: params.js VITE_FEATURE_FLAGS line no longer matches the rewrite regex — update cypress-compat.ts before trusting flag-scoped scenarios.",
-      );
-    }
     await route.fulfill({
       response,
       body: rewritten,

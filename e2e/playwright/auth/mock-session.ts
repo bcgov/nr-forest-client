@@ -15,7 +15,7 @@ export interface MockUserOptions {
   [key: string]: unknown;
 }
 
-const ENDED_FLAG = "nr-fc:e2e-session-ended";
+export const ENDED_FLAG = "nr-fc:e2e-session-ended";
 
 // crypto-grade randomness even though this is only a mock id (CodeQL: insecure randomness)
 const randomHex = (length: number): string =>

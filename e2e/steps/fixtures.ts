@@ -3,6 +3,7 @@ import { devices } from "@playwright/test";
 import { test as base, createBdd } from "playwright-bdd";
 
 import { baseURL } from "../playwright/env.ts";
+import { ENDED_FLAG } from "../playwright/auth/mock-session.ts";
 import { connectionBudget, isLocalBaseUrl } from "../playwright/helpers/connection-budget.ts";
 
 /**
@@ -92,16 +93,20 @@ export const test = base.extend<{ ctx: ScenarioContext; diagnostics: void }, Sha
           });
           if (kind === "anonymous") {
             // Anonymous contexts live for the whole worker, so the clear must run
-            // on EVERY document, not once per context (EGM F-17/V-15): drafts or
-            // feature flags written by one scenario used to leak into the next.
-            await context.addInitScript(() => {
+            // on EVERY document, not once per context (EGM F-17/V-15). The mock
+            // session's ENDED flag survives the wipe deliberately: endMockSession
+            // relies on it to suppress re-seeding after reload - clearing it would
+            // resurrect the mock user and break "I should be logged out".
+            await context.addInitScript((endedKey) => {
               try {
                 window.localStorage.clear();
+                const ended = window.sessionStorage.getItem(endedKey);
                 window.sessionStorage.clear();
+                if (ended !== null) window.sessionStorage.setItem(endedKey, ended);
               } catch {
                 // Storage unavailable on opaque origins.
               }
-            });
+            }, ENDED_FLAG);
           }
           contexts.set(kind, context);
           return context;
