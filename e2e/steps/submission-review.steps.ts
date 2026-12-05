@@ -33,7 +33,11 @@ Given("the submission review loads fixture {string}", async ({ page }, fixture: 
 });
 
 When("I open the submission review", async ({ page }) => {
-  await page.locator('[sort-id="0"] > :nth-child(2)').click();
+  // Intent-based row click: SubmissionListPage binds @click="selectEntry(row)"
+  // on cds-table-row. The previous `[sort-id="0"] > :nth-child(2)` depended on
+  // @carbon/web-components' internal sort-id attribute reflection on header
+  // cells - invisible in app source, dead on a library bump (EGM E2/F-12/V-01).
+  await page.locator("#submissions-table cds-table-row").first().click();
 });
 
 Then("the submission status should be {string}", async ({ page }, status: string) => {

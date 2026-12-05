@@ -42,24 +42,23 @@ const FIELD_HOSTS =
 export const cssAttrValue = (value: string): string => value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
 
 /**
- * Host component labelled with the given text. Carbon text inputs/combo boxes
- * render a real <label> inside their shadow root (pierced by Playwright), but
- * cds-multi-select shows its title-text as a plain div and only exposes the
- * label as aria-label — so union in the attribute form, otherwise fields like
- * "Associated locations" never resolve and actions hang until timeout.
+ * Field host located by the app's own label contract: every field component
+ * (TextInputComponent, ComboBoxInputComponent, DropdownInputComponent,
+ * MultiselectInputComponent, TextareaInputComponent) binds
+ * `:aria-label="label"` on the cds-* host. Live a11y probes (EGM B3) proved
+ * the shadow-<label> filter arm redundant for text/combo/dropdown AND
+ * structurally unable to match multi-select (title-text is not a <label>).
+ * The attribute form alone is the stable single-source contract; section
+ * scoping (scopeRoot) still disambiguates repeated labels.
  */
-export const fieldHost = (root: Root, label: string): Locator => {
-  const p = "goto" in root ? (root as Page) : (root as Locator).page();
-  const byShadowLabel = root
-    .locator(FIELD_HOSTS)
-    .filter({ has: p.locator("label", { hasText: labelMatcher(label) }) });
-  const byAriaLabel = root.locator(
-    FIELD_HOSTS.split(",")
-      .map((tag) => `${tag.trim()}[aria-label="${cssAttrValue(label)}"]`)
-      .join(", "),
-  );
-  return byShadowLabel.or(byAriaLabel).first();
-};
+export const fieldHost = (root: Root, label: string): Locator =>
+  root
+    .locator(
+      FIELD_HOSTS.split(",")
+        .map((tag) => `${tag.trim()}[aria-label="${cssAttrValue(label)}"]`)
+        .join(", "),
+    )
+    .first();
 
 const alphanumeric = (value: string): string => value.replace(/[^a-z0-9]/gi, "").toLowerCase();
 
@@ -81,7 +80,7 @@ const expectInputValue = async (input: Locator, expected: string): Promise<void>
 };
 
 export const typeInto = async (root: Root, label: string, text: string): Promise<void> => {
-  const input = fieldHost(root, label).locator('input[id*="input"]').first();
+  const input = fieldHost(root, label).locator("input, textarea").first();
   await input.scrollIntoViewIfNeeded();
   // User-faithful focus: normal click first; locator.focus() only as a retry
   // (it sets focus without bypassing hit-target checks - never force).
@@ -106,11 +105,11 @@ export const typeInto = async (root: Root, label: string, text: string): Promise
 };
 
 export const clearInput = async (root: Root, label: string): Promise<void> => {
-  await fieldHost(root, label).locator('input[id*="input"]').first().clear();
+  await fieldHost(root, label).locator("input, textarea").first().clear();
 };
 
 export const replaceInput = async (root: Root, label: string, text: string): Promise<void> => {
-  const input = fieldHost(root, label).locator('input[id*="input"]').first();
+  const input = fieldHost(root, label).locator("input, textarea").first();
   await input.scrollIntoViewIfNeeded();
   // User-faithful focus + clear: normal click (focus() retry, never force),
   // then select-all + Backspace exactly like a keyboard user would.
@@ -133,22 +132,20 @@ export const replaceInput = async (root: Root, label: string, text: string): Pro
   await expectInputValue(input, text);
 };
 
-export const areaHost = (root: Root, label: string): Locator => {
-  const p = "goto" in root ? (root as Page) : (root as Locator).page();
-  return root
-    .locator("cds-textarea")
-    .filter({
-      has: p.locator("div.cds-text-input-label span", { hasText: labelMatcher(label) }),
-    })
-    .first();
-};
+/** Textarea host by the same aria-label contract (V-07: the previous
+ *  `div.cds-text-input-label span` filter matched only hand-slotted pages;
+ *  TextareaInputComponent binds :aria-label on the host, line 153). */
+export const areaHost = (root: Root, label: string): Locator =>
+  root.locator(`cds-textarea[aria-label="${cssAttrValue(label)}"]`).first();
 
 export const typeIntoArea = async (root: Root, label: string, text: string): Promise<void> => {
-  await areaHost(root, label).locator('textarea[id*="input"]').first().pressSequentially(text);
+  const input = areaHost(root, label).locator("textarea").first();
+  await input.scrollIntoViewIfNeeded();
+  await input.pressSequentially(text, { timeout: 30_000 });
 };
 
 export const clearArea = async (root: Root, label: string): Promise<void> => {
-  await areaHost(root, label).locator('textarea[id*="input"]').first().clear();
+  await areaHost(root, label).locator("textarea").first().clear();
 };
 
 const comboItemSelector = (value: string): string => {
