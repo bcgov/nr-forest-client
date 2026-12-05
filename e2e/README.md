@@ -53,3 +53,38 @@ Mitigations in this suite:
   file lock and the TOTP window guard avoids Entra OTP replay.
 - On deployed runs, browser contexts are reused per worker/kind to avoid repeated
   context-creation connection bursts; pages are still isolated per scenario.
+
+## Local mocked lane — exact boot recipe (verified 2026-12-05)
+
+The mocked lane needs env in BOTH processes; drift fails silently with
+logged-out boots (EGM finding V-03 reproduced twice in one night).
+
+1. `frontend/.env` (gitignored) consumed by the vite dev server:
+   ```
+   VITE_NODE_ENV=test
+   VITE_BACKEND_URL=http://localhost:8080
+   VITE_FRONTEND_URL=http://localhost:3000
+   VITE_PORT=3000
+   VITE_ZONE=TEST
+   VITE_MOCK_AUTH=true
+   VITE_KEYCLOAK_URL=https://test.loginproxy.gov.bc.ca/auth/realms/standard
+   VITE_KEYCLOAK_CLIENT_ID=client-forest-client-management-6732
+   VITE_LOGOUT_BCSC_URL=http://localhost:3000
+   VITE_LOGOUT_BCEIDBUSINESS_URL=http://localhost:3000
+   VITE_LOGOUT_IDIR_URL=http://localhost:3000
+   ```
+2. `cd frontend && npm ci && npm run start`
+3. e2e process must see the SAME Keycloak pair (mock-session derives its
+   storage keys from them):
+   ```
+   cd e2e
+   env -u CI BASE_URL=http://localhost:3000 \
+     VITE_KEYCLOAK_URL=https://test.loginproxy.gov.bc.ca/auth/realms/standard \
+     VITE_KEYCLOAK_CLIENT_ID=client-forest-client-management-6732 \
+     npx playwright test
+   ```
+Expected on green: **82 passed, 2 failed** — the 2 are `landing.feature`
+"Try to log with BCeID/IDIR", whose "button still visible after click"
+expectation is a Cypress-era artifact (intercepted navigations). Post-mock
+sign-in navigates to `/search` (probe-verified); fixing needs a feature-text
+edit (owner decision, features are sacred).

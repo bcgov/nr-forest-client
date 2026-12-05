@@ -3,7 +3,7 @@ import path from "node:path";
 
 import type { BrowserContext, Page } from "@playwright/test";
 
-import { budgetedPageGoto, budgetedPageReload } from "../helpers/connection-budget.ts";
+import { budgetedPageGoto } from "../helpers/connection-budget.ts";
 
 const AUTH_DIR = path.resolve(process.cwd(), ".auth");
 const SESSION_PREFIX = "nr-fc:";
@@ -147,30 +147,41 @@ export const tryRestoreSsoSession = async (
     origin.origin === baseOrigin ? origin.localStorage : [],
   );
 
-  // Navigate to the app origin so sessionStorage/localStorage can be set, then
-  // reload so the app boots with the restored OIDC session already present.
-  await budgetedPageGoto(page, baseOrigin, { waitUntil: "domcontentloaded", timeout: 30_000 });
-  await page.evaluate(
-    ({ origin, sessionEntries, localEntries, prefix }) => {
-      if (window.location.origin !== origin) return;
+  // Seed storage via an init script BEFORE the single navigation, so the app
+  // boots already authenticated: no half-booted first load, no reload, and half
+  // the asset bursts against the rate-limited route (EGM finding F-04).
+  // Init scripts live for the whole context, so the previous seed must be
+  // removed before re-registering: otherwise a later restore in the same
+  // context would run the stale payload first and the fresh one second.
+  const seed = {
+    origin: baseOrigin,
+    prefix: SESSION_PREFIX,
+    session: Object.fromEntries(
+      Object.entries(cache.sessionStorage).filter(([key]) => key.startsWith(SESSION_PREFIX)),
+    ),
+    local: Object.fromEntries(localStorageEntries.map((e) => [e.name, e.value])),
+  };
+  // Each script clears all prefixed keys then writes its payload, so registering
+  // a newer seed simply overrides older ones (last-registered wins). Accumulation
+  // is bounded by restores-per-worker (<= one per scenario) and each script is
+  // two tiny object walks.
+  await context.addInitScript(`
+    (() => {
+      const seed = ${JSON.stringify(seed)};
+      if (window.location.origin !== seed.origin) return;
       for (const key of Object.keys(window.sessionStorage)) {
-        if (key.startsWith(prefix)) window.sessionStorage.removeItem(key);
+        if (key.startsWith(seed.prefix)) window.sessionStorage.removeItem(key);
       }
-      for (const { name, value } of localEntries) {
-        window.localStorage.setItem(name, value);
+      for (const [key, value] of Object.entries(seed.session)) {
+        window.sessionStorage.setItem(key, value);
       }
-      for (const [key, value] of Object.entries(sessionEntries)) {
-        if (key.startsWith(prefix)) window.sessionStorage.setItem(key, value);
+      for (const [key, value] of Object.entries(seed.local)) {
+        window.localStorage.setItem(key, value);
       }
-    },
-    {
-      origin: baseOrigin,
-      sessionEntries: cache.sessionStorage,
-      localEntries: localStorageEntries,
-      prefix: SESSION_PREFIX,
-    },
-  );
-  await budgetedPageReload(page, { waitUntil: "domcontentloaded", timeout: 30_000 });
+    })();
+  `);
+
+  await budgetedPageGoto(page, baseOrigin, { waitUntil: "domcontentloaded", timeout: 30_000 });
   return true;
 };
 

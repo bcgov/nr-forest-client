@@ -1,6 +1,8 @@
 import type { BrowserContext, Page, Response } from "@playwright/test";
+import { devices } from "@playwright/test";
 import { test as base, createBdd } from "playwright-bdd";
 
+import { baseURL } from "../playwright/env.ts";
 import { connectionBudget, isLocalBaseUrl } from "../playwright/helpers/connection-budget.ts";
 
 /**
@@ -79,15 +81,23 @@ export const test = base.extend<{ ctx: ScenarioContext; diagnostics: void }, Sha
           if (existing) return existing;
 
           await connectionBudget.beforeNewContext();
-          const context = await browser.newContext();
+          // Explicit options: browser.newContext() inherits NOTHING from the
+          // project `use` block (baseURL, Desktop Chrome viewport/UA) - relying
+          // on incidental inheritance was EGM finding F-01.
+          const context = await browser.newContext({
+            baseURL,
+            viewport: devices["Desktop Chrome"].viewport,
+            userAgent: devices["Desktop Chrome"].userAgent,
+            deviceScaleFactor: devices["Desktop Chrome"].deviceScaleFactor,
+          });
           if (kind === "anonymous") {
+            // Anonymous contexts live for the whole worker, so the clear must run
+            // on EVERY document, not once per context (EGM F-17/V-15): drafts or
+            // feature flags written by one scenario used to leak into the next.
             await context.addInitScript(() => {
               try {
-                if (window.sessionStorage.getItem("__nrfcStorageReset") === null) {
-                  window.localStorage.clear();
-                  window.sessionStorage.clear();
-                  window.sessionStorage.setItem("__nrfcStorageReset", "1");
-                }
+                window.localStorage.clear();
+                window.sessionStorage.clear();
               } catch {
                 // Storage unavailable on opaque origins.
               }
