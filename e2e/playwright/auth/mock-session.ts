@@ -94,7 +94,7 @@ export const endMockSession = async (page: Page): Promise<void> => {
       .forEach((key) => window.sessionStorage.removeItem(key));
     window.sessionStorage.setItem(flag, "1");
   }, ENDED_FLAG);
-  await page.context().clearCookies({ name: "idToken" });
+  await page.context().clearCookies();
   if (shouldBudgetPageLoad()) await connectionBudget.beforePageLoad();
   await page.reload();
 };

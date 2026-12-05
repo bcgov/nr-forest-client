@@ -66,7 +66,12 @@ export default defineConfig({
     // request headers/tokens and videos capture typed MFA codes, so keep both off in
     // CI; they stay available for local debugging.
     trace: process.env.CI ? "off" : "on-first-retry",
-    screenshot: "only-on-failure",
+    // Public repo: CI artifacts are downloadable by any GitHub user. A failure
+    // screenshot taken mid-IdP-credential-entry can expose a live TOTP code
+    // (30 s replay window), so screenshots join trace/video in being CI-off.
+    // Local runs keep them; the SSO-deployed lane will get a project-scoped
+    // policy when the lane split (EGM B5/F-16) lands.
+    screenshot: process.env.CI ? "off" : "only-on-failure",
     video: process.env.CI ? "off" : "retain-on-failure",
   },
   projects: [

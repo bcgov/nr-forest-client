@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
 import { installStub, readFixtureJson, waitForAlias } from "../playwright/helpers/api-mocks";
-import { autocompleteById, fillById, selectOptionById, textMatcher } from "../playwright/helpers/form";
+import { autocompleteById, cssAttrValue, fillById, selectOptionById, textMatcher } from "../playwright/helpers/form";
 import { Given, Then, When } from "./fixtures";
 
 // Ported from frontend/cypress/e2e/pages/FormStaffPageSubmission.cy.ts
@@ -110,7 +110,7 @@ Then("I should see submission timeout email for the contact", async ({ page }) =
 });
 
 Then("I should see submission link {string}", async ({ page }, href: string) => {
-  await expect(page.locator(`cds-button[href='${href}']`).first()).toBeAttached();
+  await expect(page.locator(`cds-button[href="${cssAttrValue(href)}"]`).first()).toBeAttached();
 });
 
 Then("I should see an error notification containing {string}", async ({ page }, text: string) => {

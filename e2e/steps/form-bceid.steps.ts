@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { fillById } from "../playwright/helpers/form";
+import { cssAttrValue, fillById } from "../playwright/helpers/form";
 import { Then, When } from "./fixtures";
 
 // Ported from frontend/cypress/e2e/pages/FormBCeIDPage.cy.ts
@@ -12,7 +12,7 @@ When("I search business name {string}", async ({ page }, name: string) => {
 });
 
 When("I select business {string}", async ({ page }, code: string) => {
-  await page.locator(`cds-combo-box-item[data-id="${code}"]`).first().click();
+  await page.locator(`cds-combo-box-item[data-id="${cssAttrValue(code)}"]`).first().click();
 });
 
 When("I fill birthdate {string} {string} {string}", async ({ page }, year: string, month: string, day: string) => {

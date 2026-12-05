@@ -187,7 +187,7 @@ After(
     if (!kind) return;
 
     if (page.isClosed()) {
-      await invalidateSsoSession(kind, $testInfo.workerIndex).catch(() => undefined);
+      await invalidateSsoSession(kind).catch(() => undefined);
       return;
     }
 
@@ -203,7 +203,7 @@ After(
     // cache unless this is logouts.feature, which must always force fresh login.
     // A stale cache is detected and replaced on next restore.
     if (isLogoutsFeature($testInfo.file)) {
-      await invalidateSsoSession(kind, $testInfo.workerIndex).catch(() => undefined);
+      await invalidateSsoSession(kind).catch(() => undefined);
     }
   },
 );

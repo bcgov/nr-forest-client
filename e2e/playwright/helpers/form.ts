@@ -33,13 +33,13 @@ export const scopeRoot = (page: Page, section?: string): Root => {
       .first();
   }
   if (FIRST_FRAME_SECTIONS.includes(section)) return page.locator("div.frame-01").first();
-  return page.locator(`[data-text="${section}"]`).first();
+  return page.locator(`[data-text="${cssAttrValue(section)}"]`).first();
 };
 
 const FIELD_HOSTS =
-  "cds-text-input, cds-textarea, cds-combo-box, cds-dropdown, cds-multi-select, cds-date-picker-input";
+  "cds-text-input, cds-textarea, cds-combo-box, cds-dropdown, cds-multi-select";
 
-const cssAttrValue = (value: string): string => value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+export const cssAttrValue = (value: string): string => value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
 
 /**
  * Host component labelled with the given text. Carbon text inputs/combo boxes
@@ -142,8 +142,10 @@ export const clearArea = async (root: Root, label: string): Promise<void> => {
   await areaHost(root, label).locator('textarea[id*="input"]').first().clear();
 };
 
-const comboItemSelector = (value: string): string =>
-  `cds-combo-box-item[data-value="${value}"], cds-combo-box-item[data-value^="${value}"]`;
+const comboItemSelector = (value: string): string => {
+  const v = cssAttrValue(value);
+  return `cds-combo-box-item[data-value="${v}"], cds-combo-box-item[data-value^="${v}"]`;
+};
 
 const isComboOpen = async (host: Locator): Promise<boolean> => {
   if ((await host.locator('[aria-expanded="true"]').count()) > 0) return true;
@@ -268,11 +270,13 @@ const ensureMultiselectOpen = async (host: Locator): Promise<void> => {
   await expect.poll(async () => isMultiselectOpen(host), { timeout: 5_000 }).toBe(true);
 };
 
-const visibleMultiselectItem = (host: Locator, value: string): Locator =>
-  host
-    .locator(`cds-multi-select-item[data-value="${value}"], cds-multi-select-item[value="${value}"]`)
+const visibleMultiselectItem = (host: Locator, value: string): Locator => {
+  const v = cssAttrValue(value);
+  return host
+    .locator(`cds-multi-select-item[data-value="${v}"], cds-multi-select-item[value="${v}"]`)
     .filter({ visible: true })
     .first();
+};
 
 const isMultiselectItemSelected = async (item: Locator): Promise<boolean> =>
   item.evaluate((el) => {
@@ -393,10 +397,10 @@ export const autocompleteSelectByKeyboard = async (
     const highlighted = host
       .locator(
         [
-          `cds-combo-box-item[data-value="${value}"][highlighted]`,
-          `cds-combo-box-item[data-value^="${value}"][highlighted]`,
-          `cds-combo-box-item[data-value="${value}"][active]`,
-          `cds-combo-box-item[data-value^="${value}"][active]`,
+          `cds-combo-box-item[data-value="${cssAttrValue(value)}"][highlighted]`,
+          `cds-combo-box-item[data-value^="${cssAttrValue(value)}"][highlighted]`,
+          `cds-combo-box-item[data-value="${cssAttrValue(value)}"][active]`,
+          `cds-combo-box-item[data-value^="${cssAttrValue(value)}"][active]`,
         ].join(", "),
       )
       .first();
@@ -432,8 +436,8 @@ const BUTTON_KINDS = ["input", "button", "cds-button", "cds-modal-footer-button"
 const buttonCandidates = (root: Root, name: string): Locator => {
   const visible = BUTTON_KINDS.map((kind) => `${kind}:visible`).join(", ");
   const byAttr = BUTTON_KINDS.flatMap((kind) => [
-    `${kind}:visible[data-text*="${name}"]`,
-    `${kind}:visible[value*="${name}"]`,
+    `${kind}:visible[data-text*="${cssAttrValue(name)}"]`,
+    `${kind}:visible[value*="${cssAttrValue(name)}"]`,
   ]).join(", ");
   return root.locator(visible).filter({ hasText: textMatcher(name) }).or(root.locator(byAttr));
 };
@@ -465,12 +469,12 @@ export const notificationLocator = (
 ): Locator => {
   if (location.toLowerCase().includes("top")) {
     return page.locator(
-      `cds-actionable-notification[id="fuzzy-match-notification-global"][kind="${kind}"] div span.body-compact-01`,
+      `cds-actionable-notification[id="fuzzy-match-notification-global"][kind="${cssAttrValue(kind)}"] div span.body-compact-01`,
     );
   }
   return idir
-    ? page.locator(`cds-inline-notification[data-text="${location}"][kind="${kind}"] div span.body-compact-01`)
-    : page.locator(`cds-inline-notification[data-text="${location}"][kind="${kind}"]`);
+    ? page.locator(`cds-inline-notification[data-text="${cssAttrValue(location)}"][kind="${cssAttrValue(kind)}"] div span.body-compact-01`)
+    : page.locator(`cds-inline-notification[data-text="${cssAttrValue(location)}"][kind="${cssAttrValue(kind)}"]`);
 };
 
 export type FieldKind = "text" | "textreplace" | "select" | "autocomplete" | "multiselect" | string;
@@ -554,7 +558,7 @@ export const selectOptionById = async (page: Page, selector: string, value: stri
 
   for (let attempt = 0; attempt < 3; attempt++) {
     await ensureOpen();
-    const item = host.locator(`[data-value="${value}"]`).first();
+    const item = host.locator(`[data-value="${cssAttrValue(value)}"]`).first();
     try {
       await item.waitFor({ state: "attached", timeout: 5_000 });
       if (isMulti) {
@@ -595,7 +599,6 @@ export const autocompleteById = async (
   const host = page.locator(selector).first();
   await expect(host).toBeVisible();
   await host.locator("input").first().pressSequentially(search, { delay: 10 });
-  // Backslashes in ids (e.g. IDIR\\JRYAN) must be escaped inside a CSS string.
-  const cssValue = dataId.replace(/\\/g, "\\\\");
-  await host.locator(`cds-combo-box-item[data-id="${cssValue}"]`).first().click();
+  // Backslashes/quotes in ids (e.g. IDIR\\JRYAN or legal names with ") must be escaped inside a CSS string.
+  await host.locator(`cds-combo-box-item[data-id="${cssAttrValue(dataId)}"]`).first().click();
 };

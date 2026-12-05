@@ -111,11 +111,7 @@ const expiresAtFromSessionStorage = (entries: Record<string, string>): number =>
   return 0;
 };
 
-export const saveSsoSession = async (
-  page: Page,
-  provider: SsoProvider,
-  _workerIndex?: number,
-): Promise<void> => {
+export const saveSsoSession = async (page: Page, provider: SsoProvider): Promise<void> => {
   const sessionStorage = await captureSessionStorage(page);
   const expiresAt = expiresAtFromSessionStorage(sessionStorage);
   if (isExpired(expiresAt)) return;
@@ -126,21 +122,15 @@ export const saveSsoSession = async (
   await writeFile(cachePath(provider), JSON.stringify(cache), "utf8");
 };
 
-export const invalidateSsoSession = async (
-  provider: SsoProvider,
-  _workerIndex?: number,
-): Promise<void> => {
+export const invalidateSsoSession = async (provider: SsoProvider): Promise<void> => {
   await rm(cachePath(provider), { force: true });
 };
 
 export const tryRestoreSsoSession = async (
   page: Page,
   provider: SsoProvider,
-  workerIndexOrBaseOrigin: number | string,
-  baseOriginArg?: string,
+  baseOrigin: string,
 ): Promise<boolean> => {
-  const baseOrigin =
-    typeof workerIndexOrBaseOrigin === "string" ? workerIndexOrBaseOrigin : (baseOriginArg ?? "");
   const cache = await readSsoSession(provider);
   if (!cache || isExpired(cache.expiresAt)) {
     await invalidateSsoSession(provider);

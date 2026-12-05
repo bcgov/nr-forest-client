@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 
 import {
+  cssAttrValue,
   expectComputedStyle,
   fieldHost,
   SCOPE_SELECTORS,
@@ -21,7 +22,7 @@ const expectTextProperty = async (
   property: string,
   value: string,
 ): Promise<void> => {
-  const matches = root.locator(`:text-is("${text}")`);
+  const matches = root.locator(`:text-is(${JSON.stringify(text)})`);
   const count = await matches.count();
   for (let index = 0; index < count; index += 1) {
     await expectComputedStyle(matches.nth(index), property, value);
@@ -52,7 +53,7 @@ Then(
         .first()
         .locator("xpath=../..");
     } else {
-      root = page.locator(`div.frame-01[data-text="${scope}"]`);
+      root = page.locator(`div.frame-01[data-text="${cssAttrValue(scope)}"]`);
     }
     await expectComputedStyle(fieldHost(root, component), "font-family", font);
   },

@@ -6,7 +6,7 @@ import {
   connectionBudget,
   shouldBudgetPageLoad,
 } from "../playwright/helpers/connection-budget.ts";
-import { autocompleteById, fillById, selectOptionById, textMatcher } from "../playwright/helpers/form";
+import { autocompleteById, cssAttrValue, fillById, selectOptionById, textMatcher } from "../playwright/helpers/form";
 import { Before, Given, Then, When } from "./fixtures";
 
 // Ported from frontend/cypress/e2e/pages/SearchPage.cy.ts
@@ -133,7 +133,7 @@ Then("autocomplete results should match the last {string} response", async ({ pa
 });
 
 When("I click autocomplete result {string}", async ({ page }, clientNumber: string) => {
-  await page.locator(`#search-box cds-combo-box-item[data-id="${clientNumber}"] a`).first().click();
+  await page.locator(`#search-box cds-combo-box-item[data-id="${cssAttrValue(clientNumber)}"] a`).first().click();
 });
 
 /** Dispatches the custom event the combo box fires on keyboard selection (no mouse click). */

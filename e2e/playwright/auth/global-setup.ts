@@ -3,7 +3,7 @@ import { chromium, type FullConfig } from "@playwright/test";
 import { connectionBudget, isLocalBaseUrl, shouldBudgetPageLoad } from "../helpers/connection-budget.ts";
 import { baseURL, credentials } from "../env.ts";
 import { loginBcsc, loginBceid, loginIdir, type LoginCredentials } from "./login.ts";
-import { readSsoSession, saveSsoSession } from "./session-cache.ts";
+import { readSsoSession, saveSsoSession, withProviderLock } from "./session-cache.ts";
 
 type LoginKind = "editor" | "admin" | "viewer" | "bceid" | "bcsc";
 
@@ -37,10 +37,13 @@ export default async function globalSetup(_config: FullConfig): Promise<void> {
   const browser = await chromium.launch();
   try {
     for (const kind of configured) {
+      // Same provider lock the in-test self-heal path uses: a prewarm must not
+      // race a worker that is mid-login for the same account (shared .auth).
+      await withProviderLock(kind, async () => {
       const cached = await readSsoSession(kind);
       if (cached) {
         console.log(`[globalSetup] Reusing valid cached SSO session for ${kind}`);
-        continue;
+        return;
       }
 
       let lastError: unknown;
@@ -68,6 +71,7 @@ export default async function globalSetup(_config: FullConfig): Promise<void> {
       if (lastError) {
         console.warn(`[globalSetup] Skipping ${kind} pre-login after failure; scenarios will self-heal/fail individually.`);
       }
+      });
     }
   } finally {
     await browser.close();

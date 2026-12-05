@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-import { clickButton, fieldHost, notificationLocator, scopeRoot, typeInto } from "../playwright/helpers/form";
+import { clickButton, cssAttrValue, fieldHost, notificationLocator, scopeRoot, typeInto } from "../playwright/helpers/form";
 import { Then } from "./fixtures";
 
 // Ported from cypress/cypress/support/step_definitions/commons.ts
@@ -9,7 +9,7 @@ Then("I add a new location called {string}", async ({ page }, location: string) 
   await clickButton(page, "Add another location");
   await expect(page.locator('[data-text="Additional location"]')).toBeVisible();
   await typeInto(scopeRoot(page, "Additional location"), "Location name", location);
-  await expect(page.locator(`[data-text="${location}"]`)).toBeVisible();
+  await expect(page.locator(`[data-text="${cssAttrValue(location)}"]`)).toBeVisible();
 });
 
 Then("I add a new contact called {string}", async ({ page }, contactName: string) => {
@@ -19,7 +19,7 @@ Then("I add a new contact called {string}", async ({ page }, contactName: string
   const [firstName, ...lastName] = contactName.split(" ");
   await typeInto(scopeRoot(page, "Additional contact"), "First name", firstName);
   // The section title becomes "<first name> " (with trailing space) once typed.
-  await expect(page.locator(`[data-text="${firstName} "]`)).toBeVisible();
+  await expect(page.locator(`[data-text="${cssAttrValue(`${firstName} `)}"]`)).toBeVisible();
   await typeInto(scopeRoot(page, `${firstName} `), "Last name", lastName.join(" "));
 });
 
