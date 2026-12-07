@@ -319,4 +319,27 @@ describe("Text Input Component", () => {
     expect(wrapper.emitted("error")).toBeTruthy();
     expect(wrapper.emitted("error")![0][0]).toStrictEqual(objectError);
   });
+
+  it("revalidates local rules when external errorMessage is cleared", async () => {
+    const wrapper = mount(TextInputComponent, {
+      props: {
+        id,
+        label: "TestField",
+        placeholder: "",
+        modelValue: "",
+        validations,
+        enabled: true,
+        errorMessage: "This value is already in use",
+      },
+      directives: {
+        masked: () => {},
+      },
+    });
+
+    await wrapper.setProps({ errorMessage: "" });
+
+    expect(wrapper.emitted("error")).toBeTruthy();
+    expect(wrapper.emitted("error")!.at(-1)![0]).toBe("Field is required");
+    expect(wrapper.find("[slot='invalid-text']").text()).toContain("Field is required");
+  });
 });

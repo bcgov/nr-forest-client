@@ -659,4 +659,22 @@ describe("Auto Complete Input Component", () => {
 
     expect(wrapper.find("[slot='helper-text']").text()).toContain("Custom tip text");
   });
+
+  it("revalidates local rules when external errorMessage is cleared", async () => {
+    const wrapper = mount(AutoCompleteInputComponent, {
+      props: {
+        id,
+        modelValue: "",
+        contents,
+        validations: [(value: any) => (value ? "" : "Field is required")],
+        label: id,
+        errorMessage: "This value is already in use",
+      },
+    });
+
+    await wrapper.setProps({ errorMessage: "" });
+
+    expect(wrapper.emitted("error")).toBeTruthy();
+    expect(wrapper.emitted("error")!.at(-1)![0]).toBe("Field is required");
+  });
 });

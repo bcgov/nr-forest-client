@@ -78,7 +78,13 @@ const setError = (errorObject: string | ValidationMessageType | undefined) => {
 
 watch(
   () => props.errorMessage,
-  () => setError(props.errorMessage)
+  () => {
+    if (props.errorMessage) {
+      setError(props.errorMessage);
+    } else {
+      validateInput(selectedValue.value);
+    }
+  }
 );
 
 //We set it as a separated ref due to props not being updatable
