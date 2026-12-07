@@ -576,3 +576,6 @@ frontend/reports/
 
 **docker-compose.override.yml
 graphify-out
+.github/agents/checkstyle-violations.agent.md
+.github/agents/code-review.agent.md
+.github/agents/review-reviewers-comments.agent.md
