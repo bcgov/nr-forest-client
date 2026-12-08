@@ -28,6 +28,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.data.util.Pair;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
@@ -116,8 +117,17 @@ public class ClientLegacyService {
    * provided client number. Optionally, a list of groups can be specified to refine the search
    * criteria. If a matching record is found, it is returned as a {@link ForestClientDetailsDto}.
    *
+   * <p>An unknown client number is answered by legacy with 404 and a plain-text body, and
+   * {@code exchangeToMono} bypasses the default status handlers, so that body would be fed to the
+   * JSON decoder and fail with a {@code DecodingException} that no caller arm recognises. That is
+   * the actual source of the 500 "An unexpected error occurred" on
+   * {@code GET /api/clients/{clientNumber}/good-standing}: the request never reaches BC Registry.
+   * A 404 now completes empty, which every caller already handles via {@code switchIfEmpty} or
+   * {@code defaultIfEmpty}.
+   *
    * @param clientNumber the client number to search for
-   * @return a {@link Mono} emitting the {@link ForestClientDetailsDto} if the client is found
+   * @return a {@link Mono} emitting the {@link ForestClientDetailsDto} if the client is found, or
+   *         completing empty when legacy has no such client
    */
   public Mono<ForestClientDetailsDto> searchByClientNumber(String clientNumber) {
     log.info("Searching for client number {} in legacy", clientNumber);
@@ -126,13 +136,22 @@ public class ClientLegacyService {
         legacyApi
             .get()
             .uri("/api/search/clientNumber/{clientNumber}", clientNumber)
-            .exchangeToMono(response -> response.bodyToMono(ForestClientDetailsDto.class))
+            .exchangeToMono(response -> {
+              if (response.statusCode().isSameCodeAs(HttpStatusCode.valueOf(404))) {
+                log.info("No legacy data for client number {}", clientNumber);
+                return response.releaseBody().then(Mono.empty());
+              }
+              return response.bodyToMono(ForestClientDetailsDto.class);
+            })
             .name(REQUEST_LEGACY)
             .tag("kind", "clientNumberSearch")
             .doOnNext(
                 dto -> log.info(
                     "Found Legacy data for in legacy with client number {}",
-                    dto.client().clientNumber())
+                    Optional.ofNullable(dto.client())
+                        .map(client -> client.clientNumber())
+                        .orElse("<missing client block>")
+                )
             );
   }
 

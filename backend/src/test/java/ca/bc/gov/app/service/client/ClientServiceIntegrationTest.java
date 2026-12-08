@@ -13,6 +13,7 @@ import ca.bc.gov.app.dto.legacy.ForestClientContactDetailsDto;
 import ca.bc.gov.app.dto.legacy.ForestClientDetailsDto;
 import ca.bc.gov.app.dto.legacy.ForestClientInformationDto;
 import ca.bc.gov.app.dto.legacy.ForestClientLocationDetailsDto;
+import ca.bc.gov.app.exception.InvalidAccessTokenException;
 import ca.bc.gov.app.exception.UnexpectedErrorException;
 import ca.bc.gov.app.extensions.AbstractTestContainerIntegrationTest;
 import ca.bc.gov.app.service.bcregistry.BcRegistryService;
@@ -26,6 +27,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.codec.DecodingException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -312,6 +314,76 @@ class ClientServiceIntegrationTest extends AbstractTestContainerIntegrationTest 
 
     Mockito.when(bcRegistryService.getGoodStanding("B" + corpRegnNmbr))
         .thenReturn(Mono.error(new UnexpectedErrorException(500, "BC Registries is down")));
+
+    service.getGoodStandingIndicator(clientNumber)
+        .as(StepVerifier::create)
+        .expectNext(StringUtils.EMPTY)
+        .verifyComplete();
+  }
+
+  @Test
+  @DisplayName("Should return empty value when legacy has no such client number")
+  void shouldReturnEmptyWhenLegacyClientIsUnknown() {
+    String clientNumber = "X7691778";
+
+    // What ClientLegacyService now does for a legacy 404: completes empty instead of erroring.
+    Mockito.when(legacyService.searchByClientNumber(clientNumber))
+        .thenReturn(Mono.empty());
+
+    service.getGoodStandingIndicator(clientNumber)
+        .as(StepVerifier::create)
+        .expectNext(StringUtils.EMPTY)
+        .verifyComplete();
+
+    Mockito.verifyNoInteractions(bcRegistryService);
+  }
+
+  @Test
+  @DisplayName("Should return empty value when the legacy payload has no client block")
+  void shouldReturnEmptyWhenLegacyPayloadHasNoClient() {
+    String clientNumber = "O5459111";
+
+    // A 200 whose body decodes without a client object used to NPE inside the filter predicate and
+    // escape both onErrorResume arms as the generic 500.
+    Mockito.when(legacyService.searchByClientNumber(clientNumber))
+        .thenReturn(Mono.just(new ForestClientDetailsDto(null, null, null, null, Map.of())));
+
+    service.getGoodStandingIndicator(clientNumber)
+        .as(StepVerifier::create)
+        .expectNext(StringUtils.EMPTY)
+        .verifyComplete();
+
+    Mockito.verifyNoInteractions(bcRegistryService);
+  }
+
+  @Test
+  @DisplayName("Should propagate 401 when the registry token is invalid")
+  void shouldPropagateInvalidAccessToken() {
+    String clientNumber = "00123460";
+    String corpRegnNmbr = "C00123460";
+
+    Mockito.when(legacyService.searchByClientNumber(clientNumber))
+        .thenReturn(Mono.just(buildClientForGoodStanding(clientNumber, corpRegnNmbr, "B")));
+
+    Mockito.when(bcRegistryService.getGoodStanding("B" + corpRegnNmbr))
+        .thenReturn(Mono.error(new InvalidAccessTokenException()));
+
+    service.getGoodStandingIndicator(clientNumber)
+        .as(StepVerifier::create)
+        .expectError(InvalidAccessTokenException.class)
+        .verify();
+  }
+
+  @Test
+  @DisplayName("Should return empty value when a legacy call fails with an unmodelled error")
+  void shouldReturnEmptyWhenLegacyFailsWithUnmodelledError() {
+    String clientNumber = "00123459";
+
+    // Regression for the live 500: before the ClientLegacyService 404 fix, a plain-text "no value
+    // found" body produced this DecodingException, which matched neither typed arm.
+    Mockito.when(legacyService.searchByClientNumber(clientNumber))
+        .thenReturn(Mono.error(new DecodingException(
+            "Unexpected character 'N' at line 1, column 2 of the legacy response")));
 
     service.getGoodStandingIndicator(clientNumber)
         .as(StepVerifier::create)

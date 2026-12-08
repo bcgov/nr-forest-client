@@ -174,11 +174,27 @@ public class ClientService {
     return bcRegistryService.requestDocumentData(registrationNumber);
   }
 
+  /**
+   * Retrieves BC Registry's good-standing indicator for a forest client number.
+   *
+   * <p>Good standing is advisory, so every failure except an invalid access token degrades to the
+   * empty string rather than a 5xx: the legacy lookup completes empty for an unknown number, the
+   * result is null-guarded for payloads without a {@code client} block, and residual transport or
+   * decoding failures are caught here. An {@link InvalidAccessTokenException} still propagates as
+   * 401 because it means "we were not allowed to ask", and the UI's session handling depends on
+   * that signal for every other endpoint too.
+   *
+   * <p>The public contract stays "Y", "N" or "" (unknown) for the summary panel.
+   *
+   * @param clientNumber the forest client number to look up
+   * @return a {@link Mono} emitting "Y", "N", or an empty string when the value is unknown
+   */
   public Mono<String> getGoodStandingIndicator(String clientNumber) {
     return legacyService
         .searchByClientNumber(clientNumber)
         .filter(dto ->
-            StringUtils.isNotBlank(dto.client().registryCompanyTypeCode())
+            dto.client() != null
+            && StringUtils.isNotBlank(dto.client().registryCompanyTypeCode())
             && StringUtils.isNotBlank(dto.client().corpRegnNmbr())
         )
         .flatMap(dto -> bcRegistryService.getGoodStanding(
@@ -191,6 +207,13 @@ public class ClientService {
           log.error("Unexpected error occurred while fetching data for client number: {}", 
               clientNumber, 
               error);
+          return Mono.just(StringUtils.EMPTY);
+        })
+        // Anything else (transport failures, undecodable legacy payloads) is still "unknown" to
+        // the summary panel and must not surface as the generic 500 the UI shows as a network
+        // problem.
+        .onErrorResume(error -> !(error instanceof InvalidAccessTokenException), error -> {
+          log.error("Could not determine good standing for client number: {}", clientNumber, error);
           return Mono.just(StringUtils.EMPTY);
         })
         .switchIfEmpty(Mono.just(StringUtils.EMPTY));

@@ -61,7 +61,9 @@ import io.netty.channel.ChannelOption;
 import io.netty.handler.timeout.ReadTimeoutHandler;
 import io.netty.handler.timeout.WriteTimeoutHandler;
 import java.time.Duration;
+import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.flywaydb.database.postgresql.TransactionalModel;
 import org.springframework.aot.hint.annotation.RegisterReflectionForBinding;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -158,6 +160,44 @@ import tools.jackson.databind.module.SimpleModule;
 })
 public class GlobalServiceConfiguration {
 
+  /** Matches a document fetch: .../businesses/{id}/documents/{key}, query already stripped. */
+  private static final Pattern DOCUMENT_GET_URI = Pattern.compile(".*/documents/[^/]+$");
+
+  /**
+   * Maps an outbound BC Registry URI onto a bounded metrics tag.
+   *
+   * <p>Reactor Netty hands this mapper the raw, fully expanded path rather than the URI template
+   * (probe against 1.4.0: {@code /registry-search/api/v1/businesses/FM0845360/documents/KEY-1}), so
+   * passing the input through would put every identifier and document key on Prometheus as its own
+   * time series. The constant {@code "bcregistry"} used earlier was the opposite failure: it merged
+   * the facet search with the document calls, so a single {@code response_time{method=GET}} series
+   * blended sub-second searches with multi-second document fetches. Matching on suffixes and shape
+   * keeps one series per call kind, which is what the timeout work needs to be readable.
+   *
+   * <p>The document-request check runs before the document-fetch pattern because
+   * {@code .../documents/requests} also matches that shape.
+   *
+   * @param rawUri the expanded request URI or path Netty is about to record
+   * @return one of {@code bcregistry:facet}, {@code bcregistry:docreq}, {@code bcregistry:docget}
+   *         or {@code bcregistry:other}
+   */
+  static String bcregistryUriTag(String rawUri) {
+    String path = StringUtils.substringBefore(rawUri, "?");
+    if (StringUtils.isBlank(path)) {
+      return "bcregistry:other";
+    }
+    if (path.endsWith("/search/businesses")) {
+      return "bcregistry:facet";
+    }
+    if (path.contains("/documents/requests")) {
+      return "bcregistry:docreq";
+    }
+    if (DOCUMENT_GET_URI.matcher(path).matches()) {
+      return "bcregistry:docget";
+    }
+    return "bcregistry:other";
+  }
+
   /**
    * Returns a configured instance of WebClient to communicate with the CHES API based on the
    * provided configuration.
@@ -210,16 +250,35 @@ public class GlobalServiceConfiguration {
       WebClient.Builder webClientBuilder
   ) {
 
-    ConnectionProvider connectionProvider =
-        ConnectionProvider.builder("bcRegistryApiPool").metrics(true).build();
+    ConnectionProvider connectionProvider = ConnectionProvider
+        .builder("bcRegistryApiPool")
+        .metrics(true)
+        // A bare provider defaults to max(cores,8)*2 connections (16 on this build box, 96 on the
+        // 48-core node) plus a 45s pending-acquire timeout, both read from reactor-netty 1.4.0's
+        // ConnectionProvider defaults. The ceiling is pinned so pool size stops drifting with the
+        // node's core count, and acquire waits are cut to 3 seconds: an exhausted pool fails as the
+        // same 502 a dead upstream does, but 42s sooner, and not as a stall responseTimeout cannot
+        // see because it happens before any request is written.
+        .maxConnections(32)
+        .pendingAcquireTimeout(Duration.ofSeconds(3))
+        .pendingAcquireMaxCount(64)
+        .maxIdleTime(Duration.ofSeconds(30))
+        .maxLifeTime(Duration.ofMinutes(5))
+        .evictInBackground(Duration.ofSeconds(30))
+        .build();
 
     HttpClient httpClient = HttpClient.create(connectionProvider)
         .responseTimeout(Duration.ofMinutes(2))
         .doOnConnected(conn -> conn
             .addHandlerLast(new ReadTimeoutHandler(120))
             .addHandlerLast(new WriteTimeoutHandler(120)))
-        .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, (int) Duration.ofMinutes(2).toMillis())
-        .metrics(true, uri -> "bcregistry");
+        // Connect timeout is NOT the read timeout: the 2 minute response budget above is what the
+        // wizard search legitimately needs, but a socket that cannot even be established must fail
+        // in seconds. With CONNECT_TIMEOUT_MILLIS left at 2 minutes the pool waited out the OS
+        // SYN-retransmit budget (~60s observed: request_bcregistry{kind="facet"}
+        // error=WebClientRequestException avg=60,059ms) and the UI reported "registries down".
+        .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, (int) Duration.ofSeconds(10).toMillis())
+        .metrics(true, GlobalServiceConfiguration::bcregistryUriTag);
 
     return webClientBuilder
         .baseUrl(configuration.getBcregistry().getUri())
@@ -244,8 +303,19 @@ public class GlobalServiceConfiguration {
       ForestClientConfiguration configuration,
       WebClient.Builder webClientBuilder
   ) {
-    ConnectionProvider connectionProvider =
-        ConnectionProvider.builder("bcRegistryFastApiPool").metrics(true).build();
+    ConnectionProvider connectionProvider = ConnectionProvider
+        .builder("bcRegistryFastApiPool")
+        .metrics(true)
+        // Same reasoning as bcRegistryApiPool, tightened further: this pool serves the
+        // request-critical good-standing race, so a 2s acquire failure is the whole point of a
+        // "fast" client; the 45 second default would make it slower than the shared client it was
+        // built to escape.
+        .maxConnections(16)
+        .pendingAcquireTimeout(Duration.ofSeconds(2))
+        .maxIdleTime(Duration.ofSeconds(30))
+        .maxLifeTime(Duration.ofMinutes(5))
+        .evictInBackground(Duration.ofSeconds(30))
+        .build();
 
     HttpClient httpClient = HttpClient.create(connectionProvider)
         .responseTimeout(Duration.ofSeconds(5))
@@ -253,7 +323,7 @@ public class GlobalServiceConfiguration {
             .addHandlerLast(new ReadTimeoutHandler(5))
             .addHandlerLast(new WriteTimeoutHandler(5)))
         .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 5000)
-        .metrics(true, uri -> "bcregistry");
+        .metrics(true, GlobalServiceConfiguration::bcregistryUriTag);
 
     return webClientBuilder
         .baseUrl(configuration.getBcregistry().getUri())

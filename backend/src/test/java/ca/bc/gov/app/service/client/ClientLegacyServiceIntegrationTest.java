@@ -91,6 +91,28 @@ class ClientLegacyServiceIntegrationTest extends AbstractTestContainerIntegratio
 
   }
 
+  @Test
+  @DisplayName("should complete empty when legacy has no such client number")
+  void shouldCompleteEmptyWhenClientNumberIsUnknown() {
+    // Live legacy behaviour for an unknown number: 404 with a plain-text body. Because
+    // exchangeToMono bypasses the default status handlers, that body used to be handed to the JSON
+    // decoder and fail with a DecodingException, which no caller arm recognised and became the 500
+    // "An unexpected error occurred" on GET /api/clients/{clientNumber}/good-standing.
+    legacyStub
+        .stubFor(
+            get(urlPathEqualTo("/api/search/clientNumber/X7691778"))
+                .willReturn(aResponse()
+                    .withStatus(404)
+                    .withHeader("Content-Type", "application/json")
+                    .withBody("No value found for Client with number: X7691778"))
+        );
+
+    service.searchByClientNumber("X7691778")
+        .as(StepVerifier::create)
+        .expectNextCount(0)
+        .verifyComplete();
+  }
+
   @ParameterizedTest
   @MethodSource("invalidValues")
   @DisplayName("searching legacy with invalid values")
