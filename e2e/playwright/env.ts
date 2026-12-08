@@ -7,6 +7,8 @@ export const baseURL =
   process.env.E2E_BASE_URL ??
   "http://localhost:3000";
 
+export const VIEWPORT = { width: 1600, height: 900 };
+
 export const requireValue = (value: string | undefined, name: string): string => {
   if (!value) throw new Error(`${name} is not configured.`);
   return value;

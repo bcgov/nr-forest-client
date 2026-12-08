@@ -23,9 +23,10 @@ permissions: {}
 jobs:
   playwright-run:
     name: "User flow test"
+    concurrency:
+      group: idir-account
+      cancel-in-progress: false
     permissions:
-      contents: read
-      checks: write
       pull-requests: write
     runs-on: ubuntu-26.04
     timeout-minutes: 75
@@ -38,6 +39,30 @@ jobs:
         name: Start node
         with:
           node-version: 26
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('e2e/package-lock.json') }}
+          restore-keys: |
+            ms-playwright-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('e2e/package-lock.json') }}
+          restore-keys: |
+            ms-playwright-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Install e2e dependencies
+        working-directory: e2e
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Install Playwright Chromium
+        working-directory: e2e
+        run: npx playwright install --with-deps chromium
 
       # No cluster credentials needed: the backend root /health aggregates
       # LegacyApiHealthIndicator, which probes the in-cluster legacy /health — so one
@@ -70,22 +95,6 @@ jobs:
           echo "::error::Backend/legacy health did not reach UP twice in a row (last: ${status:-none}, url: ${HEALTH})"
           exit 1
 
-      - name: Cache Playwright browsers
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: ms-playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('e2e/package-lock.json') }}
-          restore-keys: |
-            ms-playwright-${{ runner.os }}-${{ runner.arch }}-
-
-      - name: Install e2e dependencies
-        working-directory: e2e
-        run: npm ci --ignore-scripts --no-audit --no-fund
-
-      - name: Install Playwright Chromium
-        working-directory: e2e
-        run: npx playwright install --with-deps chromium
-
       - name: Reporter unit tests
         working-directory: e2e
         run: npm run test:reporters
@@ -100,10 +109,8 @@ jobs:
           echo "::error::App not returning 200 after 30 attempts (last: HTTP ${code:-none}, url: https://${{ inputs.url }}/landing)"
           exit 1
 
-      - name: Run Playwright tests
-        working-directory: e2e
+      - name: Verify test credentials configured
         env:
-          BASE_URL: https://${{ inputs.url }}
           E2E_IDIR_USERNAME: ${{ secrets.E2E_IDIR_USERNAME }}
           E2E_IDIR_PASSWORD: ${{ secrets.E2E_IDIR_PASSWORD }}
           E2E_IDIR_TOTP_SECRET: ${{ secrets.E2E_IDIR_TOTP_SECRET }}
@@ -117,7 +124,39 @@ jobs:
           E2E_VIEWER_USERNAME: ${{ secrets.E2E_VIEWER_USERNAME }}
           E2E_VIEWER_PASSWORD: ${{ secrets.E2E_VIEWER_PASSWORD }}
           E2E_VIEWER_TOTP_SECRET: ${{ secrets.E2E_VIEWER_TOTP_SECRET }}
-        run: npx bddgen && npx playwright test --pass-with-no-tests
+        run: |
+          set -euo pipefail
+
+          for credential in E2E_IDIR_USERNAME E2E_IDIR_PASSWORD E2E_IDIR_TOTP_SECRET E2E_BCEID_USERNAME E2E_BCEID_PASSWORD E2E_BCSC_USERNAME E2E_BCSC_PASSWORD E2E_ADMIN_USERNAME E2E_ADMIN_PASSWORD E2E_ADMIN_TOTP_SECRET E2E_VIEWER_USERNAME E2E_VIEWER_PASSWORD E2E_VIEWER_TOTP_SECRET; do
+            if [ -n "${!credential:-}" ]; then
+              echo "${credential}: present"
+            else
+              echo "${credential}: missing"
+              exit 1
+            fi
+          done
+
+      - name: Run Playwright tests
+        working-directory: e2e
+        env:
+          BASE_URL: https://${{ inputs.url }}
+          CI: "true"
+          PW_MIN_LOAD_INTERVAL_MS: "1000"
+          PLAYWRIGHT_NO_COPY_PROMPT: "1"
+          E2E_IDIR_USERNAME: ${{ secrets.E2E_IDIR_USERNAME }}
+          E2E_IDIR_PASSWORD: ${{ secrets.E2E_IDIR_PASSWORD }}
+          E2E_IDIR_TOTP_SECRET: ${{ secrets.E2E_IDIR_TOTP_SECRET }}
+          E2E_BCEID_USERNAME: ${{ secrets.E2E_BCEID_USERNAME }}
+          E2E_BCEID_PASSWORD: ${{ secrets.E2E_BCEID_PASSWORD }}
+          E2E_BCSC_USERNAME: ${{ secrets.E2E_BCSC_USERNAME }}
+          E2E_BCSC_PASSWORD: ${{ secrets.E2E_BCSC_PASSWORD }}
+          E2E_ADMIN_USERNAME: ${{ secrets.E2E_ADMIN_USERNAME }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          E2E_ADMIN_TOTP_SECRET: ${{ secrets.E2E_ADMIN_TOTP_SECRET }}
+          E2E_VIEWER_USERNAME: ${{ secrets.E2E_VIEWER_USERNAME }}
+          E2E_VIEWER_PASSWORD: ${{ secrets.E2E_VIEWER_PASSWORD }}
+          E2E_VIEWER_TOTP_SECRET: ${{ secrets.E2E_VIEWER_TOTP_SECRET }}
+        run: npm run pw:test
 
       - name: Append quality summary
         if: always()

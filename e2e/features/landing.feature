@@ -2,12 +2,6 @@ Feature: Check application login
 
   This validate the possibility of login with any kind of provider
 
-  # Cypress ran with VITE_FEATURE_FLAGS={} (test:e2e); the dev .env enables the dev
-  # login buttons, so the flags are pinned off here.
-  Background:
-    Given feature flags are set to:
-      | flag | value |
-
   Scenario: Try to log with BCeID
     Given I visit "/landing"
     Then I can read "Client Management System"

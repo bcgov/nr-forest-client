@@ -8,7 +8,9 @@
   },
   "scripts": {
     "bddgen": "bddgen",
+    "prepw:test": "bddgen",
     "pw:test": "bddgen && playwright test --pass-with-no-tests",
+    "prepw:ui": "bddgen",
     "pw:ui": "bddgen && playwright test --ui",
     "pw:report": "playwright show-report",
     "pw:typecheck": "tsc --noEmit -p tsconfig.json",

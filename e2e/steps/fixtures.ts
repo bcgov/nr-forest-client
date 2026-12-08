@@ -3,13 +3,16 @@ import { devices } from "@playwright/test";
 import { test as base, createBdd } from "playwright-bdd";
 
 import { baseURL } from "../playwright/env.ts";
-import { ENDED_FLAG } from "../playwright/auth/mock-session.ts";
 import { connectionBudget, isLocalBaseUrl } from "../playwright/helpers/connection-budget.ts";
 
 /**
- * Per-scenario context shared by step definitions.
- * `idir` mirrors the module-level flag of the Cypress cucumber steps
- * (true unless the scenario is tagged @loginAsBCeID / @loginAsBCSC).
+ * Step-definition registry. `Given/When/Then/Before/After` come from createBdd;
+ * everything below is fixture infrastructure, not mocking:
+ * - `ctx`: per-scenario flags (idir mirrors the Cypress-era provider flag).
+ * - `sharedContexts` + `context`: on deployed routes, browser contexts are
+ *   reused per worker/kind (a fresh context bursts ~40+ TCP connections and the
+ *   route rate-limits per client IP); pages stay isolated per scenario.
+ * - `diagnostics`: auto-attaches console/page/HTTP-error evidence on failure.
  */
 export interface ScenarioContext {
   idir: boolean;
@@ -56,7 +59,7 @@ export const test = base.extend<{ ctx: ScenarioContext; diagnostics: void }, Sha
   sharedContexts: [
     async ({ browser }, use) => {
       if (isLocalBaseUrl) {
-        // Local mocked runs keep Playwright's default per-test context isolation.
+        // Local runs keep Playwright's default per-test context isolation.
         await use({
           async get() {
             throw new Error("sharedContexts unused on localhost");
@@ -93,20 +96,15 @@ export const test = base.extend<{ ctx: ScenarioContext; diagnostics: void }, Sha
           });
           if (kind === "anonymous") {
             // Anonymous contexts live for the whole worker, so the clear must run
-            // on EVERY document, not once per context (EGM F-17/V-15). The mock
-            // session's ENDED flag survives the wipe deliberately: endMockSession
-            // relies on it to suppress re-seeding after reload - clearing it would
-            // resurrect the mock user and break "I should be logged out".
-            await context.addInitScript((endedKey) => {
+            // on EVERY document, not once per context (EGM F-17/V-15).
+            await context.addInitScript(() => {
               try {
                 window.localStorage.clear();
-                const ended = window.sessionStorage.getItem(endedKey);
                 window.sessionStorage.clear();
-                if (ended !== null) window.sessionStorage.setItem(endedKey, ended);
               } catch {
                 // Storage unavailable on opaque origins.
               }
-            }, ENDED_FLAG);
+            });
           }
           contexts.set(kind, context);
           return context;
@@ -152,8 +150,7 @@ export const test = base.extend<{ ctx: ScenarioContext; diagnostics: void }, Sha
     await use({ idir: !external });
   },
   // Adapted from nr-waste-plus diagnostics.fixture.ts: capture console/page/http
-  // issues, attach on failure. Do not fail solely on pageerror to keep mocked
-  // flows stable.
+  // issues, attach on failure. Never fails a test by itself.
   diagnostics: [
     async ({ page }, use, testInfo) => {
       const data: Diagnostics = { console: [], pageErrors: [], httpErrors: [] };
