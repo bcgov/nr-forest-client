@@ -26,6 +26,11 @@ Then("I cannot see {string}", async ({ page }, text: string) => {
 });
 
 Then("I wait for the text {string} to appear", async ({ page }, text: string) => {
+  // The BC Registries success text and its degraded state are mutually
+  // exclusive (BcRegisteredClientInformationWizardStep.vue:416-427 vs :465-475).
+  // Fail on the explicit degraded signal rather than waiting for text the app
+  // has already reported it cannot render.
+  await expect(page.locator("#bcRegistryDownNotification")).toHaveCount(0);
   await expect(page.getByText(textMatcher(text)).first()).toBeVisible({ timeout: 30_000 });
 });
 

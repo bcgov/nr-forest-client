@@ -205,11 +205,19 @@ const clickVisibleComboItem = async (
     // Fast-fail on upstream outage instead of burning the full wait, and keep
     // the wait itself inside the scenario budget (EGM F-09/V-16; a 60 s wait
     // inside a 30 s test timeout only "works" thanks to CI retries).
-    const notice = host
+    // The vendor outage has two renderings: the global actionable notification
+    // (ErrorNotificationGroupingComponent "Something went wrong") and the
+    // step-local inline notification "BC Registries is down"
+    // (BcRegisteredClientInformationWizardStep.vue#bcRegistryDownNotification).
+    // Matching only the former reports "neither a suggestion nor an error
+    // notification" while the app is displaying the latter.
+    const actionableNotice = host
       .page()
       .locator("cds-actionable-notification")
       .filter({ hasText: /something went wrong|network|error/i })
       .first();
+    const registryDownNotice = host.page().locator("cds-inline-notification#bcRegistryDownNotification");
+    const notice = actionableNotice.or(registryDownNotice).first();
     const outcome = await Promise.race([
       item.waitFor({ state: "visible", timeout: 20_000 }).then(() => "item" as const).catch(() => "none" as const),
       notice.waitFor({ state: "visible", timeout: 20_000 }).then(() => "notice" as const).catch(() => "none" as const),
