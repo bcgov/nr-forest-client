@@ -16,9 +16,9 @@ Feature: BceID User Tests
     And I skip this scenario when a known BCeID data blocker is present
     And I fill the form as follows
       | Field name | Value                     | Type   |      
-      | Year       | 1990                      | text   |
-      | Month      | 01                        | text   |
-      | Day        | 01                        | text   |
+      | Date of birth year  | 1990                      | text   |
+      | Date of birth month | 01                        | text   |
+      | Date of birth day   | 01                        | text   |
     Then I click on next    
     And I click on next
     And I type "2255522552" into the "Phone number" form input

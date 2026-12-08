@@ -11,9 +11,9 @@ Feature: Staff Screens
       | Field name | Value                     | Type   |
       | First name | James                     | text   |
       | Last name  | Baxter                    | text   |
-      | Year       | 1990                      | text   |
-      | Month      | 01                        | text   |
-      | Day        | 01                        | text   |
+      | Date of birth year  | 1990                      | text   |
+      | Date of birth month | 01                        | text   |
+      | Date of birth day   | 01                        | text   |
       | ID type    | Canadian driver's licence | select |
       | ID number  | 4417845                   | text   |
     Then I click on next
@@ -77,9 +77,9 @@ Feature: Staff Screens
       | Field name | Value                     | Type   |
       | First name | James                     | text   |
       | Last name  | Baxter                    | text   |
-      | Year       | 1959                      | text   |
-      | Month      | 05                        | text   |
-      | Day        | 18                        | text   |
+      | Date of birth year  | 1959                      | text   |
+      | Date of birth month | 05                        | text   |
+      | Date of birth day   | 18                        | text   |
       | ID type    | Canadian driver's licence | select |
       | ID number  | 1234567                   | text   |
     Then I click on next
