@@ -73,6 +73,7 @@ import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.web.reactive.function.client.ExchangeFilterFunctions;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.netty.http.client.HttpClient;
+import reactor.netty.resources.ConnectionProvider;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -209,12 +210,16 @@ public class GlobalServiceConfiguration {
       WebClient.Builder webClientBuilder
   ) {
 
-    HttpClient httpClient = HttpClient.create()
+    ConnectionProvider connectionProvider =
+        ConnectionProvider.builder("bcRegistryApiPool").metrics(true).build();
+
+    HttpClient httpClient = HttpClient.create(connectionProvider)
         .responseTimeout(Duration.ofMinutes(2))
         .doOnConnected(conn -> conn
             .addHandlerLast(new ReadTimeoutHandler(120))
             .addHandlerLast(new WriteTimeoutHandler(120)))
-        .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, (int) Duration.ofMinutes(2).toMillis());
+        .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, (int) Duration.ofMinutes(2).toMillis())
+        .metrics(true, uri -> "bcregistry");
 
     return webClientBuilder
         .baseUrl(configuration.getBcregistry().getUri())
@@ -239,12 +244,16 @@ public class GlobalServiceConfiguration {
       ForestClientConfiguration configuration,
       WebClient.Builder webClientBuilder
   ) {
-    HttpClient httpClient = HttpClient.create()
+    ConnectionProvider connectionProvider =
+        ConnectionProvider.builder("bcRegistryFastApiPool").metrics(true).build();
+
+    HttpClient httpClient = HttpClient.create(connectionProvider)
         .responseTimeout(Duration.ofSeconds(5))
         .doOnConnected(conn -> conn
             .addHandlerLast(new ReadTimeoutHandler(5))
             .addHandlerLast(new WriteTimeoutHandler(5)))
-        .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 5000);
+        .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 5000)
+        .metrics(true, uri -> "bcregistry");
 
     return webClientBuilder
         .baseUrl(configuration.getBcregistry().getUri())

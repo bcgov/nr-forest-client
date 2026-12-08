@@ -90,6 +90,8 @@ public class BcRegistryService {
       String name,
       String identifier
   ) {
+    String clientName = client == bcRegistryApi ? "bcRegistryApi" : "bcRegistryFastApi";
+    long startNanos = System.nanoTime();
     log.info("Searching BC Registry for {}", Objects.toString(name, identifier));
     return
         client
@@ -135,6 +137,12 @@ public class BcRegistryService {
                         )))
             )
             .bodyToMono(String.class)
+            .doFinally(signal -> log.info(
+                "BC Registry facet call done client={} lookup={} signal={} elapsedMs={}",
+                clientName,
+                Objects.toString(name, identifier),
+                signal,
+                (System.nanoTime() - startNanos) / 1_000_000))
             .name(ApplicationConstant.REQUEST_BCREGISTRY)
             .tag("kind", "facet")
             .tap(Micrometer.observation(registry))
@@ -206,6 +214,8 @@ public class BcRegistryService {
   }
 
   private Flux<BcRegistryDocumentDto> requestDocumentData(WebClient client, String value) {
+    String clientName = client == bcRegistryApi ? "bcRegistryApi" : "bcRegistryFastApi";
+    long startNanos = System.nanoTime();
     log.info("Requesting document for {}", value);
     return
         client
@@ -255,6 +265,12 @@ public class BcRegistryService {
                         )))
             )
             .bodyToMono(BcRegistryDocumentRequestResponseDto.class)
+            .doFinally(signal -> log.info(
+                "BC Registry document-request done client={} id={} signal={} elapsedMs={}",
+                clientName,
+                value,
+                signal,
+                (System.nanoTime() - startNanos) / 1_000_000))
             .name(ApplicationConstant.REQUEST_BCREGISTRY)
             .tag("kind", "docreq")
             .tap(Micrometer.observation(registry))
@@ -273,6 +289,8 @@ public class BcRegistryService {
       String identifier,
       String documentKey
   ) {
+    String clientName = client == bcRegistryApi ? "bcRegistryApi" : "bcRegistryFastApi";
+    long startNanos = System.nanoTime();
     log.info("Requesting document details for {}", identifier);
     return
         client
@@ -296,6 +314,12 @@ public class BcRegistryService {
                 exception -> Mono.error(new InvalidAccessTokenException())
             )
             .bodyToMono(String.class)
+            .doFinally(signal -> log.info(
+                "BC Registry document-get done client={} id={} signal={} elapsedMs={}",
+                clientName,
+                identifier,
+                signal,
+                (System.nanoTime() - startNanos) / 1_000_000))
             .name(ApplicationConstant.REQUEST_BCREGISTRY)
             .tag("kind", "docget")
             .tap(Micrometer.observation(registry))

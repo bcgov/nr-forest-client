@@ -178,7 +178,21 @@ public class GlobalErrorController extends AbstractErrorWebExceptionHandler {
     // it has no HTTP status of its own, but it should still be surfaced as a Bad Gateway
     // rather than falling through as an unqualified Internal Server Error.
     if (exception instanceof WebClientRequestException wcre) {
-      log.error("Upstream request failed: {}", wcre.getMessage());
+      log.error("Upstream request failed: {} uri={}", wcre.getMessage(), wcre.getUri());
+      // The cause chain identifies where the failure happened: UnknownHostException (DNS),
+      // ConnectTimeoutException/AnnotatedConnectException (TCP, message carries the resolved
+      // address), SSLException (TLS handshake), or ReadTimeoutException (server response stall).
+      for (
+          Throwable cause = wcre.getCause();
+          cause != null;
+          cause = cause.getCause()
+      ) {
+        log.error(
+            "Upstream failure cause {} - {}",
+            cause.getClass().getName(),
+            cause.getMessage()
+        );
+      }
       errorMessage = GENERIC_UPSTREAM_MESSAGE;
       errorStatus = HttpStatus.BAD_GATEWAY;
     }
