@@ -47,11 +47,15 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   // Deployed routes are rate-limited per client IP (Silver OpenShift: 75 new TCP
   // connections / 150 HTTP requests per 3 s). A fresh context burst is ~40+
-  // connections, so non-local runs must be serial with connection-budget gaps.
+  // connections, so deployed spacing is 5.5 s per worker (connection-budget.ts):
+  // 2 workers then draw ~40/5.5 ≈ 22 conns/3 s each (~44 combined), leaving
+  // headroom for route.fetch direct connections and retry bursts. The former
+  // 1-worker × 3.5 s layout already drew ~34 conns/3 s; doubling workers on that
+  // gap (~69 conns/3 s) left no headroom and produced ECONNREFUSED bursts in CI.
   fullyParallel: isLocalBaseUrl,
-  workers: isLocalBaseUrl ? undefined : 1,
+  workers: isLocalBaseUrl ? undefined : 2,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
+  retries: process.env.CI ? 1 : 0,
   reporter: [
     ["html", { open: "never" }],
     ["github"],

@@ -44,12 +44,12 @@ function fakeClock(t, now) {
   t.after(() => mock.timers.reset());
 }
 
-test("resolveMinIntervalMs defaults to 0 for localhost and 3500 for deployed", () => {
+test("resolveMinIntervalMs defaults to 0 for localhost and 5500 for deployed", () => {
   assert.equal(resolveMinIntervalMs(undefined, true), 0);
-  assert.equal(resolveMinIntervalMs(undefined, false), 3_500);
+  assert.equal(resolveMinIntervalMs(undefined, false), 5_500);
   assert.equal(resolveMinIntervalMs("0", false), 0);
   assert.equal(resolveMinIntervalMs("500", true), 500);
-  assert.equal(resolveMinIntervalMs("-1", false), 3_500);
+  assert.equal(resolveMinIntervalMs("-1", false), 5_500);
 });
 
 test("the first page load is immediate", async (t) => {
@@ -98,4 +98,33 @@ test("interval 0 disables waiting", async (t) => {
   mock.timers.setTime(1_100);
   await budget.beforePageLoad();
   assert.equal(Date.now(), 1_100);
+});
+
+test("a direct fetch waits a short gap after the last slot, not the full interval", async (t) => {
+  fakeClock(t, 1_000);
+  const budget = new ConnectionBudget(5_500);
+  await budget.beforePageLoad();
+
+  mock.timers.setTime(1_200);
+  let resolved = false;
+  const pending = budget.beforeDirectFetch().then(() => {
+    resolved = true;
+  });
+
+  mock.timers.tick(1_299);
+  assert.equal(resolved, false);
+  mock.timers.tick(1);
+  await pending;
+
+  assert.equal(resolved, true);
+  assert.equal(Date.now(), 2_500);
+});
+
+test("a direct fetch after the short gap is immediate", async (t) => {
+  fakeClock(t, 1_000);
+  const budget = new ConnectionBudget(5_500);
+  await budget.beforePageLoad();
+  mock.timers.setTime(2_600);
+  await budget.beforeDirectFetch();
+  assert.equal(Date.now(), 2_600);
 });

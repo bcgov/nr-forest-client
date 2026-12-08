@@ -42,11 +42,14 @@ The Silver OpenShift route limits each client IP to 75 new TCP connections and
 
 Mitigations in this suite:
 
-- `workers: 1` and `fullyParallel: false` when `BASE_URL` is non-local (deployed).
+- `workers: 2` and `fullyParallel: false` when `BASE_URL` is non-local (deployed).
   Local mocked runs keep Playwright defaults for speed.
 - `playwright/helpers/connection-budget.ts` enforces a minimum gap before page
-  loads / fresh contexts on deployed targets. Default 3500 ms; override with
-  `PW_MIN_LOAD_INTERVAL_MS` (set `0` only on routes with raised limits).
+  loads / fresh contexts on deployed targets. Default 5500 ms (2 workers ×
+  ~40-conn bursts ≈ 44 new TCP connections / 3 s, under the router's 75/3 s
+  limit); override with `PW_MIN_LOAD_INTERVAL_MS` (set `0` only on routes with
+  raised limits). Direct `route.fetch()` calls take a shorter gap from the same
+  budget.
 - `globalSetup` pre-generates SSO session cache files once per configured
   provider (IDIR/BCeID/BCSC), sequentially, so scenarios restore sessions instead
   of doing repeated real IdP logins. Fallback fresh logins are serialized by a

@@ -11,18 +11,27 @@ export const resolveMinIntervalMs = (envValue: string | undefined, local: boolea
     const parsed = Number(envValue);
     if (Number.isFinite(parsed) && parsed >= 0) return parsed;
   }
-  return local ? 0 : 3_500;
+  return local ? 0 : 5_500;
 };
 
 /**
  * Minimum spacing between page loads / fresh contexts. Defaults to 0 on localhost
- * (mocked local runs stay fast) and 3500 ms on deployed routes. Override with
- * PW_MIN_LOAD_INTERVAL_MS (e.g. 0 for dev routes with raised limits).
+ * (mocked local runs stay fast) and 5500 ms on deployed routes: with 2 workers,
+ * ~40-connection context bursts spaced 5.5 s per worker keep the combined rate
+ * at ~44 new TCP connections / 3 s, under the router's 75/3 s limit. Override
+ * with PW_MIN_LOAD_INTERVAL_MS (e.g. 0 for dev routes with raised limits).
  */
 export const MIN_NEW_CONTEXT_INTERVAL_MS = resolveMinIntervalMs(
   process.env.PW_MIN_LOAD_INTERVAL_MS,
   isLocalBaseUrl,
 );
+
+/**
+ * Direct out-of-band fetches (route.fetch) are single connections, not asset
+ * bursts, so they wait a short gap after the last slot instead of the full
+ * context interval (capped by it).
+ */
+export const DIRECT_FETCH_SPACING_MS = 1_500;
 
 export class ConnectionBudget {
   private lastSlotAt: number | undefined;
@@ -42,8 +51,19 @@ export class ConnectionBudget {
     await this.takeSlot();
   }
 
-  private async takeSlot(): Promise<void> {
-    if (this.intervalMs <= 0) return;
+  /**
+   * Direct route.fetch() calls open their own TCP connection outside the
+   * browser pool and draw from the same per-IP budget as page loads, but a
+   * single fetch is not the ~40-connection asset burst: a short gap after the
+   * last slot keeps the combined rate under the router limit without
+   * serialising page loads behind the full context interval.
+   */
+  async beforeDirectFetch(): Promise<void> {
+    await this.takeSlot(Math.min(this.intervalMs, DIRECT_FETCH_SPACING_MS));
+  }
+
+  private async takeSlot(intervalMs = this.intervalMs): Promise<void> {
+    if (intervalMs <= 0) return;
     const now = Date.now();
     if (this.lastSlotAt !== undefined) {
       const remaining = this.intervalMs - (now - this.lastSlotAt);
@@ -76,7 +96,9 @@ const withNavigationRetry = async <T>(navigate: () => Promise<T>): Promise<T> =>
       const message = error instanceof Error ? error.message : String(error);
       if (!TRANSIENT_NAVIGATION.test(message)) throw error;
       if (attempt < maxAttempts - 1) {
-        await new Promise<void>((resolve) => setTimeout(resolve, 15_000 * (attempt + 1)));
+        // Backoff 5 s -> 10 s: clears a router/Entra hiccup without burning the
+        // scenario budget the way the former 15 s/30 s waits did.
+        await new Promise<void>((resolve) => setTimeout(resolve, 5_000 * (attempt + 1)));
       }
     }
   }

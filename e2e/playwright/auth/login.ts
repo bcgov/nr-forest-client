@@ -1,4 +1,11 @@
-import { expect, test, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type ConsoleMessage,
+  type Page,
+  type Request,
+  type Response,
+} from "@playwright/test";
 
 import { budgetedPageGoto } from "../helpers/connection-budget.ts";
 import { fillSecret } from "./secrets";
@@ -23,6 +30,11 @@ const MFA_FAILED_MESSAGE =
   "Entra could not verify the IDIR account: no verification-code control was offered at the MFA step.";
 const MFA_STUCK_MESSAGE =
   "Entra MFA stage not recognised within 30 s: no verification-code field, alternate-method control, rejection or app redirect appeared.";
+
+/** Cool-down before the single whole-sign-in retry. Entra throttle windows
+ *  favour spacing over immediate re-attempts; bounded to stay well under the
+ *  scenario budget. */
+const MFA_RETRY_COOLDOWN_MS = 15_000;
 
 class RetryableMfaError extends Error {
   constructor(message = MFA_FAILED_MESSAGE) {
@@ -68,6 +80,84 @@ const warn = (message: string): void => {
     return;
   }
   console.warn(`[auth] ${message}`);
+};
+
+/**
+ * Page-level listeners scoped to one real-SSO login flow: console errors,
+ * failed/pending request URLs and the SSO-host responses seen. CI keeps
+ * trace/screenshot/video off (public repo - request headers/tokens and typed
+ * MFA codes), so a stall must carry its diagnostics in the log itself.
+ * Input values are never captured.
+ */
+const attachLoginFlowEvidence = (page: Page) => {
+  const consoleErrors: string[] = [];
+  const failedRequests: string[] = [];
+  const pendingRequests = new Set<string>();
+  const ssoResponses: string[] = [];
+
+  const onConsole = (message: ConsoleMessage): void => {
+    if (message.type() === "error" && consoleErrors.length < 10) {
+      consoleErrors.push(message.text().slice(0, 200));
+    }
+  };
+  const onRequest = (request: Request): void => {
+    pendingRequests.add(request.url());
+  };
+  const onResponse = (response: Response): void => {
+    pendingRequests.delete(response.request().url());
+    if (ssoResponses.length < 10 && SSO_URL.test(response.url())) {
+      ssoResponses.push(`${response.status()} ${response.url()}`);
+    }
+  };
+  const onRequestFailed = (request: Request): void => {
+    pendingRequests.delete(request.url());
+    if (failedRequests.length < 10) {
+      failedRequests.push(`${request.failure()?.errorText ?? "failed"} ${request.url()}`);
+    }
+  };
+
+  page.on("console", onConsole);
+  page.on("request", onRequest);
+  page.on("response", onResponse);
+  page.on("requestfailed", onRequestFailed);
+
+  return {
+    consoleErrors,
+    failedRequests,
+    pendingRequests,
+    ssoResponses,
+    detach: (): void => {
+      page.off("console", onConsole);
+      page.off("request", onRequest);
+      page.off("response", onResponse);
+      page.off("requestfailed", onRequestFailed);
+    },
+  };
+};
+
+type LoginFlowEvidence = ReturnType<typeof attachLoginFlowEvidence>;
+
+/** Log-only stall evidence (no screenshots in CI; rendered text, never input values). */
+const reportLoginStall = async (page: Page, evidence: LoginFlowEvidence): Promise<void> => {
+  const loginFmtCount = await page.locator('input[name="loginfmt"]').count().catch(() => -1);
+  const title = await page.title().catch(() => "<unavailable>");
+  const bodyText = await page
+    .evaluate(() => document.body?.innerText.slice(0, 300) ?? "")
+    .catch(() => "<unavailable>");
+  const pending = [...evidence.pendingRequests].filter((url) => SSO_URL.test(url)).slice(0, 10);
+  warn(
+    [
+      "IDIR stall evidence (log-only; input values are never captured):",
+      `  url: ${page.url()}`,
+      `  loginfmt inputs in DOM: ${loginFmtCount}`,
+      `  title: ${title}`,
+      `  body text (first 300 chars): ${JSON.stringify(bodyText)}`,
+      `  console errors: ${evidence.consoleErrors.length ? evidence.consoleErrors.join(" | ") : "(none)"}`,
+      `  failed requests: ${evidence.failedRequests.length ? evidence.failedRequests.join(" | ") : "(none)"}`,
+      `  pending SSO requests: ${pending.length ? pending.join(" | ") : "(none)"}`,
+      `  SSO responses seen: ${evidence.ssoResponses.length ? evidence.ssoResponses.join(" | ") : "(none)"}`,
+    ].join("\n"),
+  );
 };
 
 const assertNoEntraError = async (page: Page): Promise<void> => {
@@ -212,6 +302,9 @@ export const loginIdir = async (
   { username, password, totpSecret }: LoginCredentials,
   landing = "/",
 ): Promise<void> => {
+  // Page-level stall diagnostics, scoped to this login flow only (detached at
+  // both exits below; page teardown covers anything they miss).
+  const loginFlowEvidence = attachLoginFlowEvidence(page);
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       await reached("landing page", async () => {
@@ -255,6 +348,7 @@ export const loginIdir = async (
         if (entry === "app") {
           warn("IDIR: Entra completed silently after the SSO hop - skipped credential entry.");
         } else if (entry === "none") {
+          await reportLoginStall(page, loginFlowEvidence);
           throw new LoginStalledError(
             `IDIR sign-in stalled: neither the Entra credential form nor the app redirect appeared (last url: ${page.url()}).`,
           );
@@ -288,14 +382,19 @@ export const loginIdir = async (
         await page.waitForURL((url) => STAFF_APP_PATH.test(url.pathname), { timeout: 60_000 });
         await expect(logoutControl(page).first()).toBeVisible({ timeout: 30_000 });
       });
+      loginFlowEvidence.detach();
       return;
     } catch (error) {
       if (error instanceof RetryableMfaError && attempt === 0) {
         warn(
           "IDIR sign-in hit a retryable Entra dead end (MFA or stalled interstitial); retrying whole sign-in once from landing.",
         );
+        // Entra throttle windows favour spacing over immediate re-attempts:
+        // one bounded cool-down before the single internal retry (attempt 0).
+        await new Promise<void>((resolve) => setTimeout(resolve, MFA_RETRY_COOLDOWN_MS));
         continue;
       }
+      loginFlowEvidence.detach();
       throw error;
     }
   }

@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import { connectionBudget } from "./connection-budget.ts";
+
 /**
  * Deployed-lane feature-flag injection via the params.js route rewrite.
  * The former Cypress-command ports (fillFormEntry/selectFormEntry/
@@ -28,6 +30,10 @@ export const setFeatureFlags = async (page: Page, flags: Record<string, boolean>
   const serialized = JSON.stringify(flags);
   await addToLocalStorage(page, "VITE_FEATURE_FLAGS", flags);
   await page.route("**/data/params.js", async (route) => {
+    // route.fetch() opens its own TCP connection outside the browser pool;
+    // pace it through the shared connection budget so the flag rewrite does
+    // not stack on the fresh-context burst (CI ECONNREFUSED on this fetch).
+    await connectionBudget.beforeDirectFetch();
     const response = await route.fetch();
     const body = await response.text();
     const rewrite = /window\.localStorage\.setItem\((["'`])VITE_FEATURE_FLAGS\1,\s*(['"`])[\s\S]*?\2\);?/;
