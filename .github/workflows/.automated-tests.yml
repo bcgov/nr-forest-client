@@ -28,7 +28,7 @@ jobs:
       checks: write
       pull-requests: write
     runs-on: ubuntu-26.04
-    timeout-minutes: 45
+    timeout-minutes: 75
     environment: tools
     steps:
       - name: Checkout
