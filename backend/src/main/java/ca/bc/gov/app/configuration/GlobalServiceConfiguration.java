@@ -228,6 +228,36 @@ public class GlobalServiceConfiguration {
   }
 
   /**
+   * Returns a short-timeout WebClient for fast BC Registry lookups on request critical paths.
+   *
+   * @param configuration The configuration for the ForestClient.
+   * @param webClientBuilder A builder used to create the client.
+   * @return A configured instance of WebClient with a five second bound.
+   */
+  @Bean
+  public WebClient bcRegistryFastApi(
+      ForestClientConfiguration configuration,
+      WebClient.Builder webClientBuilder
+  ) {
+    HttpClient httpClient = HttpClient.create()
+        .responseTimeout(Duration.ofSeconds(5))
+        .doOnConnected(conn -> conn
+            .addHandlerLast(new ReadTimeoutHandler(5))
+            .addHandlerLast(new WriteTimeoutHandler(5)))
+        .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 5000);
+
+    return webClientBuilder
+        .baseUrl(configuration.getBcregistry().getUri())
+        .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+        .defaultHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
+        .defaultHeader(HttpHeaders.ACCEPT_ENCODING, "identity")
+        .defaultHeader("x-apikey", configuration.getBcregistry().getApiKey())
+        .defaultHeader("Account-Id", configuration.getBcregistry().getAccountId())
+        .clientConnector(new ReactorClientHttpConnector(httpClient))
+        .build();
+  }
+
+  /**
    * Creates a WebClient instance for making HTTP requests to the Oracle Legacy API based on the
    * provided {@link ForestClientConfiguration}.
    *

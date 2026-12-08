@@ -24,6 +24,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.status;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
@@ -36,6 +37,7 @@ import ca.bc.gov.app.exception.UnexpectedErrorException;
 import ca.bc.gov.app.extensions.AbstractTestContainerIntegrationTest;
 import ca.bc.gov.app.extensions.WiremockLogNotifier;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import java.time.Duration;
 import java.util.List;
 import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
@@ -203,6 +205,68 @@ class BcRegistryServiceIntegrationTest extends AbstractTestContainerIntegrationT
         .as(StepVerifier::create)
         .expectError(UnexpectedErrorException.class)
         .verify();
+  }
+
+  @Test
+  @DisplayName("should read good standing from the facet search without document calls")
+  void shouldGetGoodStandingFromFacet() {
+    bcRegistryStub.stubFor(
+        post(urlPathEqualTo("/registry-search/api/v2/search/businesses"))
+            .willReturn(
+                aResponse()
+                    .withStatus(200)
+                    .withHeader("Content-Type", "application/json")
+                    .withBody(BCREG_FACET_ANY)
+            )
+    );
+
+    service.getGoodStanding("C0123456")
+        .as(StepVerifier::create)
+        .expectNext("Y")
+        .verifyComplete();
+
+    bcRegistryStub.verify(0, postRequestedFor(urlPathEqualTo(
+        "/registry-search/api/v1/businesses/C0123456/documents/requests")));
+  }
+
+  @Test
+  @DisplayName("should map a false facet good standing to N")
+  void shouldGetNotInGoodStandingFromFacet() {
+    bcRegistryStub.stubFor(
+        post(urlPathEqualTo("/registry-search/api/v2/search/businesses"))
+            .willReturn(
+                aResponse()
+                    .withStatus(200)
+                    .withHeader("Content-Type", "application/json")
+                    .withBody(BCREG_FACET_ANY.replace("\"goodStanding\": true",
+                        "\"goodStanding\": false"))
+            )
+    );
+
+    service.getGoodStanding("C0123456")
+        .as(StepVerifier::create)
+        .expectNext("N")
+        .verifyComplete();
+  }
+
+  @Test
+  @DisplayName("should fail fast when the facet lookup stalls")
+  void shouldFailFastWhenFacetLookupStalls() {
+    bcRegistryStub.stubFor(
+        post(urlPathEqualTo("/registry-search/api/v2/search/businesses"))
+            .willReturn(
+                aResponse()
+                    .withStatus(200)
+                    .withFixedDelay(15_000)
+                    .withHeader("Content-Type", "application/json")
+                    .withBody(BCREG_FACET_ANY)
+            )
+    );
+
+    service.getGoodStanding("C0123456")
+        .as(StepVerifier::create)
+        .expectError()
+        .verify(Duration.ofSeconds(10));
   }
 
   private static Stream<Arguments> byFacets() {

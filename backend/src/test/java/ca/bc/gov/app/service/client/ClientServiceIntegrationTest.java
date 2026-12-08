@@ -13,6 +13,7 @@ import ca.bc.gov.app.dto.legacy.ForestClientContactDetailsDto;
 import ca.bc.gov.app.dto.legacy.ForestClientDetailsDto;
 import ca.bc.gov.app.dto.legacy.ForestClientInformationDto;
 import ca.bc.gov.app.dto.legacy.ForestClientLocationDetailsDto;
+import ca.bc.gov.app.exception.UnexpectedErrorException;
 import ca.bc.gov.app.extensions.AbstractTestContainerIntegrationTest;
 import ca.bc.gov.app.service.bcregistry.BcRegistryService;
 import java.time.LocalDate;
@@ -20,6 +21,7 @@ import java.time.LocalDateTime;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
+import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -268,7 +270,61 @@ class ClientServiceIntegrationTest extends AbstractTestContainerIntegrationTest 
     String corpRegnNmbr = "C00123456";
     String registryCompanyTypeCode = "B";
 
-    ForestClientDetailsDto clientDto = new ForestClientDetailsDto(
+    Mockito.when(legacyService.searchByClientNumber(clientNumber))
+        .thenReturn(Mono.just(buildClientForGoodStanding(
+            clientNumber, corpRegnNmbr, registryCompanyTypeCode)));
+
+    Mockito.when(bcRegistryService.getGoodStanding("B" + corpRegnNmbr))
+        .thenReturn(Mono.just("Y"));
+
+    service.getGoodStandingIndicator(clientNumber)
+        .as(StepVerifier::create)
+        .expectNext("Y")
+        .verifyComplete();
+  }
+
+  @Test
+  @DisplayName("Should return 'N' for client not in good standing in BC Registry")
+  void shouldReturnNWhenClientIsNotInGoodStanding() {
+    String clientNumber = "00123457";
+    String corpRegnNmbr = "C00123457";
+
+    Mockito.when(legacyService.searchByClientNumber(clientNumber))
+        .thenReturn(Mono.just(buildClientForGoodStanding(clientNumber, corpRegnNmbr, "B")));
+
+    Mockito.when(bcRegistryService.getGoodStanding("B" + corpRegnNmbr))
+        .thenReturn(Mono.just("N"));
+
+    service.getGoodStandingIndicator(clientNumber)
+        .as(StepVerifier::create)
+        .expectNext("N")
+        .verifyComplete();
+  }
+
+  @Test
+  @DisplayName("Should return empty value when BC Registry fails")
+  void shouldReturnEmptyWhenBcRegistryFails() {
+    String clientNumber = "00123458";
+    String corpRegnNmbr = "C00123458";
+
+    Mockito.when(legacyService.searchByClientNumber(clientNumber))
+        .thenReturn(Mono.just(buildClientForGoodStanding(clientNumber, corpRegnNmbr, "B")));
+
+    Mockito.when(bcRegistryService.getGoodStanding("B" + corpRegnNmbr))
+        .thenReturn(Mono.error(new UnexpectedErrorException(500, "BC Registries is down")));
+
+    service.getGoodStandingIndicator(clientNumber)
+        .as(StepVerifier::create)
+        .expectNext(StringUtils.EMPTY)
+        .verifyComplete();
+  }
+
+  private ForestClientDetailsDto buildClientForGoodStanding(
+      String clientNumber,
+      String corpRegnNmbr,
+      String registryCompanyTypeCode
+  ) {
+    return new ForestClientDetailsDto(
         new ForestClientInformationDto(
             clientNumber,
             "MY COMPANY LTD.",
@@ -296,36 +352,6 @@ class ClientServiceIntegrationTest extends AbstractTestContainerIntegrationTest 
         null,
         Map.of()
     );
-
-    BcRegistryBusinessDto businessDto = new BcRegistryBusinessDto(
-        List.of(),
-        true,
-        false,
-        false,
-        false,
-        corpRegnNmbr,
-        "MY COMPANY LTD.",
-        "LIC",
-        "Active",
-        null
-    );
-
-    BcRegistryDocumentDto documentDto = new BcRegistryDocumentDto(
-        businessDto,
-        null,
-        null
-    );
-
-    Mockito.when(legacyService.searchByClientNumber(clientNumber))
-        .thenReturn(Mono.just(clientDto));
-
-    Mockito.when(bcRegistryService.requestDocumentData("B" + corpRegnNmbr))
-        .thenReturn(Flux.just(documentDto));
-
-    service.getGoodStandingIndicator(clientNumber)
-        .as(StepVerifier::create)
-        .expectNext("Y")
-        .verifyComplete();
   }
 
   @Test

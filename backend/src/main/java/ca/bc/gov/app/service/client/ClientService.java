@@ -37,7 +37,6 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
@@ -182,18 +181,8 @@ public class ClientService {
             StringUtils.isNotBlank(dto.client().registryCompanyTypeCode())
             && StringUtils.isNotBlank(dto.client().corpRegnNmbr())
         )
-        .flatMap(dto ->
-            bcRegistryService
-                .requestDocumentData(
-                    dto.client().registryCompanyTypeCode()
-                        + dto.client().corpRegnNmbr()
-                )
-                .next()
-                .map(document -> {
-                  Boolean goodStanding = document.business().goodStanding();
-                  return BooleanUtils.toString(goodStanding, "Y", "N", StringUtils.EMPTY);
-                })
-        )
+        .flatMap(dto -> bcRegistryService.getGoodStanding(
+            dto.client().registryCompanyTypeCode() + dto.client().corpRegnNmbr()))
         .onErrorResume(NoClientDataFound.class, ex -> {
           log.error("No data found on BC Registry for client number: {}", clientNumber, ex);
           return Mono.just(StringUtils.EMPTY);

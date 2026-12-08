@@ -35,6 +35,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatusCode;
@@ -54,15 +55,18 @@ import tools.jackson.databind.ObjectMapper;
 public class BcRegistryService {
 
   private final WebClient bcRegistryApi;
+  private final WebClient bcRegistryFastApi;
   private final ObservationRegistry registry;
   private final ObjectMapper objectMapper;
 
   public BcRegistryService(
       @Qualifier("bcRegistryApi") WebClient bcRegistryApi,
+      @Qualifier("bcRegistryFastApi") WebClient bcRegistryFastApi,
       ObservationRegistry registry,
       ObjectMapper objectMapper
   ) {
     this.bcRegistryApi = bcRegistryApi;
+    this.bcRegistryFastApi = bcRegistryFastApi;
     this.registry = registry;
     this.objectMapper = objectMapper;
   }
@@ -78,9 +82,17 @@ public class BcRegistryService {
    * @throws InvalidAccessTokenException if the access token is invalid or expired
    */
   public Flux<BcRegistryFacetSearchResultEntryDto> searchByFacets(String name, String identifier) {
+    return searchByFacets(bcRegistryApi, name, identifier);
+  }
+
+  private Flux<BcRegistryFacetSearchResultEntryDto> searchByFacets(
+      WebClient client,
+      String name,
+      String identifier
+  ) {
     log.info("Searching BC Registry for {}", Objects.toString(name, identifier));
     return
-        bcRegistryApi
+        client
             .post()
             .uri("/registry-search/api/v2/search/businesses")
             .body(BodyInserters.fromValue(
@@ -156,6 +168,29 @@ public class BcRegistryService {
   }
 
   /**
+   * Retrieves the good-standing indicator for a business through the fast facet search endpoint.
+   *
+   * @param identifier the business identifier
+   * @return a {@link Mono} emitting "Y", "N", or an empty string when the value is unknown
+   */
+  public Mono<String> getGoodStanding(String identifier) {
+    return searchByFacets(bcRegistryFastApi, null, identifier)
+        .next()
+        .flatMap(facet -> {
+          if (facet.goodStanding() != null) {
+            return Mono.just(
+                BooleanUtils.toString(facet.goodStanding(), "Y", "N", StringUtils.EMPTY));
+          }
+          // Facet results omit good standing for some legal types.
+          return requestDocumentData(bcRegistryFastApi, identifier)
+              .next()
+              .map(document -> BooleanUtils.toString(
+                  document.business().goodStanding(), "Y", "N", StringUtils.EMPTY));
+        })
+        .switchIfEmpty(Mono.just(StringUtils.EMPTY));
+  }
+
+  /**
    * Sends a request to retrieve the document data for a given value using the BC Registry API. The
    * method returns a Flux of {@link BcRegistryDocumentDto}, which represents the document data.
    *
@@ -167,9 +202,13 @@ public class BcRegistryService {
    *                                     the access token used for the request is invalid
    */
   public Flux<BcRegistryDocumentDto> requestDocumentData(String value) {
+    return requestDocumentData(bcRegistryApi, value);
+  }
+
+  private Flux<BcRegistryDocumentDto> requestDocumentData(WebClient client, String value) {
     log.info("Requesting document for {}", value);
     return
-        bcRegistryApi
+        client
             .post()
             .uri("/registry-search/api/v1/businesses/{identifier}/documents/requests",
                 Map.of("identifier", value)
@@ -222,17 +261,21 @@ public class BcRegistryService {
             .flatMapIterable(BcRegistryDocumentRequestResponseDto::documents)
             .doOnNext(entry -> log.info("Found document entry for {}", value))
             .map(BcRegistryDocumentRequestDocumentDto::documentKey)
-            .flatMap(documentKey -> getDocumentData(value, documentKey))
+            .flatMap(documentKey -> getDocumentData(client, value, documentKey))
             //This will try to load the standing and business data for entries with no documents
             .onErrorResume(NoClientDataFound.class, exception ->
-                searchByFacets(null, value).next().map(this::buildDocumentData)
+                searchByFacets(client, null, value).next().map(this::buildDocumentData)
             );
   }
 
-  private Mono<BcRegistryDocumentDto> getDocumentData(String identifier, String documentKey) {
+  private Mono<BcRegistryDocumentDto> getDocumentData(
+      WebClient client,
+      String identifier,
+      String documentKey
+  ) {
     log.info("Requesting document details for {}", identifier);
     return
-        bcRegistryApi
+        client
             .get()
             .uri("/registry-search/api/v1/businesses/{identifier}/documents/{documentKey}",
                 Map.of("identifier", identifier, "documentKey", documentKey)
