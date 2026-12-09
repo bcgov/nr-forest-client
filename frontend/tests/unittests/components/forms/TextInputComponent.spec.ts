@@ -345,6 +345,29 @@ describe("Text Input Component", () => {
     expect(wrapper.find("[slot='invalid-text']").text()).toContain("Field is required");
   });
 
+  it("revalidates local rules when external errorMessage is cleared to undefined", async () => {
+    const wrapper = mount(TextInputComponent, {
+      props: {
+        id,
+        label: "TestField",
+        placeholder: "",
+        modelValue: "",
+        validations,
+        enabled: true,
+        errorMessage: "This value is already in use",
+      },
+      directives: {
+        masked: () => {},
+      },
+    });
+
+    await wrapper.setProps({ errorMessage: undefined });
+
+    expect(wrapper.emitted("error")).toBeTruthy();
+    expect(wrapper.emitted("error")!.at(-1)![0]).toBe("Field is required");
+    expect(wrapper.find("[slot='invalid-text']").text()).toContain("Field is required");
+  });
+
   it("clears the error when external errorMessage is cleared and the value is valid", async () => {
     const wrapper = mount(TextInputComponent, {
       props: {
