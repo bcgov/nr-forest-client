@@ -37,18 +37,17 @@ class BcRegistryServiceRetryTest {
   void shouldReplayOnceOnConnectFailure() {
     AtomicInteger attempts = new AtomicInteger();
 
-    Flux<String> call = BcRegistryService.retryOnceOnConnectFailure(
-        Flux.<String>defer(() -> {
-          if (attempts.incrementAndGet() == 1) {
-            return Mono.error(requestFailure(new ConnectException("connection timed out")));
-          }
-          return Mono.just("Y");
-        })
-    );
+    Flux<String> call =
+        BcRegistryService.retryOnceOnConnectFailure(
+            Flux.<String>defer(
+                () -> {
+                  if (attempts.incrementAndGet() == 1) {
+                    return Mono.error(requestFailure(new ConnectException("connection timed out")));
+                  }
+                  return Mono.just("Y");
+                }));
 
-    StepVerifier.create(call)
-        .expectNext("Y")
-        .verifyComplete();
+    StepVerifier.create(call).expectNext("Y").verifyComplete();
 
     assertThat(attempts.get()).isEqualTo(2);
   }
@@ -58,16 +57,15 @@ class BcRegistryServiceRetryTest {
   void shouldNotReplayMoreThanOnce() {
     AtomicInteger attempts = new AtomicInteger();
 
-    Flux<String> call = BcRegistryService.retryOnceOnConnectFailure(
-        Flux.<String>defer(() -> {
-          attempts.incrementAndGet();
-          return Mono.error(requestFailure(new ConnectException("connection refused")));
-        })
-    );
+    Flux<String> call =
+        BcRegistryService.retryOnceOnConnectFailure(
+            Flux.<String>defer(
+                () -> {
+                  attempts.incrementAndGet();
+                  return Mono.error(requestFailure(new ConnectException("connection refused")));
+                }));
 
-    StepVerifier.create(call)
-        .expectError(WebClientRequestException.class)
-        .verify();
+    StepVerifier.create(call).expectError(WebClientRequestException.class).verify();
 
     assertThat(attempts.get()).isEqualTo(2);
   }
@@ -75,14 +73,15 @@ class BcRegistryServiceRetryTest {
   @Test
   @DisplayName("propagates the original error instead of a retry-exhaustion wrapper")
   void shouldPropagateOriginalError() {
-    WebClientRequestException original =
-        requestFailure(new ConnectException("connection refused"));
+    WebClientRequestException original = requestFailure(new ConnectException("connection refused"));
 
     StepVerifier.create(BcRegistryService.retryOnceOnConnectFailure(Flux.error(original)))
-        .expectErrorSatisfies(error -> assertThat(error)
-            .isSameAs(original)
-            .extracting(Throwable::getCause)
-            .isInstanceOf(ConnectException.class))
+        .expectErrorSatisfies(
+            error ->
+                assertThat(error)
+                    .isSameAs(original)
+                    .extracting(Throwable::getCause)
+                    .isInstanceOf(ConnectException.class))
         .verify();
   }
 
@@ -91,16 +90,15 @@ class BcRegistryServiceRetryTest {
   void shouldNotReplayReadTimeout() {
     AtomicInteger attempts = new AtomicInteger();
 
-    Flux<String> call = BcRegistryService.retryOnceOnConnectFailure(
-        Flux.<String>defer(() -> {
-          attempts.incrementAndGet();
-          return Mono.error(requestFailure(new SocketTimeoutException("read timed out")));
-        })
-    );
+    Flux<String> call =
+        BcRegistryService.retryOnceOnConnectFailure(
+            Flux.<String>defer(
+                () -> {
+                  attempts.incrementAndGet();
+                  return Mono.error(requestFailure(new SocketTimeoutException("read timed out")));
+                }));
 
-    StepVerifier.create(call)
-        .expectError(WebClientRequestException.class)
-        .verify();
+    StepVerifier.create(call).expectError(WebClientRequestException.class).verify();
 
     assertThat(attempts.get()).isEqualTo(1);
   }
@@ -110,16 +108,15 @@ class BcRegistryServiceRetryTest {
   void shouldNotReplayHttpStatusFailure() {
     AtomicInteger attempts = new AtomicInteger();
 
-    Flux<String> call = BcRegistryService.retryOnceOnConnectFailure(
-        Flux.<String>defer(() -> {
-          attempts.incrementAndGet();
-          return Mono.error(new NoClientDataFound("C0123456"));
-        })
-    );
+    Flux<String> call =
+        BcRegistryService.retryOnceOnConnectFailure(
+            Flux.<String>defer(
+                () -> {
+                  attempts.incrementAndGet();
+                  return Mono.error(new NoClientDataFound("C0123456"));
+                }));
 
-    StepVerifier.create(call)
-        .expectError(NoClientDataFound.class)
-        .verify();
+    StepVerifier.create(call).expectError(NoClientDataFound.class).verify();
 
     assertThat(attempts.get()).isEqualTo(1);
   }
@@ -135,29 +132,44 @@ class BcRegistryServiceRetryTest {
   @Test
   @DisplayName("classifies only pre-delivery failures as connect-level")
   void shouldClassifyConnectLevelFailures() {
-    assertThat(BcRegistryService.isConnectLevelFailure(
-        requestFailure(new ConnectException("connection refused")))).isTrue();
+    assertThat(
+            BcRegistryService.isConnectLevelFailure(
+                requestFailure(new ConnectException("connection refused"))))
+        .isTrue();
 
-    assertThat(BcRegistryService.isConnectLevelFailure(
-        requestFailure(new UnknownHostException("api.connect.gov.bc.ca")))).isTrue();
-    assertThat(BcRegistryService.isConnectLevelFailure(
-        requestFailure(new NoRouteToHostException("no route to host")))).isTrue();
+    assertThat(
+            BcRegistryService.isConnectLevelFailure(
+                requestFailure(new UnknownHostException("api.connect.gov.bc.ca"))))
+        .isTrue();
+    assertThat(
+            BcRegistryService.isConnectLevelFailure(
+                requestFailure(new NoRouteToHostException("no route to host"))))
+        .isTrue();
 
-    assertThat(BcRegistryService.isConnectLevelFailure(
-        requestFailure(new SocketTimeoutException("read timed out")))).isFalse();
-    assertThat(BcRegistryService.isConnectLevelFailure(
-        requestFailure(new TimeoutException("did not observe any item")))).isFalse();
-    assertThat(BcRegistryService.isConnectLevelFailure(
-        requestFailure(new IOException("broken pipe")))).isFalse();
-    assertThat(BcRegistryService.isConnectLevelFailure(
-        new ResponseStatusException(org.springframework.http.HttpStatus.BAD_GATEWAY))).isFalse();
+    assertThat(
+            BcRegistryService.isConnectLevelFailure(
+                requestFailure(new SocketTimeoutException("read timed out"))))
+        .isFalse();
+    assertThat(
+            BcRegistryService.isConnectLevelFailure(
+                requestFailure(new TimeoutException("did not observe any item"))))
+        .isFalse();
+    assertThat(
+            BcRegistryService.isConnectLevelFailure(requestFailure(new IOException("broken pipe"))))
+        .isFalse();
+    assertThat(
+            BcRegistryService.isConnectLevelFailure(
+                new ResponseStatusException(org.springframework.http.HttpStatus.BAD_GATEWAY)))
+        .isFalse();
   }
 
   @Test
   @DisplayName("finds a connect failure nested in a cause chain")
   void shouldDetectNestedConnectCause() {
-    Throwable nested = new IllegalStateException("wrapper",
-        new IllegalArgumentException("middle", new ConnectException("connection refused")));
+    Throwable nested =
+        new IllegalStateException(
+            "wrapper",
+            new IllegalArgumentException("middle", new ConnectException("connection refused")));
 
     assertThat(BcRegistryService.isConnectLevelFailure(nested)).isTrue();
   }
@@ -177,10 +189,11 @@ class BcRegistryServiceRetryTest {
   @Test
   @DisplayName("stops on a self-referencing cause chain instead of looping")
   void shouldNotLoopOnSelfReferencingCause() {
-    Duration verification = StepVerifier
-        .create(BcRegistryService.retryOnceOnConnectFailure(Flux.error(new SelfCaused())))
-        .expectError(SelfCaused.class)
-        .verify();
+    Duration verification =
+        StepVerifier.create(
+                BcRegistryService.retryOnceOnConnectFailure(Flux.error(new SelfCaused())))
+            .expectError(SelfCaused.class)
+            .verify();
 
     assertThat(verification).isLessThan(Duration.ofSeconds(5));
   }

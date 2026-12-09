@@ -24,13 +24,10 @@ class HeadersCustomizerTest {
     http.headers(customizer::customize);
     SecurityWebFilterChain chain = http.build();
 
-    MockServerWebExchange exchange = MockServerWebExchange.from(
-        MockServerHttpRequest.get("/api/clients").build()
-    );
+    MockServerWebExchange exchange =
+        MockServerWebExchange.from(MockServerHttpRequest.get("/api/clients").build());
 
-    new WebFilterChainProxy(chain)
-        .filter(exchange, e -> e.getResponse().setComplete())
-        .block();
+    new WebFilterChainProxy(chain).filter(exchange, e -> e.getResponse().setComplete()).block();
 
     assertThat(exchange.getResponse().getHeaders().getFirst("Cross-Origin-Opener-Policy"))
         .isEqualTo("same-origin");

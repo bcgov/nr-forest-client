@@ -57,7 +57,8 @@ public class JwtPrincipalUtil {
    * Retrieves the provider of the JWT token from the given JwtAuthenticationToken principal.
    *
    * @param principal JwtAuthenticationToken object from which the provider is to be extracted.
-   * @return The provider of the JWT token in uppercase, or an empty string if the provider is blank.
+   * @return The provider of the JWT token in uppercase, or an empty string if the provider is
+   *     blank.
    */
   public static String getProvider(JwtAuthenticationToken principal) {
     return getProviderValue(principal.getTokenAttributes());
@@ -67,7 +68,8 @@ public class JwtPrincipalUtil {
    * Retrieves the provider of the JWT token from the given Jwt principal.
    *
    * @param principal Jwt object from which the provider is to be extracted.
-   * @return The provider of the JWT token in uppercase, or an empty string if the provider is blank.
+   * @return The provider of the JWT token in uppercase, or an empty string if the provider is
+   *     blank.
    */
   public static String getProvider(Jwt principal) {
     return getProviderValue(principal.getClaims());
@@ -196,8 +198,8 @@ public class JwtPrincipalUtil {
   /**
    * Retrieves groups from the given JwtAuthenticationToken.
    *
-   * <p>Checks {@code client_roles}, then {@code resource_access.<azp>.roles}, then legacy
-   * {@code cognito:groups}. {@code FAM:} entries are filtered out.
+   * <p>Checks {@code client_roles}, then {@code resource_access.<azp>.roles}, then legacy {@code
+   * cognito:groups}. {@code FAM:} entries are filtered out.
    *
    * @param jwtPrincipal JwtAuthenticationToken containing token attributes.
    * @return A set of group names, or an empty set if not present.
@@ -212,8 +214,8 @@ public class JwtPrincipalUtil {
   /**
    * Retrieves groups from the given Jwt.
    *
-   * <p>Checks {@code client_roles}, then {@code resource_access.<azp>.roles}, then legacy
-   * {@code cognito:groups}. {@code FAM:} entries are filtered out.
+   * <p>Checks {@code client_roles}, then {@code resource_access.<azp>.roles}, then legacy {@code
+   * cognito:groups}. {@code FAM:} entries are filtered out.
    *
    * @param jwtPrincipal Jwt containing claims.
    * @return A set of group names, or an empty set if not present.
@@ -281,10 +283,7 @@ public class JwtPrincipalUtil {
     if (!(claim instanceof List<?> entries)) {
       return List.of();
     }
-    return entries.stream()
-        .filter(Objects::nonNull)
-        .map(Object::toString)
-        .toList();
+    return entries.stream().filter(Objects::nonNull).map(Object::toString).toList();
   }
 
   private static String getClaimValue(Map<String, Object> claims, String claimName) {
@@ -296,11 +295,12 @@ public class JwtPrincipalUtil {
   }
 
   private static String getProviderValue(Map<String, Object> claims) {
-    String provider = Stream.of(CLAIM_IDENTITY_PROVIDER, CLAIM_IDP, CLAIM_CUSTOM_IDP_NAME)
-        .map(name -> getClaimValue(claims, name))
-        .filter(StringUtils::isNotBlank)
-        .findFirst()
-        .orElse(StringUtils.EMPTY);
+    String provider =
+        Stream.of(CLAIM_IDENTITY_PROVIDER, CLAIM_IDP, CLAIM_CUSTOM_IDP_NAME)
+            .map(name -> getClaimValue(claims, name))
+            .filter(StringUtils::isNotBlank)
+            .findFirst()
+            .orElse(StringUtils.EMPTY);
 
     if (StringUtils.isBlank(provider)) {
       return StringUtils.EMPTY;
@@ -334,18 +334,18 @@ public class JwtPrincipalUtil {
       return StringUtils.EMPTY;
     }
 
-    String userId = Stream.of(
-            getClaimValue(claims, CLAIM_IDIR_USERNAME),
-            getClaimValue(claims, CLAIM_IDIR_USER_GUID),
-            getClaimValue(claims, CLAIM_BCEID_USERNAME),
-            getClaimValue(claims, CLAIM_BCEID_USER_GUID),
-            getClaimValue(claims, CLAIM_CUSTOM_IDP_USERNAME),
-            getClaimValue(claims, CLAIM_CUSTOM_IDP_USER_ID),
-            getClaimValue(claims, CLAIM_PREFERRED_USERNAME)
-        )
-        .filter(StringUtils::isNotBlank)
-        .findFirst()
-        .orElse(StringUtils.EMPTY);
+    String userId =
+        Stream.of(
+                getClaimValue(claims, CLAIM_IDIR_USERNAME),
+                getClaimValue(claims, CLAIM_IDIR_USER_GUID),
+                getClaimValue(claims, CLAIM_BCEID_USERNAME),
+                getClaimValue(claims, CLAIM_BCEID_USER_GUID),
+                getClaimValue(claims, CLAIM_CUSTOM_IDP_USERNAME),
+                getClaimValue(claims, CLAIM_CUSTOM_IDP_USER_ID),
+                getClaimValue(claims, CLAIM_PREFERRED_USERNAME))
+            .filter(StringUtils::isNotBlank)
+            .findFirst()
+            .orElse(StringUtils.EMPTY);
 
     if (StringUtils.isBlank(userId)) {
       return StringUtils.EMPTY;
@@ -382,11 +382,11 @@ public class JwtPrincipalUtil {
     String lastName = getClaimValue(claims, "family_name");
 
     boolean useDisplayName =
-        "bceidbusiness".equals(getProviderValue(claims)) || (firstName.isEmpty()
-                                                             && lastName.isEmpty());
+        "bceidbusiness".equals(getProviderValue(claims))
+            || (firstName.isEmpty() && lastName.isEmpty());
     if (useDisplayName) {
-      Map<String, String> names = ClientMapper.parseName(getDisplayNameValue(claims),
-          getProviderValue(claims));
+      Map<String, String> names =
+          ClientMapper.parseName(getDisplayNameValue(claims), getProviderValue(claims));
       firstName = names.getOrDefault(FIRST_NAME, StringUtils.EMPTY);
       lastName = names.getOrDefault(LAST_NAME, StringUtils.EMPTY);
     }

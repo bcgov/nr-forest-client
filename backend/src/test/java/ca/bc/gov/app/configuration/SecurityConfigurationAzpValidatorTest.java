@@ -19,8 +19,8 @@ class SecurityConfigurationAzpValidatorTest {
     SecurityConfiguration.AzpClientIdValidator validator =
         new SecurityConfiguration.AzpClientIdValidator("client-forest-client-management-6732");
 
-    OAuth2TokenValidatorResult result = validator.validate(jwtWithClaims(
-        Map.of("azp", "client-forest-client-management-6732")));
+    OAuth2TokenValidatorResult result =
+        validator.validate(jwtWithClaims(Map.of("azp", "client-forest-client-management-6732")));
 
     assertFalse(result.hasErrors());
   }
@@ -31,8 +31,8 @@ class SecurityConfigurationAzpValidatorTest {
     SecurityConfiguration.AzpClientIdValidator validator =
         new SecurityConfiguration.AzpClientIdValidator("client-forest-client-management-6732");
 
-    OAuth2TokenValidatorResult result = validator.validate(jwtWithClaims(
-        Map.of("azp", "wrong-client")));
+    OAuth2TokenValidatorResult result =
+        validator.validate(jwtWithClaims(Map.of("azp", "wrong-client")));
 
     assertTrue(result.hasErrors());
   }
@@ -43,8 +43,8 @@ class SecurityConfigurationAzpValidatorTest {
     SecurityConfiguration.AzpClientIdValidator validator =
         new SecurityConfiguration.AzpClientIdValidator("client-forest-client-management-6732");
 
-    OAuth2TokenValidatorResult result = validator.validate(jwtWithClaims(
-        Map.of("sub", "test-user")));
+    OAuth2TokenValidatorResult result =
+        validator.validate(jwtWithClaims(Map.of("sub", "test-user")));
 
     assertTrue(result.hasErrors());
   }
@@ -55,7 +55,6 @@ class SecurityConfigurationAzpValidatorTest {
         Instant.now(),
         Instant.now().plusSeconds(300),
         Map.of("alg", "RS256", "typ", "JWT"),
-        claims
-    );
+        claims);
   }
 }

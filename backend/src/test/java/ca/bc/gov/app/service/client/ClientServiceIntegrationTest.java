@@ -37,6 +37,7 @@ import reactor.test.StepVerifier;
 class ClientServiceIntegrationTest extends AbstractTestContainerIntegrationTest {
 
   @Autowired
+
   private ClientService service;
 
   @MockitoBean
@@ -44,7 +45,6 @@ class ClientServiceIntegrationTest extends AbstractTestContainerIntegrationTest 
 
   @MockitoBean
   private BcRegistryService bcRegistryService;
-  
 
   @Test
   @DisplayName("Search by incorporation number and fail due to no legal type")
@@ -54,79 +54,55 @@ class ClientServiceIntegrationTest extends AbstractTestContainerIntegrationTest 
     String userId = "idir\\jwick";
     String businessId = "123456";
 
-    BcRegistryOfficerDto mockOfficer = new BcRegistryOfficerDto(
-        "officer@email.com",
-        "John",
-        "Doe",
-        "D",
-        "123456",
-        "My Company Ltd.",
-        "Person");
+    BcRegistryOfficerDto mockOfficer =
+        new BcRegistryOfficerDto(
+            "officer@email.com", "John", "Doe", "D", "123456", "My Company Ltd.", "Person");
 
-    BcRegistryAddressDto mockAddress = new BcRegistryAddressDto(
-        "City",
-        "Canada",
-        "BC",
-        "A1B2C3",
-        "Street",
-        "",
-        "",
-        "");
+    BcRegistryAddressDto mockAddress =
+        new BcRegistryAddressDto("City", "Canada", "BC", "A1B2C3", "Street", "", "", "");
 
-    BcRegistryRoleDto mockRole = new BcRegistryRoleDto(
-        LocalDate.now().minusYears(1),
-        null,
-        "Owner");
+    BcRegistryRoleDto mockRole =
+        new BcRegistryRoleDto(LocalDate.now().minusYears(1), null, "Owner");
 
-    BcRegistryPartyDto mockParty = new BcRegistryPartyDto(
-        mockAddress,
-        mockAddress,
-        mockOfficer,
-        List.of(mockRole));
+    BcRegistryPartyDto mockParty =
+        new BcRegistryPartyDto(mockAddress, mockAddress, mockOfficer, List.of(mockRole));
 
-    BcRegistryBusinessAdressesDto mockBusinessOffice = new BcRegistryBusinessAdressesDto(
-        mockAddress,
-        mockAddress);
+    BcRegistryBusinessAdressesDto mockBusinessOffice =
+        new BcRegistryBusinessAdressesDto(mockAddress, mockAddress);
 
-    BcRegistryAlternateNameDto mockAlternateName = new BcRegistryAlternateNameDto(
-        "EntityType",
-        corpRegnNmbr,
-        "Alternate Name",
-        ZonedDateTime.now(),
-        LocalDate.now());
+    BcRegistryAlternateNameDto mockAlternateName =
+        new BcRegistryAlternateNameDto(
+            "EntityType", corpRegnNmbr, "Alternate Name", ZonedDateTime.now(), LocalDate.now());
 
-    BcRegistryBusinessDto mockBusinessDto = new BcRegistryBusinessDto(
-        List.of(mockAlternateName),
-        true,
-        false,
-        false,
-        false,
-        corpRegnNmbr,
-        "MY COMPANY LTD.",
-        "TOTS",
-        "Active",
-        null);
+    BcRegistryBusinessDto mockBusinessDto =
+        new BcRegistryBusinessDto(
+            List.of(mockAlternateName),
+            true,
+            false,
+            false,
+            false,
+            corpRegnNmbr,
+            "MY COMPANY LTD.",
+            "TOTS",
+            "Active",
+            null);
 
     BcRegistryOfficesDto mockOffices = new BcRegistryOfficesDto(mockBusinessOffice);
 
     BcRegistryDocumentDto mockDocumentDto =
         new BcRegistryDocumentDto(mockBusinessDto, mockOffices, List.of(mockParty));
 
-    Mockito
-        .when(bcRegistryService
-            .requestDocumentData(corpRegnNmbr))
+    Mockito.when(bcRegistryService.requestDocumentData(corpRegnNmbr))
         .thenReturn(Flux.just(mockDocumentDto));
 
-    Mockito
-        .when(legacyService
-            .searchLegacy(corpRegnNmbr,"Alternate Name",userId,businessId))
-            .thenReturn(Flux.empty());
+    Mockito.when(legacyService.searchLegacy(corpRegnNmbr, "Alternate Name", userId, businessId))
+        .thenReturn(Flux.empty());
 
-    service.getClientDetailsByIncorporationNumber(corpRegnNmbr, userId, businessId,"idir")
-      .as(StepVerifier::create)
+    service
+        .getClientDetailsByIncorporationNumber(corpRegnNmbr, userId, businessId, "idir")
+        .as(StepVerifier::create)
         .expectErrorMessage("406 NOT_ACCEPTABLE \"Unsupported Legal Type: TOTS\"")
-      .verify();
-
+        .verify();
   }
 
   @Test
@@ -136,44 +112,40 @@ class ClientServiceIntegrationTest extends AbstractTestContainerIntegrationTest 
     String clientNumber = "00123456";
     String corpRegnNmbr = "C00123456";
 
-    ForestClientDetailsDto clientDto = new ForestClientDetailsDto(
-        new ForestClientInformationDto(clientNumber,
-            "MY COMPANY LTD.",
+    ForestClientDetailsDto clientDto =
+        new ForestClientDetailsDto(
+            new ForestClientInformationDto(
+                clientNumber,
+                "MY COMPANY LTD.",
+                null,
+                null,
+                "ACT",
+                "Active",
+                "C",
+                "Corporation",
+                "ID",
+                "Client Identification",
+                "00123456",
+                "B",
+                corpRegnNmbr,
+                "MYCO",
+                "678",
+                "Test Client",
+                LocalDateTime.of(2021, 1, 1, 0, 0, 0),
+                "Admin",
+                null,
+                null),
             null,
             null,
-            "ACT",
-            "Active",
-            "C",
-            "Corporation",
-            "ID",
-            "Client Identification",
-            "00123456",
-            "B",
-            corpRegnNmbr,
-            "MYCO",
-            "678",
-            "Test Client",
-            LocalDateTime.of(2021, 1, 1, 0, 0, 0),
-            "Admin",
             null,
-            null),
-        null,
-        null,
-        null,
-        Map.of()
-    );
+            Map.of());
 
-    Mockito
-        .when(legacyService
-            .searchByClientNumber(clientNumber))
-        .thenReturn(Mono.just(clientDto));
+    Mockito.when(legacyService.searchByClientNumber(clientNumber)).thenReturn(Mono.just(clientDto));
 
-    Mockito
-        .when(legacyService
-            .getRelatedClientList(clientNumber))
-        .thenReturn(Mono.empty());
+    Mockito.when(legacyService.getRelatedClientList(clientNumber)).thenReturn(Mono.empty());
 
-    service.getClientDetailsByClientNumber(clientNumber)
+    service
+        .getClientDetailsByClientNumber(clientNumber)
         .as(StepVerifier::create)
         .expectNext(clientDto)
         .verifyComplete();
@@ -186,100 +158,92 @@ class ClientServiceIntegrationTest extends AbstractTestContainerIntegrationTest 
     String clientNumber = "00123456";
     String corpRegnNmbr = "C00123456";
 
-    ForestClientDetailsDto clientDto = new ForestClientDetailsDto(
-        new ForestClientInformationDto(clientNumber,
-            "MY COMPANY LTD.",
-            null,
-            null,
-            "ACT",
-            "Active",
-            "C",
-            "Corporation",
-            "ID",
-            "Client Identification",
-            "00123456",
-            "B",
-            corpRegnNmbr,
-            "MYCO",
-            "678",
-            "Test Client",
-            LocalDateTime.of(2021, 1, 1, 0, 0, 0),
-            "Admin",
-            null,
-            null),
-        List.of(
-            new ForestClientLocationDetailsDto(
+    ForestClientDetailsDto clientDto =
+        new ForestClientDetailsDto(
+            new ForestClientInformationDto(
                 clientNumber,
-                "00",
-                "Location",
-                "1234 Street",
+                "MY COMPANY LTD.",
                 null,
                 null,
-                "City",
-                "BC",
-                "British Columbia",
-                "CA",
-                "Canada",
-                "A1B2C3",
-                "1234567890",
-                "0987654321",
-                "1234567890",
-                "0987654321",
-                "mail@notme.ca",
-                "N",
-                null
-            )
-        ),
-        List.of(
-            new ForestClientContactDetailsDto(
-                clientNumber,
-                1L,
-                "John Doe",
-                "DI",
-                "Director",
-                "1234567890",
-                "0987654321",
-                "1234567890",
-                "mail@nobody.ca",
-                List.of("00")
-            )
+                "ACT",
+                "Active",
+                "C",
+                "Corporation",
+                "ID",
+                "Client Identification",
+                "00123456",
+                "B",
+                corpRegnNmbr,
+                "MYCO",
+                "678",
+                "Test Client",
+                LocalDateTime.of(2021, 1, 1, 0, 0, 0),
+                "Admin",
+                null,
+                null),
+            List.of(
+                new ForestClientLocationDetailsDto(
+                    clientNumber,
+                    "00",
+                    "Location",
+                    "1234 Street",
+                    null,
+                    null,
+                    "City",
+                    "BC",
+                    "British Columbia",
+                    "CA",
+                    "Canada",
+                    "A1B2C3",
+                    "1234567890",
+                    "0987654321",
+                    "1234567890",
+                    "0987654321",
+                    "mail@notme.ca",
+                    "N",
+                    null)),
+            List.of(
+                new ForestClientContactDetailsDto(
+                    clientNumber,
+                    1L,
+                    "John Doe",
+                    "DI",
+                    "Director",
+                    "1234567890",
+                    "0987654321",
+                    "1234567890",
+                    "mail@nobody.ca",
+                    List.of("00"))),
+            null,
+            Map.of());
 
-        ),
-        null,
-        Map.of()
-    );
+    Mockito.when(legacyService.searchByClientNumber(clientNumber)).thenReturn(Mono.just(clientDto));
 
-    Mockito
-        .when(legacyService
-            .searchByClientNumber(clientNumber))
-        .thenReturn(Mono.just(clientDto));
+    Mockito.when(legacyService.getRelatedClientList(clientNumber)).thenReturn(Mono.empty());
 
-    Mockito
-        .when(legacyService
-            .getRelatedClientList(clientNumber))
-        .thenReturn(Mono.empty());
-
-    service.getClientDetailsByClientNumber(clientNumber)
+    service
+        .getClientDetailsByClientNumber(clientNumber)
         .as(StepVerifier::create)
         .expectNext(clientDto.withClient(clientDto.client()))
         .verifyComplete();
   }
-  
+
   @Test
   @DisplayName("Should return 'Y' for client with good standing in BC Registry")
-  void shouldReturnYWhenClientIsInGoodStanding() {
+  void shouldReturnYesWhenClientIsInGoodStanding() {
     String clientNumber = "00123456";
     String corpRegnNmbr = "C00123456";
     String registryCompanyTypeCode = "B";
 
     Mockito.when(legacyService.searchByClientNumber(clientNumber))
-        .thenReturn(Mono.just(buildClientForGoodStanding(
-            clientNumber, corpRegnNmbr, registryCompanyTypeCode)));
+        .thenReturn(
+            Mono.just(
+                buildClientForGoodStanding(clientNumber, corpRegnNmbr, registryCompanyTypeCode)));
 
-    Mockito.when(bcRegistryService.getGoodStanding("B" + corpRegnNmbr))
-        .thenReturn(Mono.just("Y"));
+    Mockito.when(bcRegistryService.getGoodStanding("B" + corpRegnNmbr)).thenReturn(Mono.just("Y"));
 
-    service.getGoodStandingIndicator(clientNumber)
+    service
+        .getGoodStandingIndicator(clientNumber)
         .as(StepVerifier::create)
         .expectNext("Y")
         .verifyComplete();
@@ -287,17 +251,17 @@ class ClientServiceIntegrationTest extends AbstractTestContainerIntegrationTest 
 
   @Test
   @DisplayName("Should return 'N' for client not in good standing in BC Registry")
-  void shouldReturnNWhenClientIsNotInGoodStanding() {
+  void shouldReturnNoWhenClientIsNotInGoodStanding() {
     String clientNumber = "00123457";
     String corpRegnNmbr = "C00123457";
 
     Mockito.when(legacyService.searchByClientNumber(clientNumber))
         .thenReturn(Mono.just(buildClientForGoodStanding(clientNumber, corpRegnNmbr, "B")));
 
-    Mockito.when(bcRegistryService.getGoodStanding("B" + corpRegnNmbr))
-        .thenReturn(Mono.just("N"));
+    Mockito.when(bcRegistryService.getGoodStanding("B" + corpRegnNmbr)).thenReturn(Mono.just("N"));
 
-    service.getGoodStandingIndicator(clientNumber)
+    service
+        .getGoodStandingIndicator(clientNumber)
         .as(StepVerifier::create)
         .expectNext("N")
         .verifyComplete();
@@ -315,7 +279,8 @@ class ClientServiceIntegrationTest extends AbstractTestContainerIntegrationTest 
     Mockito.when(bcRegistryService.getGoodStanding("B" + corpRegnNmbr))
         .thenReturn(Mono.error(new UnexpectedErrorException(500, "BC Registries is down")));
 
-    service.getGoodStandingIndicator(clientNumber)
+    service
+        .getGoodStandingIndicator(clientNumber)
         .as(StepVerifier::create)
         .expectNext(StringUtils.EMPTY)
         .verifyComplete();
@@ -327,10 +292,10 @@ class ClientServiceIntegrationTest extends AbstractTestContainerIntegrationTest 
     String clientNumber = "X7691778";
 
     // What ClientLegacyService now does for a legacy 404: completes empty instead of erroring.
-    Mockito.when(legacyService.searchByClientNumber(clientNumber))
-        .thenReturn(Mono.empty());
+    Mockito.when(legacyService.searchByClientNumber(clientNumber)).thenReturn(Mono.empty());
 
-    service.getGoodStandingIndicator(clientNumber)
+    service
+        .getGoodStandingIndicator(clientNumber)
         .as(StepVerifier::create)
         .expectNext(StringUtils.EMPTY)
         .verifyComplete();
@@ -348,7 +313,8 @@ class ClientServiceIntegrationTest extends AbstractTestContainerIntegrationTest 
     Mockito.when(legacyService.searchByClientNumber(clientNumber))
         .thenReturn(Mono.just(new ForestClientDetailsDto(null, null, null, null, Map.of())));
 
-    service.getGoodStandingIndicator(clientNumber)
+    service
+        .getGoodStandingIndicator(clientNumber)
         .as(StepVerifier::create)
         .expectNext(StringUtils.EMPTY)
         .verifyComplete();
@@ -368,7 +334,8 @@ class ClientServiceIntegrationTest extends AbstractTestContainerIntegrationTest 
     Mockito.when(bcRegistryService.getGoodStanding("B" + corpRegnNmbr))
         .thenReturn(Mono.error(new InvalidAccessTokenException()));
 
-    service.getGoodStandingIndicator(clientNumber)
+    service
+        .getGoodStandingIndicator(clientNumber)
         .as(StepVerifier::create)
         .expectError(InvalidAccessTokenException.class)
         .verify();
@@ -382,20 +349,20 @@ class ClientServiceIntegrationTest extends AbstractTestContainerIntegrationTest 
     // Regression for the live 500: before the ClientLegacyService 404 fix, a plain-text "no value
     // found" body produced this DecodingException, which matched neither typed arm.
     Mockito.when(legacyService.searchByClientNumber(clientNumber))
-        .thenReturn(Mono.error(new DecodingException(
-            "Unexpected character 'N' at line 1, column 2 of the legacy response")));
+        .thenReturn(
+            Mono.error(
+                new DecodingException(
+                    "Unexpected character 'N' at line 1, column 2 of the legacy response")));
 
-    service.getGoodStandingIndicator(clientNumber)
+    service
+        .getGoodStandingIndicator(clientNumber)
         .as(StepVerifier::create)
         .expectNext(StringUtils.EMPTY)
         .verifyComplete();
   }
 
   private ForestClientDetailsDto buildClientForGoodStanding(
-      String clientNumber,
-      String corpRegnNmbr,
-      String registryCompanyTypeCode
-  ) {
+      String clientNumber, String corpRegnNmbr, String registryCompanyTypeCode) {
     return new ForestClientDetailsDto(
         new ForestClientInformationDto(
             clientNumber,
@@ -417,13 +384,11 @@ class ClientServiceIntegrationTest extends AbstractTestContainerIntegrationTest 
             LocalDateTime.of(2021, 1, 1, 0, 0),
             "Admin",
             null,
-            null
-        ),
+            null),
         null,
         null,
         null,
-        Map.of()
-    );
+        Map.of());
   }
 
   @Test
@@ -432,71 +397,46 @@ class ClientServiceIntegrationTest extends AbstractTestContainerIntegrationTest 
 
     String registrationNumber = "BC0123456";
 
-    BcRegistryBusinessDto mockBusinessDto = new BcRegistryBusinessDto(
-        List.of(),
-        true,
-        false,
-        false,
-        false,
-        registrationNumber,
-        "TEST COMPANY LTD.",
-        "BC",
-        "Active",
-        null
-    );
+    BcRegistryBusinessDto mockBusinessDto =
+        new BcRegistryBusinessDto(
+            List.of(),
+            true,
+            false,
+            false,
+            false,
+            registrationNumber,
+            "TEST COMPANY LTD.",
+            "BC",
+            "Active",
+            null);
 
-    BcRegistryAddressDto mockAddress = new BcRegistryAddressDto(
-        "Victoria",
-        "Canada",
-        "BC",
-        "V8V1X4",
-        "501 Belleville Street",
-        "",
-        "",
-        ""
-    );
+    BcRegistryAddressDto mockAddress =
+        new BcRegistryAddressDto(
+            "Victoria", "Canada", "BC", "V8V1X4", "501 Belleville Street", "", "", "");
 
-    BcRegistryBusinessAdressesDto mockBusinessOffice = new BcRegistryBusinessAdressesDto(
-        mockAddress,
-        mockAddress
-    );
+    BcRegistryBusinessAdressesDto mockBusinessOffice =
+        new BcRegistryBusinessAdressesDto(mockAddress, mockAddress);
 
     BcRegistryOfficesDto mockOffices = new BcRegistryOfficesDto(mockBusinessOffice);
 
-    BcRegistryOfficerDto mockOfficer = new BcRegistryOfficerDto(
-        "officer@email.com",
-        "John",
-        "Doe",
-        "D",
-        "123456",
-        "Test Company Ltd.",
-        "Person"
-    );
+    BcRegistryOfficerDto mockOfficer =
+        new BcRegistryOfficerDto(
+            "officer@email.com", "John", "Doe", "D", "123456", "Test Company Ltd.", "Person");
 
-    BcRegistryRoleDto mockRole = new BcRegistryRoleDto(
-        LocalDate.now().minusYears(1),
-        null,
-        "Director"
-    );
+    BcRegistryRoleDto mockRole =
+        new BcRegistryRoleDto(LocalDate.now().minusYears(1), null, "Director");
 
-    BcRegistryPartyDto mockParty = new BcRegistryPartyDto(
-        mockAddress,
-        mockAddress,
-        mockOfficer,
-        List.of(mockRole)
-    );
+    BcRegistryPartyDto mockParty =
+        new BcRegistryPartyDto(mockAddress, mockAddress, mockOfficer, List.of(mockRole));
 
-    BcRegistryDocumentDto mockDocumentDto = new BcRegistryDocumentDto(
-        mockBusinessDto,
-        mockOffices,
-        List.of(mockParty)
-    );
+    BcRegistryDocumentDto mockDocumentDto =
+        new BcRegistryDocumentDto(mockBusinessDto, mockOffices, List.of(mockParty));
 
-    Mockito
-        .when(bcRegistryService.requestDocumentData(registrationNumber))
+    Mockito.when(bcRegistryService.requestDocumentData(registrationNumber))
         .thenReturn(Flux.just(mockDocumentDto));
 
-    service.getBcRegistryInformation(registrationNumber)
+    service
+        .getBcRegistryInformation(registrationNumber)
         .as(StepVerifier::create)
         .expectNext(mockDocumentDto)
         .verifyComplete();
@@ -508,13 +448,10 @@ class ClientServiceIntegrationTest extends AbstractTestContainerIntegrationTest 
 
     String registrationNumber = "BC9999999";
 
-    Mockito
-        .when(bcRegistryService.requestDocumentData(registrationNumber))
+    Mockito.when(bcRegistryService.requestDocumentData(registrationNumber))
         .thenReturn(Flux.empty());
 
-    service.getBcRegistryInformation(registrationNumber)
-        .as(StepVerifier::create)
-        .verifyComplete();
+    service.getBcRegistryInformation(registrationNumber).as(StepVerifier::create).verifyComplete();
   }
 
   @Test
@@ -523,11 +460,11 @@ class ClientServiceIntegrationTest extends AbstractTestContainerIntegrationTest 
 
     String registrationNumber = "INVALID";
 
-    Mockito
-        .when(bcRegistryService.requestDocumentData(registrationNumber))
+    Mockito.when(bcRegistryService.requestDocumentData(registrationNumber))
         .thenReturn(Flux.error(new RuntimeException("BC Registry service unavailable")));
 
-    service.getBcRegistryInformation(registrationNumber)
+    service
+        .getBcRegistryInformation(registrationNumber)
         .as(StepVerifier::create)
         .expectErrorMessage("BC Registry service unavailable")
         .verify();
@@ -539,44 +476,43 @@ class ClientServiceIntegrationTest extends AbstractTestContainerIntegrationTest 
 
     String registrationNumber = "FM0012345";
 
-    BcRegistryBusinessDto mockBusinessDto1 = new BcRegistryBusinessDto(
-        List.of(),
-        true,
-        false,
-        false,
-        false,
-        registrationNumber,
-        "FIRST COMPANY LTD.",
-        "SP",
-        "Active",
-        null
-    );
+    BcRegistryBusinessDto mockBusinessDto1 =
+        new BcRegistryBusinessDto(
+            List.of(),
+            true,
+            false,
+            false,
+            false,
+            registrationNumber,
+            "FIRST COMPANY LTD.",
+            "SP",
+            "Active",
+            null);
 
-    BcRegistryBusinessDto mockBusinessDto2 = new BcRegistryBusinessDto(
-        List.of(),
-        false,
-        false,
-        false,
-        false,
-        registrationNumber,
-        "SECOND COMPANY LTD.",
-        "GP",
-        "Active",
-        null
-    );
+    BcRegistryBusinessDto mockBusinessDto2 =
+        new BcRegistryBusinessDto(
+            List.of(),
+            false,
+            false,
+            false,
+            false,
+            registrationNumber,
+            "SECOND COMPANY LTD.",
+            "GP",
+            "Active",
+            null);
 
     BcRegistryDocumentDto doc1 = new BcRegistryDocumentDto(mockBusinessDto1, null, List.of());
     BcRegistryDocumentDto doc2 = new BcRegistryDocumentDto(mockBusinessDto2, null, List.of());
 
-    Mockito
-        .when(bcRegistryService.requestDocumentData(registrationNumber))
+    Mockito.when(bcRegistryService.requestDocumentData(registrationNumber))
         .thenReturn(Flux.just(doc1, doc2));
 
-    service.getBcRegistryInformation(registrationNumber)
+    service
+        .getBcRegistryInformation(registrationNumber)
         .as(StepVerifier::create)
         .expectNext(doc1)
         .expectNext(doc2)
         .verifyComplete();
   }
-
 }

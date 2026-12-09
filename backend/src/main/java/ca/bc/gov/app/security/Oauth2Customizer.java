@@ -25,8 +25,7 @@ public class Oauth2Customizer {
   private final String expectedClientId;
 
   public Oauth2Customizer(
-      @Value("${spring.security.oauth2.resourceserver.jwt.client-id:}") String expectedClientId
-  ) {
+      @Value("${spring.security.oauth2.resourceserver.jwt.client-id:}") String expectedClientId) {
     this.expectedClientId = expectedClientId;
   }
 
@@ -35,15 +34,11 @@ public class Oauth2Customizer {
    * converter. The JWT authentication converter is set to the result of the
    * grantedAuthoritiesExtractor method.
    *
-   * @param oAuth2ResourceServerSpec The OAuth2ResourceServerSpec to be customized.
+   * @param resourceServerSpec The OAuth2ResourceServerSpec to be customized.
    */
-  public void customize(OAuth2ResourceServerSpec oAuth2ResourceServerSpec) {
-    oAuth2ResourceServerSpec.jwt(jwt ->
-        jwt
-            .jwtAuthenticationConverter(
-                grantedAuthoritiesExtractor()
-            )
-    );
+  public void customize(OAuth2ResourceServerSpec resourceServerSpec) {
+    resourceServerSpec.jwt(
+        jwt -> jwt.jwtAuthenticationConverter(grantedAuthoritiesExtractor()));
   }
 
   /**

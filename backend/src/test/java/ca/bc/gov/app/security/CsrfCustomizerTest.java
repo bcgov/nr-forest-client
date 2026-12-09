@@ -34,8 +34,7 @@ class CsrfCustomizerTest {
     verify(csrfSpec).csrfTokenRequestHandler(requestHandler);
 
     CookieServerCsrfTokenRepository repository = repositoryCaptor.getValue();
-    MockServerWebExchange exchange =
-        MockServerWebExchange.from(MockServerHttpRequest.get("/"));
+    MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/"));
     CsrfToken token = new DefaultCsrfToken("X-XSRF-TOKEN", "_csrf", "token-value");
 
     repository.saveToken(exchange, token).block();

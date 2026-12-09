@@ -66,21 +66,20 @@ class BcRegistryServiceIntegrationTest extends AbstractTestContainerIntegrationT
   private static final String DOCUMENT_KEY = "aa0a00a0a";
 
   @Autowired
+
   private BcRegistryService service;
 
   @RegisterExtension
-  static WireMockExtension bcRegistryStub = WireMockExtension
-      .newInstance()
-      .options(
-          wireMockConfig()
-              .port(10040)
-              .notifier(new WiremockLogNotifier())
-              .asynchronousResponseEnabled(true)
-              .stubRequestLoggingDisabled(false)
-      )
-      .configureStaticDsl(true)
-      .build();
-
+  static WireMockExtension bcRegistryStub =
+      WireMockExtension.newInstance()
+          .options(
+              wireMockConfig()
+                  .port(10040)
+                  .notifier(new WiremockLogNotifier())
+                  .asynchronousResponseEnabled(true)
+                  .stubRequestLoggingDisabled(false))
+          .configureStaticDsl(true)
+          .build();
 
   @BeforeEach
   public void setUp() {
@@ -94,34 +93,30 @@ class BcRegistryServiceIntegrationTest extends AbstractTestContainerIntegrationT
       String data,
       String response,
       int responseStatus,
-      BcRegistryFacetSearchResultEntryDto expected
-  ) {
+      BcRegistryFacetSearchResultEntryDto expected) {
 
-    bcRegistryStub
-        .stubFor(
-            post(urlPathEqualTo("/registry-search/api/v2/search/businesses"))
-                .withRequestBody(equalToJson(
-                        String.format("""
-                            {
-                              "query": { "value": "%s","name": "%s" },
-                              "categories":{ "status":["ACTIVE"] },
-                              "rows": 100,
-                              "start":0
-                            }""", data, data)
-                    )
-                )
-                .willReturn(
-                    aResponse()
-                        .withStatus(responseStatus)
-                        .withHeader("Content-Type", "application/json")
-                        .withBody(response)
-                )
-        );
+    bcRegistryStub.stubFor(
+        post(urlPathEqualTo("/registry-search/api/v2/search/businesses"))
+            .withRequestBody(
+                equalToJson(
+                    String.format(
+                        """
+                        {
+                          "query": { "value": "%s","name": "%s" },
+                          "categories":{ "status":["ACTIVE"] },
+                          "rows": 100,
+                          "start":0
+                        }\
+                        """,
+                        data, data)))
+            .willReturn(
+                aResponse()
+                    .withStatus(responseStatus)
+                    .withHeader("Content-Type", "application/json")
+                    .withBody(response)));
 
     FirstStep<BcRegistryFacetSearchResultEntryDto> step =
-        service
-            .searchByFacets(data,null)
-            .as(StepVerifier::create);
+        service.searchByFacets(data, null).as(StepVerifier::create);
 
     if (responseStatus != 200) {
       step.expectError(ResponseStatusException.class).verify();
@@ -145,44 +140,32 @@ class BcRegistryServiceIntegrationTest extends AbstractTestContainerIntegrationT
       int documentResponseStatus,
       String facetResponse,
       boolean shouldFail,
-      BcRegistryDocumentDto expected
-  ) {
+      BcRegistryDocumentDto expected) {
 
-    bcRegistryStub
-        .stubFor(
-            post(urlPathEqualTo("/registry-search/api/v2/search/businesses"))
-                .willReturn(
-                    aResponse()
-                        .withStatus(200)
-                        .withHeader("Content-Type", "application/json")
-                        .withBody(facetResponse)
-                )
-        );
+    bcRegistryStub.stubFor(
+        post(urlPathEqualTo("/registry-search/api/v2/search/businesses"))
+            .willReturn(
+                aResponse()
+                    .withStatus(200)
+                    .withHeader("Content-Type", "application/json")
+                    .withBody(facetResponse)));
 
-    bcRegistryStub
-        .stubFor(post(urlPathEqualTo(
-            "/registry-search/api/v1/businesses/" + data + "/documents/requests"))
+    bcRegistryStub.stubFor(
+        post(urlPathEqualTo("/registry-search/api/v1/businesses/" + data + "/documents/requests"))
             .willReturn(
                 status(documentRequestStatus)
                     .withHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
-                    .withBody(documentRequestResponse)
-            )
-        );
+                    .withBody(documentRequestResponse)));
 
-    bcRegistryStub
-        .stubFor(get(urlPathEqualTo(
-            "/registry-search/api/v1/businesses/" + data + "/documents/aa0a00a0a"))
+    bcRegistryStub.stubFor(
+        get(urlPathEqualTo("/registry-search/api/v1/businesses/" + data + "/documents/aa0a00a0a"))
             .willReturn(
                 status(documentResponseStatus)
                     .withHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
-                    .withBody(documentResponseResponse)
-            )
-        );
+                    .withBody(documentResponseResponse)));
 
     FirstStep<BcRegistryDocumentDto> step =
-        service
-            .requestDocumentData(data)
-            .as(StepVerifier::create);
+        service.requestDocumentData(data).as(StepVerifier::create);
 
     if (shouldFail) {
       step.expectError(ResponseStatusException.class).verify();
@@ -195,16 +178,13 @@ class BcRegistryServiceIntegrationTest extends AbstractTestContainerIntegrationT
   @DisplayName("should error when facet response is malformed JSON")
   void shouldErrorWhenFacetResponseIsMalformedJson() {
 
-    bcRegistryStub
-        .stubFor(
-            post(urlPathEqualTo("/registry-search/api/v2/search/businesses"))
-                .willReturn(
-                    aResponse()
-                        .withStatus(200)
-                        .withHeader("Content-Type", "application/json")
-                        .withBody("this is not valid json at all {{{")
-                )
-        );
+    bcRegistryStub.stubFor(
+        post(urlPathEqualTo("/registry-search/api/v2/search/businesses"))
+            .willReturn(
+                aResponse()
+                    .withStatus(200)
+                    .withHeader("Content-Type", "application/json")
+                    .withBody("this is not valid json at all {{{")));
 
     service
         .searchByFacets("C0123456", null)
@@ -222,10 +202,7 @@ class BcRegistryServiceIntegrationTest extends AbstractTestContainerIntegrationT
     // The document branch always fires now; here it fails and is isolated to an empty completion.
     stubDocumentRequest(IDENTIFIER, 500, BCREG_FACET_FAIL);
 
-    service.getGoodStanding(IDENTIFIER)
-        .as(StepVerifier::create)
-        .expectNext("Y")
-        .verifyComplete();
+    service.getGoodStanding(IDENTIFIER).as(StepVerifier::create).expectNext("Y").verifyComplete();
 
     bcRegistryStub.verify(1, postRequestedFor(urlPathEqualTo(facetPath())));
     bcRegistryStub.verify(1, postRequestedFor(urlPathEqualTo(docRequestPath(IDENTIFIER))));
@@ -238,10 +215,7 @@ class BcRegistryServiceIntegrationTest extends AbstractTestContainerIntegrationT
     stubFacet(200, asNotInGoodStanding(BCREG_FACET_ANY), 200);
     stubDocumentRequest(IDENTIFIER, 500, BCREG_FACET_FAIL);
 
-    service.getGoodStanding(IDENTIFIER)
-        .as(StepVerifier::create)
-        .expectNext("N")
-        .verifyComplete();
+    service.getGoodStanding(IDENTIFIER).as(StepVerifier::create).expectNext("N").verifyComplete();
   }
 
   @Test
@@ -253,7 +227,8 @@ class BcRegistryServiceIntegrationTest extends AbstractTestContainerIntegrationT
     stubDocumentRequest(IDENTIFIER, 201, BCREG_DOC_REQ_RES, 5_000);
     stubDocumentGet(IDENTIFIER, 200, BCREG_DOC_SP_PERSON, 5_000);
 
-    service.getGoodStanding(IDENTIFIER)
+    service
+        .getGoodStanding(IDENTIFIER)
         .as(StepVerifier::create)
         .expectNext("Y")
         .expectComplete()
@@ -268,7 +243,8 @@ class BcRegistryServiceIntegrationTest extends AbstractTestContainerIntegrationT
     stubDocumentRequest(SP_IDENTIFIER, 201, BCREG_DOC_REQ_RES);
     stubDocumentGet(SP_IDENTIFIER, 200, BCREG_DOC_SP_PERSON);
 
-    service.getGoodStanding(SP_IDENTIFIER)
+    service
+        .getGoodStanding(SP_IDENTIFIER)
         .as(StepVerifier::create)
         .expectNext("Y")
         .verifyComplete();
@@ -281,7 +257,8 @@ class BcRegistryServiceIntegrationTest extends AbstractTestContainerIntegrationT
     stubDocumentRequest(SP_IDENTIFIER, 201, BCREG_DOC_REQ_RES);
     stubDocumentGet(SP_IDENTIFIER, 200, asNotInGoodStanding(BCREG_DOC_SP_PERSON));
 
-    service.getGoodStanding(SP_IDENTIFIER)
+    service
+        .getGoodStanding(SP_IDENTIFIER)
         .as(StepVerifier::create)
         .expectNext("N")
         .verifyComplete();
@@ -298,7 +275,8 @@ class BcRegistryServiceIntegrationTest extends AbstractTestContainerIntegrationT
     stubDocumentRequest(SP_IDENTIFIER, 201, BCREG_DOC_REQ_RES);
     stubDocumentGet(SP_IDENTIFIER, 200, BCREG_DOC_SP_PERSON);
 
-    service.getGoodStanding(SP_IDENTIFIER)
+    service
+        .getGoodStanding(SP_IDENTIFIER)
         .as(StepVerifier::create)
         .expectNext("Y")
         .verifyComplete();
@@ -310,7 +288,8 @@ class BcRegistryServiceIntegrationTest extends AbstractTestContainerIntegrationT
     stubFacet(500, BCREG_FACET_500, 0);
     stubDocumentRequest(IDENTIFIER, 500, BCREG_FACET_500);
 
-    service.getGoodStanding(IDENTIFIER)
+    service
+        .getGoodStanding(IDENTIFIER)
         .as(StepVerifier::create)
         .expectNext(StringUtils.EMPTY)
         .verifyComplete();
@@ -328,7 +307,8 @@ class BcRegistryServiceIntegrationTest extends AbstractTestContainerIntegrationT
     // A document payload with no business block must not NPE the document branch.
     stubDocumentGet(SP_IDENTIFIER, 200, NO_DATA);
 
-    service.getGoodStanding(SP_IDENTIFIER)
+    service
+        .getGoodStanding(SP_IDENTIFIER)
         .as(StepVerifier::create)
         .expectNext(StringUtils.EMPTY)
         .expectComplete()
@@ -342,13 +322,14 @@ class BcRegistryServiceIntegrationTest extends AbstractTestContainerIntegrationT
     // NoClientDataFound, so it escaped the fallback below and became a 500 on this path.
     bcRegistryStub.stubFor(
         post(urlPathEqualTo(docRequestPath(SP_IDENTIFIER)))
-            .willReturn(aResponse()
-                .withStatus(200)
-                .withHeader("Content-Type", "application/json")
-                .withBody("{\"businessIdentifier\": \"FM0123210\"}"))
-    );
+            .willReturn(
+                aResponse()
+                    .withStatus(200)
+                    .withHeader("Content-Type", "application/json")
+                    .withBody("{\"businessIdentifier\": \"FM0123210\"}")));
 
-    service.requestDocumentData(SP_IDENTIFIER)
+    service
+        .requestDocumentData(SP_IDENTIFIER)
         .as(StepVerifier::create)
         .expectNextCount(0)
         .verifyComplete();
@@ -361,7 +342,8 @@ class BcRegistryServiceIntegrationTest extends AbstractTestContainerIntegrationT
     stubFacet(200, BCREG_FACET_EMPTY, 0);
     stubDocumentRequest(SP_IDENTIFIER, 200, "{\"businessIdentifier\": \"FM0123210\"}");
 
-    service.getGoodStanding(SP_IDENTIFIER)
+    service
+        .getGoodStanding(SP_IDENTIFIER)
         .as(StepVerifier::create)
         .expectNext(StringUtils.EMPTY)
         .expectComplete()
@@ -374,7 +356,8 @@ class BcRegistryServiceIntegrationTest extends AbstractTestContainerIntegrationT
     stubFacetFault();
     stubDocumentRequestFault(IDENTIFIER);
 
-    service.getGoodStanding(IDENTIFIER)
+    service
+        .getGoodStanding(IDENTIFIER)
         .as(StepVerifier::create)
         .expectNext(StringUtils.EMPTY)
         .expectComplete()
@@ -391,7 +374,8 @@ class BcRegistryServiceIntegrationTest extends AbstractTestContainerIntegrationT
     stubDocumentRequest(SP_IDENTIFIER, 201, BCREG_DOC_REQ_RES);
     stubDocumentGet(SP_IDENTIFIER, 200, BCREG_DOC_SP_PERSON);
 
-    service.getGoodStanding(SP_IDENTIFIER)
+    service
+        .getGoodStanding(SP_IDENTIFIER)
         .as(StepVerifier::create)
         .expectNext("Y")
         .expectComplete()
@@ -422,16 +406,13 @@ class BcRegistryServiceIntegrationTest extends AbstractTestContainerIntegrationT
                     .withStatus(status)
                     .withFixedDelay(delayMs)
                     .withHeader("Content-Type", "application/json")
-                    .withBody(body)
-            )
-    );
+                    .withBody(body)));
   }
 
   private void stubFacetFault() {
     bcRegistryStub.stubFor(
         post(urlPathEqualTo(facetPath()))
-            .willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER))
-    );
+            .willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER)));
   }
 
   private void stubDocumentRequest(String identifier, int status, String body) {
@@ -446,16 +427,13 @@ class BcRegistryServiceIntegrationTest extends AbstractTestContainerIntegrationT
                     .withStatus(status)
                     .withFixedDelay(delayMs)
                     .withHeader("Content-Type", "application/json")
-                    .withBody(body)
-            )
-    );
+                    .withBody(body)));
   }
 
   private void stubDocumentRequestFault(String identifier) {
     bcRegistryStub.stubFor(
         post(urlPathEqualTo(docRequestPath(identifier)))
-            .willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER))
-    );
+            .willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER)));
   }
 
   private void stubDocumentGet(String identifier, int status, String body) {
@@ -470,45 +448,25 @@ class BcRegistryServiceIntegrationTest extends AbstractTestContainerIntegrationT
                     .withStatus(status)
                     .withFixedDelay(delayMs)
                     .withHeader("Content-Type", "application/json")
-                    .withBody(body)
-            )
-    );
+                    .withBody(body)));
   }
 
   private static Stream<Arguments> byFacets() {
     return Stream.of(
-        Arguments.of(
-            named("Request messed up", "C0123456"),
-            BCREG_FACET_FAIL, 400, null
-        ),
-        Arguments.of(
-            named("Wrong key", "C0123456"),
-            BCREG_FACET_401, 401, null
-        ),
-        Arguments.of(
-            named("500 error", "C0123456"),
-            BCREG_FACET_500, 500, null
-        ),
-        Arguments.of(
-            named("No data", "C0123456"),
-            BCREG_FACET_EMPTY, 200, null
-        ),
+        Arguments.of(named("Request messed up", "C0123456"), BCREG_FACET_FAIL, 400, null),
+        Arguments.of(named("Wrong key", "C0123456"), BCREG_FACET_401, 401, null),
+        Arguments.of(named("500 error", "C0123456"), BCREG_FACET_500, 500, null),
+        Arguments.of(named("No data", "C0123456"), BCREG_FACET_EMPTY, 200, null),
         Arguments.of(
             named("Corporation", "C0123456"),
-            BCREG_FACET_ANY, 200,
+            BCREG_FACET_ANY,
+            200,
             new BcRegistryFacetSearchResultEntryDto(
-                "100000000000001",
-                "C0123456",
-                "C",
-                "EXAMPLE COMPANY LTD.",
-                "ACTIVE",
-                true,
-                null
-            )
-        ),
+                "100000000000001", "C0123456", "C", "EXAMPLE COMPANY LTD.", "ACTIVE", true, null)),
         Arguments.of(
             named("Sole Prop owned by corporation", "FM0123456"),
-            BCREG_FACET_SP_ORG, 200,
+            BCREG_FACET_SP_ORG,
+            200,
             new BcRegistryFacetSearchResultEntryDto(
                 "100000000000002",
                 "FM0123456",
@@ -518,16 +476,11 @@ class BcRegistryServiceIntegrationTest extends AbstractTestContainerIntegrationT
                 null,
                 List.of(
                     new BcRegistryFacetPartyDto(
-                        "EXAMPLE COMPANY LTD.",
-                        List.of("proprietor"),
-                        "organization"
-                    )
-                )
-            )
-        ),
+                        "EXAMPLE COMPANY LTD.", List.of("proprietor"), "organization")))),
         Arguments.of(
             named("Sole Prop owned by person", "FM0123210"),
-            BCREG_FACET_SP_PERSON, 200,
+            BCREG_FACET_SP_PERSON,
+            200,
             new BcRegistryFacetSearchResultEntryDto(
                 "100000000000003",
                 "FM0123210",
@@ -537,16 +490,11 @@ class BcRegistryServiceIntegrationTest extends AbstractTestContainerIntegrationT
                 null,
                 List.of(
                     new BcRegistryFacetPartyDto(
-                        "JOHNATHAN WICK",
-                        List.of("proprietor"),
-                        "person"
-                    )
-                )
-            )
-        ),
+                        "JOHNATHAN WICK", List.of("proprietor"), "person")))),
         Arguments.of(
             named("General partnership with multiple partners", "FM0123432"),
-            BCREG_FACET_GP, 200,
+            BCREG_FACET_GP,
+            200,
             new BcRegistryFacetSearchResultEntryDto(
                 StringUtils.EMPTY,
                 "FM0123432",
@@ -556,21 +504,12 @@ class BcRegistryServiceIntegrationTest extends AbstractTestContainerIntegrationT
                 null,
                 List.of(
                     new BcRegistryFacetPartyDto(
-                        "JOHNATHAN VALELONG WICK",
-                        List.of("partner"),
-                        "person"
-                    ),
-                    new BcRegistryFacetPartyDto(
-                        "RUSKA ROMA",
-                        List.of("partner"),
-                        "person"
-                    )
-                )
-            )
-        ),
+                        "JOHNATHAN VALELONG WICK", List.of("partner"), "person"),
+                    new BcRegistryFacetPartyDto("RUSKA ROMA", List.of("partner"), "person")))),
         Arguments.of(
             named("XP means some kind of partnership", "XP0123456"),
-            BCREG_FACET_XP, 200,
+            BCREG_FACET_XP,
+            200,
             new BcRegistryFacetSearchResultEntryDto(
                 null,
                 "XP0123456",
@@ -580,84 +519,91 @@ class BcRegistryServiceIntegrationTest extends AbstractTestContainerIntegrationT
                 null,
                 List.of(
                     new BcRegistryFacetPartyDto(
-                        "EXAMPLE INVESTMENTS INC.",
-                        List.of("partner"),
-                        "organization"
-                    )
-                )
-            )
-        )
-    );
+                        "EXAMPLE INVESTMENTS INC.", List.of("partner"), "organization")))));
   }
 
   private static Stream<Arguments> byDocument() {
-    return
-        Stream.of(
-            Arguments.of(
-                named("Request messed up", "C0123456"),
-                BCREG_FACET_FAIL, 400,
-                BCREG_FACET_FAIL, 400,
-                NO_DATA, true,
-                null
-            ),
-            Arguments.of(
-                named("Wrong key", "C0123456"),
-                BCREG_FACET_401, 401,
-                BCREG_FACET_401, 401,
-                NO_DATA, true,
-                null
-            ),
-            Arguments.of(
-                named("500 error", "C0123456"),
-                BCREG_FACET_500, 500,
-                BCREG_FACET_500, 500,
-                NO_DATA, true,
-                null
-            ),
-            Arguments.of(
-                named("Company do not have response", "C0123456"),
-                BCREG_DOC_REQ_FAIL, 400,
-                NO_DATA, 200,
-                BCREG_FACET_ANY, false,
-                BCREG_DOCOBJ_ANY
-            ),
-            Arguments.of(
-                named("Sole proprietorship owned by person", "FM0123210"),
-                BCREG_DOC_REQ_RES, 201,
-                BCREG_DOC_SP_PERSON, 200,
-                BCREG_FACET_EMPTY, false,
-                BCREG_DOCOBJ_SP_PERSON
-            ),
-            Arguments.of(
-                named("Sole proprietorship owned by organization", "FM0123456"),
-                BCREG_DOC_REQ_RES, 201,
-                BCREG_DOC_SP_ORG, 200,
-                BCREG_FACET_EMPTY, false,
-                BCREG_DOCOBJ_SP_ORG
-            ),
-            Arguments.of(
-                named("General partnership with multiple owners", "FM0123432"),
-                BCREG_DOC_REQ_RES, 201,
-                BCREG_DOC_GP, 200,
-                BCREG_FACET_EMPTY, false,
-                BCREG_DOCOBJ_GP
-            ),
-            Arguments.of(
-                named("XP with a single org owner", "XP0123456"),
-                BCREG_DOC_REQ_FAIL, 400,
-                NO_DATA, 200,
-                BCREG_FACET_XP, false,
-                BCREG_DOCOBJ_XP
-            ),
-            Arguments.of(
-                named("Malformed document JSON falls back to facet", "C0123456"),
-                BCREG_DOC_REQ_RES, 201,
-                "this is not valid json {{{", 200,
-                BCREG_FACET_ANY, false,
-                BCREG_DOCOBJ_ANY
-            )
-        );
-
+    return Stream.of(
+        Arguments.of(
+            named("Request messed up", "C0123456"),
+            BCREG_FACET_FAIL,
+            400,
+            BCREG_FACET_FAIL,
+            400,
+            NO_DATA,
+            true,
+            null),
+        Arguments.of(
+            named("Wrong key", "C0123456"),
+            BCREG_FACET_401,
+            401,
+            BCREG_FACET_401,
+            401,
+            NO_DATA,
+            true,
+            null),
+        Arguments.of(
+            named("500 error", "C0123456"),
+            BCREG_FACET_500,
+            500,
+            BCREG_FACET_500,
+            500,
+            NO_DATA,
+            true,
+            null),
+        Arguments.of(
+            named("Company do not have response", "C0123456"),
+            BCREG_DOC_REQ_FAIL,
+            400,
+            NO_DATA,
+            200,
+            BCREG_FACET_ANY,
+            false,
+            BCREG_DOCOBJ_ANY),
+        Arguments.of(
+            named("Sole proprietorship owned by person", "FM0123210"),
+            BCREG_DOC_REQ_RES,
+            201,
+            BCREG_DOC_SP_PERSON,
+            200,
+            BCREG_FACET_EMPTY,
+            false,
+            BCREG_DOCOBJ_SP_PERSON),
+        Arguments.of(
+            named("Sole proprietorship owned by organization", "FM0123456"),
+            BCREG_DOC_REQ_RES,
+            201,
+            BCREG_DOC_SP_ORG,
+            200,
+            BCREG_FACET_EMPTY,
+            false,
+            BCREG_DOCOBJ_SP_ORG),
+        Arguments.of(
+            named("General partnership with multiple owners", "FM0123432"),
+            BCREG_DOC_REQ_RES,
+            201,
+            BCREG_DOC_GP,
+            200,
+            BCREG_FACET_EMPTY,
+            false,
+            BCREG_DOCOBJ_GP),
+        Arguments.of(
+            named("XP with a single org owner", "XP0123456"),
+            BCREG_DOC_REQ_FAIL,
+            400,
+            NO_DATA,
+            200,
+            BCREG_FACET_XP,
+            false,
+            BCREG_DOCOBJ_XP),
+        Arguments.of(
+            named("Malformed document JSON falls back to facet", "C0123456"),
+            BCREG_DOC_REQ_RES,
+            201,
+            "this is not valid json {{{",
+            200,
+            BCREG_FACET_ANY,
+            false,
+            BCREG_DOCOBJ_ANY));
   }
-
 }

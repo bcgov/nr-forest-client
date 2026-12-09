@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -18,15 +17,14 @@ import org.springframework.security.oauth2.jwt.Jwt;
 /**
  * Converts a {@link Jwt} into Spring Security authorities.
  *
- * <p>Role authorities are loaded from Keycloak/CSS claims first ({@code client_roles}, then
- * {@code resource_access.<azp>.roles}), with fallback to legacy Cognito {@code cognito:groups}.
- * {@code FAM:} bookkeeping entries are ignored. Provider authority is derived from {@code
- * identity_provider}/{@code idp} with fallback to legacy {@code custom:idp_name}; FAM BCSC
- * aliases ({@code ca.bc.gov.flnr.fam.*}) normalize to {@code BCSC}.
+ * <p>Role authorities are loaded from Keycloak/CSS claims first ({@code client_roles}, then {@code
+ * resource_access.<azp>.roles}), with fallback to legacy Cognito {@code cognito:groups}. {@code
+ * FAM:} bookkeeping entries are ignored. Provider authority is derived from {@code
+ * identity_provider}/{@code idp} with fallback to legacy {@code custom:idp_name}; FAM BCSC aliases
+ * ({@code ca.bc.gov.flnr.fam.*}) normalize to {@code BCSC}.
  */
 @Slf4j
-public class GrantedAuthoritiesConverter
-    implements Converter<Jwt, Collection<GrantedAuthority>> {
+public class GrantedAuthoritiesConverter implements Converter<Jwt, Collection<GrantedAuthority>> {
 
   static final String CLAIM_CLIENT_ROLES = "client_roles";
   static final String CLAIM_RESOURCE_ACCESS = "resource_access";
@@ -132,10 +130,7 @@ public class GrantedAuthoritiesConverter
     if (!(claim instanceof List<?> entries)) {
       return List.of();
     }
-    return entries.stream()
-        .filter(Objects::nonNull)
-        .map(Object::toString)
-        .toList();
+    return entries.stream().filter(Objects::nonNull).map(Object::toString).toList();
   }
 
   /**

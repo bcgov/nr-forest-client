@@ -45,8 +45,8 @@ import tools.jackson.databind.JsonNode;
  * ForestClientDto objects. It provides several methods to search for clients in the legacy system
  * using different search criteria.
  *
- * <p>It is annotated with @Slf4j for logging, @Service to indicate that it's a
- * Spring service bean, and @Observed for metrics.
+ * <p>It is annotated with @Slf4j for logging, @Service to indicate that it's a Spring service bean,
+ * and @Observed for metrics.
  *
  * <p>Each method logs the search parameters and the results for debugging purposes.
  */
@@ -67,47 +67,42 @@ public class ClientLegacyService {
    * registration number and company name.
    *
    * @param registrationNumber the registration number to search for
-   * @param companyName        the company name to search for
-   * @param userId             the id of the user making the request
-   * @param businessId         the id of the business making the request in case of bceid
+   * @param companyName the company name to search for
+   * @param userId the id of the user making the request
+   * @param businessId the id of the business making the request in case of bceid
    * @return a Flux of ForestClientDto objects matching the search criteria
    */
   public Flux<ForestClientDto> searchLegacy(
-      String registrationNumber,
-      String companyName,
-      String userId,
-      String businessId
-  ) {
+      String registrationNumber, String companyName, String userId, String businessId) {
 
-    log.info("Searching for registration number {} and company name {} in legacy",
-        registrationNumber, companyName);
+    log.info(
+        "Searching for registration number {} and company name {} in legacy",
+        registrationNumber,
+        companyName);
 
-    return
-        legacyApi
-            .get()
-            .uri(builder ->
+    return legacyApi
+        .get()
+        .uri(
+            builder ->
                 builder
                     .path("/api/search/registrationOrName")
-                    .queryParamIfPresent("registrationNumber",
-                        Optional
-                            .ofNullable(registrationNumber)
+                    .queryParamIfPresent(
+                        "registrationNumber",
+                        Optional.ofNullable(registrationNumber)
                             .filter(StringUtils::isNotBlank)
-                            .or(
-                                () -> Optional
-                                    .ofNullable(userId)
-                                    .filter(StringUtils::isNotBlank)
-                            )
-                    )
+                            .or(() -> Optional.ofNullable(userId).filter(StringUtils::isNotBlank)))
                     .queryParamIfPresent("companyName", Optional.ofNullable(companyName))
-                    .build(Map.of())
-            )
-            .exchangeToFlux(response -> response.bodyToFlux(ForestClientDto.class))
-            .name(REQUEST_LEGACY)
-            .tag("kind", "registrationOrNameSearch")
-            .doOnNext(
-                dto -> log.info(
+                    .build(Map.of()))
+        .exchangeToFlux(response -> response.bodyToFlux(ForestClientDto.class))
+        .name(REQUEST_LEGACY)
+        .tag("kind", "registrationOrNameSearch")
+        .doOnNext(
+            dto ->
+                log.info(
                     "Found Legacy data for {} and company name {} in legacy with client number {}",
-                    registrationNumber, companyName, dto.clientNumber()));
+                    registrationNumber,
+                    companyName,
+                    dto.clientNumber()));
   }
 
   /**
@@ -117,173 +112,163 @@ public class ClientLegacyService {
    * provided client number. Optionally, a list of groups can be specified to refine the search
    * criteria. If a matching record is found, it is returned as a {@link ForestClientDetailsDto}.
    *
-   * <p>An unknown client number is answered by legacy with 404 and a plain-text body, and
-   * {@code exchangeToMono} bypasses the default status handlers, so that body would be fed to the
-   * JSON decoder and fail with a {@code DecodingException} that no caller arm recognises. That is
-   * the actual source of the 500 "An unexpected error occurred" on
-   * {@code GET /api/clients/{clientNumber}/good-standing}: the request never reaches BC Registry.
-   * A 404 now completes empty, which every caller already handles via {@code switchIfEmpty} or
-   * {@code defaultIfEmpty}.
+   * <p>An unknown client number is answered by legacy with 404 and a plain-text body, and {@code
+   * exchangeToMono} bypasses the default status handlers, so that body would be fed to the JSON
+   * decoder and fail with a {@code DecodingException} that no caller arm recognises. That is the
+   * actual source of the 500 "An unexpected error occurred" on {@code GET
+   * /api/clients/{clientNumber}/good-standing}: the request never reaches BC Registry. A 404 now
+   * completes empty, which every caller already handles via {@code switchIfEmpty} or {@code
+   * defaultIfEmpty}.
    *
    * @param clientNumber the client number to search for
    * @return a {@link Mono} emitting the {@link ForestClientDetailsDto} if the client is found, or
-   *         completing empty when legacy has no such client
+   *     completing empty when legacy has no such client
    */
   public Mono<ForestClientDetailsDto> searchByClientNumber(String clientNumber) {
     log.info("Searching for client number {} in legacy", clientNumber);
 
-    return
-        legacyApi
-            .get()
-            .uri("/api/search/clientNumber/{clientNumber}", clientNumber)
-            .exchangeToMono(response -> {
+    return legacyApi
+        .get()
+        .uri("/api/search/clientNumber/{clientNumber}", clientNumber)
+        .exchangeToMono(
+            response -> {
               if (response.statusCode().isSameCodeAs(HttpStatusCode.valueOf(404))) {
                 log.info("No legacy data for client number {}", clientNumber);
                 return response.releaseBody().then(Mono.empty());
               }
               return response.bodyToMono(ForestClientDetailsDto.class);
             })
-            .name(REQUEST_LEGACY)
-            .tag("kind", "clientNumberSearch")
-            .doOnNext(
-                dto -> log.info(
+        .name(REQUEST_LEGACY)
+        .tag("kind", "clientNumberSearch")
+        .doOnNext(
+            dto ->
+                log.info(
                     "Found Legacy data for in legacy with client number {}",
                     Optional.ofNullable(dto.client())
                         .map(client -> client.clientNumber())
-                        .orElse("<missing client block>")
-                )
-            );
+                        .orElse("<missing client block>")));
   }
 
   /**
    * This method is used to search for a client in the legacy system using the client's ID and last
    * name.
    *
-   * @param id       The ID of the client to search for. It could be the driver's license number,
-   *                 passport number or even the BCSC GUID
+   * @param id The ID of the client to search for. It could be the driver's license number, passport
+   *     number or even the BCSC GUID
    * @param lastName The last name of the client to search for.
    * @return A Flux of ForestClientDto objects that match the search criteria.
    */
-  public Flux<ForestClientDto> searchIdAndLastName(
-      String id,
-      String lastName
-  ) {
+  public Flux<ForestClientDto> searchIdAndLastName(String id, String lastName) {
 
     // Log the search parameters for debugging purposes
-    log.info("Searching for id {} and last name {} in legacy",
-        id, lastName);
+    log.info("Searching for id {} and last name {} in legacy", id, lastName);
 
     // Use the WebClient to send a GET request to the legacy API
-    return
-        legacyApi
-            .get()
-            // Build the URI for the request
-            .uri(builder ->
+    return legacyApi
+        .get()
+        // Build the URI for the request
+        .uri(
+            builder ->
                 builder
                     .path("/api/search/idAndLastName")
                     .queryParam("clientId", id)
                     .queryParam("lastName", lastName)
-                    .build(Map.of())
-            )
-            // Convert the response to a Flux of ForestClientDto objects
-            .exchangeToFlux(response -> response.bodyToFlux(ForestClientDto.class))
-            .name(REQUEST_LEGACY)
-            .tag("kind", "idAndLastNameSearch")
-            // Log the results for debugging purposes
-            .doOnNext(
-                dto -> log.info(
+                    .build(Map.of()))
+        // Convert the response to a Flux of ForestClientDto objects
+        .exchangeToFlux(response -> response.bodyToFlux(ForestClientDto.class))
+        .name(REQUEST_LEGACY)
+        .tag("kind", "idAndLastNameSearch")
+        // Log the results for debugging purposes
+        .doOnNext(
+            dto ->
+                log.info(
                     "Found Legacy data for id {} and last name {} in legacy with client number {}",
-                    id, lastName, dto.clientNumber())
-            );
+                    id,
+                    lastName,
+                    dto.clientNumber()));
   }
 
   /**
    * This method is used to search for an individual in the legacy system using the individual's
    * first name, last name, date of birth, and identification.
    *
-   * @param firstName      The first name of the individual to search for.
-   * @param lastName       The last name of the individual to search for.
-   * @param dob            The date of birth of the individual to search for.
+   * @param firstName The first name of the individual to search for.
+   * @param lastName The last name of the individual to search for.
+   * @param dob The date of birth of the individual to search for.
    * @param identification The identification of the individual to search for. It could be the
-   *                       driver's license number, passport number, birth certificate number, etc.
-   *                       It is optional.
+   *     driver's license number, passport number, birth certificate number, etc. It is optional.
    * @return A Flux of ForestClientDto objects that match the search criteria.
    */
   public Flux<ForestClientDto> searchIndividual(
-      String firstName,
-      String lastName,
-      LocalDate dob,
-      String identification
-  ) {
+      String firstName, String lastName, LocalDate dob, String identification) {
 
     // Log the search parameters for debugging purposes
     log.info(
         "Searching for first name {} and last name {} dob {} and possibly a document {} in legacy",
-        firstName, lastName, dob, identification);
+        firstName,
+        lastName,
+        dob,
+        identification);
 
     // Use the WebClient to send a GET request to the legacy API
-    return
-        legacyApi
-            .get()
-            // Build the URI for the request
-            .uri(builder ->
+    return legacyApi
+        .get()
+        // Build the URI for the request
+        .uri(
+            builder ->
                 builder
                     .path("/api/search/individual")
                     .queryParam("firstName", firstName)
                     .queryParam("lastName", lastName)
                     .queryParam("dob", dob)
                     .queryParamIfPresent("identification", Optional.ofNullable(identification))
-                    .build(Map.of())
-            )
-            // Convert the response to a Flux of ForestClientDto objects
-            .exchangeToFlux(response -> response.bodyToFlux(ForestClientDto.class))
-            .name(REQUEST_LEGACY)
-            .tag("kind", "individualSearch")
-            // Log the results for debugging purposes
-            .doOnNext(dto ->
+                    .build(Map.of()))
+        // Convert the response to a Flux of ForestClientDto objects
+        .exchangeToFlux(response -> response.bodyToFlux(ForestClientDto.class))
+        .name(REQUEST_LEGACY)
+        .tag("kind", "individualSearch")
+        // Log the results for debugging purposes
+        .doOnNext(
+            dto ->
                 log.info(
                     "Found data for first {} and last name {} in legacy with client number {}",
-                    firstName, lastName, dto.clientNumber()
-                )
-            );
-
+                    firstName,
+                    lastName,
+                    dto.clientNumber()));
   }
 
   /**
    * This method is used to search for a document in the legacy system using the document's ID type
    * and identification.
    *
-   * @param idType         The type of the ID to search for. It could be the type of document like
-   *                       driver's license, passport, etc.
+   * @param idType The type of the ID to search for. It could be the type of document like driver's
+   *     license, passport, etc.
    * @param identification The identification of the document to search for. It could be the number
-   *                       or code on the document.
+   *     or code on the document.
    * @return A Flux of ForestClientDto objects that match the search criteria.
    */
-  public Flux<ForestClientDto> searchDocument(
-      String idType,
-      String identification
-  ) {
+  public Flux<ForestClientDto> searchDocument(String idType, String identification) {
     // Log the search parameters for debugging purposes
-    log.info("Searching for id type {} and value {} in legacy",
-        idType, identification);
+    log.info("Searching for id type {} and value {} in legacy", idType, identification);
 
     // Use the WebClient to send a GET request to the legacy API
-    return
-        legacyApi
-            .get()
-            // Build the URI for the request
-            .uri("/api/search/id/{idType}/{identification}", idType, identification)
-            // Convert the response to a Flux of ForestClientDto objects
-            .exchangeToFlux(response -> response.bodyToFlux(ForestClientDto.class))
-            .name(REQUEST_LEGACY)
-            .tag("kind", "idTypeIdentificationSearch")
-            // Log the results for debugging purposes
-            .doOnNext(
-                dto -> log.info(
-                    "Found data for id type {} and identification {} in legacy with client number {}",
-                    idType, identification, dto.clientNumber())
-            );
-
+    return legacyApi
+        .get()
+        // Build the URI for the request
+        .uri("/api/search/id/{idType}/{identification}", idType, identification)
+        // Convert the response to a Flux of ForestClientDto objects
+        .exchangeToFlux(response -> response.bodyToFlux(ForestClientDto.class))
+        .name(REQUEST_LEGACY)
+        .tag("kind", "idTypeIdentificationSearch")
+        // Log the results for debugging purposes
+        .doOnNext(
+            dto ->
+                log.info(
+                    "Found data for id type {} and identification {} in legacy with client number"
+                        + " {}",
+                    idType,
+                    identification,
+                    dto.clientNumber()));
   }
 
   /**
@@ -294,70 +279,68 @@ public class ClientLegacyService {
    * <p>The method logs the request parameters and the results for debugging purposes.
    *
    * @param clientTypeCode the code representing the type of client (e.g., individual, corporation)
-   * @param actionCode     the code representing the action being performed (e.g., name change,
-   *                       address change)
+   * @param actionCode the code representing the action being performed (e.g., name change, address
+   *     change)
    * @return a {@link Flux} emitting {@link CodeNameDto} objects that represent the update reasons
-   *        for the specified client type and action code
+   *     for the specified client type and action code
    */
   public Flux<CodeNameDto> findActiveUpdateReasonsByClientTypeAndActionCode(
-      String clientTypeCode,
-      String actionCode
-  ) {
+      String clientTypeCode, String actionCode) {
     // Log the parameters for debugging purposes
-    log.info("Searching for client type {} and action code {} in legacy",
-        clientTypeCode,
-        actionCode);
+    log.info(
+        "Searching for client type {} and action code {} in legacy", clientTypeCode, actionCode);
 
-    return
-        legacyApi
-            .get()
-            .uri("/api/codes/update-reasons/{clientTypeCode}/{actionCode}",
-                clientTypeCode,
-                actionCode)
-            .exchangeToFlux(response -> response.bodyToFlux(CodeNameDto.class))
-            .name(REQUEST_LEGACY)
-            .tag("kind", "updateReasonsCodes")
-            // Log the results for debugging purposes
-            .doOnNext(
-                dto -> log.info(
+    return legacyApi
+        .get()
+        .uri("/api/codes/update-reasons/{clientTypeCode}/{actionCode}", clientTypeCode, actionCode)
+        .exchangeToFlux(response -> response.bodyToFlux(CodeNameDto.class))
+        .name(REQUEST_LEGACY)
+        .tag("kind", "updateReasonsCodes")
+        // Log the results for debugging purposes
+        .doOnNext(
+            dto ->
+                log.info(
                     "Found data for client type {} and action code {} in legacy",
                     clientTypeCode,
-                    actionCode
-                )
-            );
+                    actionCode));
   }
 
   /**
    * Retrieves all locations that were updated along with a client status change.
    *
-   * <p>This method queries the legacy system to find all location codes that were modified
-   * when a client's status was changed to the specified status code. This is useful for
-   * tracking which locations need to be reactivated when a client is activated, or which
-   * locations were deactivated along with the client.
+   * <p>This method queries the legacy system to find all location codes that were modified when a
+   * client's status was changed to the specified status code. This is useful for tracking which
+   * locations need to be reactivated when a client is activated, or which locations were
+   * deactivated along with the client.
    *
    * @param clientNumber the client number to search for
-   * @param statusCode   the status code to filter locations by (e.g., "DAC" for deactivated)
-   * @return a {@link Flux} emitting {@link CodeNameDto} objects representing the locations
-   *         that were updated with the client status change
+   * @param statusCode the status code to filter locations by (e.g., "DAC" for deactivated)
+   * @return a {@link Flux} emitting {@link CodeNameDto} objects representing the locations that
+   *     were updated with the client status change
    */
-  public Flux<CodeNameDto> findAllLocationUpdatedWithClient(String clientNumber, String statusCode) {
-    log.info("Searching for all location updated with client {} and status code {} in legacy",
-        clientNumber, statusCode);
+  public Flux<CodeNameDto> findAllLocationUpdatedWithClient(
+      String clientNumber, String statusCode) {
+    log.info(
+        "Searching for all location updated with client {} and status code {} in legacy",
+        clientNumber,
+        statusCode);
 
-    return
-        legacyApi
-            .get()
-            .uri("/api/locations/by-client-status/{clientNumber}/{clientStatus}", clientNumber, statusCode)
-            .exchangeToFlux(response -> response.bodyToFlux(CodeNameDto.class))
-            .name(REQUEST_LEGACY)
-            .tag("kind", "locationsUpdatedWithClient")
-            // Log the results for debugging purposes
-            .doOnNext(
-                location -> log.info(
+    return legacyApi
+        .get()
+        .uri(
+            "/api/locations/by-client-status/{clientNumber}/{clientStatus}",
+            clientNumber,
+            statusCode)
+        .exchangeToFlux(response -> response.bodyToFlux(CodeNameDto.class))
+        .name(REQUEST_LEGACY)
+        .tag("kind", "locationsUpdatedWithClient")
+        // Log the results for debugging purposes
+        .doOnNext(
+            location ->
+                log.info(
                     "Found location {} updated with client in legacy with status code {}",
-                    location, statusCode
-                )
-            );
+                    location,
+                    statusCode));
   }
 
   /**
@@ -368,13 +351,10 @@ public class ClientLegacyService {
    * purposes.
    *
    * @param searchType The type of search to perform (e.g., "registrationNumber", "companyName").
-   * @param value      The value to search for.
+   * @param value The value to search for.
    * @return A Flux of ForestClientDto objects matching the search criteria.
    */
-  public Flux<ForestClientDto> searchGeneric(
-      String searchType,
-      String value
-  ) {
+  public Flux<ForestClientDto> searchGeneric(String searchType, String value) {
     return searchGeneric(searchType, searchType, value);
   }
 
@@ -384,16 +364,12 @@ public class ClientLegacyService {
    * different parameter name than the search type.
    *
    * @param searchType The type of search to perform (e.g., "registrationNumber", "companyName").
-   * @param paramName  The name of the query parameter to use.
-   * @param value      The value to search for.
-   * @return A Flux of ForestClientDto objects matching the search criteria, or an empty Flux if
-   *         any parameter is blank.
+   * @param paramName The name of the query parameter to use.
+   * @param value The value to search for.
+   * @return A Flux of ForestClientDto objects matching the search criteria, or an empty Flux if any
+   *     parameter is blank.
    */
-  public Flux<ForestClientDto> searchGeneric(
-      String searchType,
-      String paramName,
-      String value
-  ) {
+  public Flux<ForestClientDto> searchGeneric(String searchType, String paramName, String value) {
 
     if (StringUtils.isAnyBlank(searchType, paramName, value)) {
       return Flux.empty();
@@ -405,56 +381,48 @@ public class ClientLegacyService {
   }
 
   /**
-   * Searches for a list of {@link ForestClientDto} in the legacy API based on the given search
-   * type and a map of parameters. This is the most flexible version that accepts multiple query
+   * Searches for a list of {@link ForestClientDto} in the legacy API based on the given search type
+   * and a map of parameters. This is the most flexible version that accepts multiple query
    * parameters.
    *
    * @param searchType The type of search to perform (e.g., "registrationNumber", "companyName").
    * @param parameters A map of query parameter names to their values.
-   * @return A Flux of ForestClientDto objects matching the search criteria, or an empty Flux if
-   *         the search type is blank, parameters are null/empty, or any parameter key/value is
-   *         blank.
+   * @return A Flux of ForestClientDto objects matching the search criteria, or an empty Flux if the
+   *     search type is blank, parameters are null/empty, or any parameter key/value is blank.
    */
   public Flux<ForestClientDto> searchGeneric(
-      String searchType,
-      Map<String, List<String>> parameters
-  ) {
+      String searchType, Map<String, List<String>> parameters) {
 
-    if (
-        StringUtils.isBlank(searchType)
+    if (StringUtils.isBlank(searchType)
         || parameters == null
         || parameters.isEmpty()
         || parameters.values().stream().anyMatch(CollectionUtils::isEmpty)
         || parameters.values().stream().flatMap(List::stream).anyMatch(StringUtils::isBlank)
-        || parameters.keySet().stream().anyMatch(StringUtils::isBlank)
-    ) {
+        || parameters.keySet().stream().anyMatch(StringUtils::isBlank)) {
       return Flux.empty();
     }
 
-    return
-        legacyApi
-            .get()
-            // Build the URI for the request
-            .uri(uriBuilder ->
+    return legacyApi
+        .get()
+        // Build the URI for the request
+        .uri(
+            uriBuilder ->
                 uriBuilder
                     .path("/api/search/" + searchType)
                     .queryParams(CollectionUtils.toMultiValueMap(parameters))
-                    .build(Map.of())
-            )
-            // Convert the response to a Flux of ForestClientDto objects
-            .exchangeToFlux(response -> response.bodyToFlux(ForestClientDto.class))
-            .name(REQUEST_LEGACY)
-            .tag("kind", "searchGeneric" + searchType)
-            // Log the results for debugging purposes
-            .doOnNext(
-                dto -> log.info(
+                    .build(Map.of()))
+        // Convert the response to a Flux of ForestClientDto objects
+        .exchangeToFlux(response -> response.bodyToFlux(ForestClientDto.class))
+        .name(REQUEST_LEGACY)
+        .tag("kind", "searchGeneric" + searchType)
+        // Log the results for debugging purposes
+        .doOnNext(
+            dto ->
+                log.info(
                     "Found data for {} with {} in legacy with client number {}",
                     searchType,
                     parameters,
-                    dto.clientNumber()
-                )
-            );
-
+                    dto.clientNumber()));
   }
 
   /**
@@ -464,18 +432,18 @@ public class ClientLegacyService {
    * @return A Flux of ForestClientDto objects that match the search criteria.
    */
   public Flux<ForestClientDto> searchLocation(AddressSearchDto dto) {
-    return
-        legacyApi
-            .post()
-            .uri("/api/search/address")
-            .body(BodyInserters.fromValue(dto))
-            .exchangeToFlux(response -> response.bodyToFlux(ForestClientDto.class))
-            .name(REQUEST_LEGACY)
-            .tag("kind", "addressSearch")
-            .doOnNext(
-                client -> log.info("Found Legacy data for location search with client number {}",
-                    client.clientNumber())
-            );
+    return legacyApi
+        .post()
+        .uri("/api/search/address")
+        .body(BodyInserters.fromValue(dto))
+        .exchangeToFlux(response -> response.bodyToFlux(ForestClientDto.class))
+        .name(REQUEST_LEGACY)
+        .tag("kind", "addressSearch")
+        .doOnNext(
+            client ->
+                log.info(
+                    "Found Legacy data for location search with client number {}",
+                    client.clientNumber()));
   }
 
   /**
@@ -485,64 +453,60 @@ public class ClientLegacyService {
    * @return A Flux of ForestClientDto objects that match the search criteria.
    */
   public Flux<ForestClientDto> searchContact(ContactSearchDto dto) {
-    return
-        legacyApi
-            .post()
-            .uri("/api/search/contact")
-            .body(BodyInserters.fromValue(dto))
-            .exchangeToFlux(response -> response.bodyToFlux(ForestClientDto.class))
-            .name(REQUEST_LEGACY)
-            .tag("kind", "contactSearch")
-            .doOnNext(
-                client -> log.info("Found Legacy data for contact search with client number {}",
-                    client.clientNumber())
-            );
+    return legacyApi
+        .post()
+        .uri("/api/search/contact")
+        .body(BodyInserters.fromValue(dto))
+        .exchangeToFlux(response -> response.bodyToFlux(ForestClientDto.class))
+        .name(REQUEST_LEGACY)
+        .tag("kind", "contactSearch")
+        .doOnNext(
+            client ->
+                log.info(
+                    "Found Legacy data for contact search with client number {}",
+                    client.clientNumber()));
   }
 
   /**
    * Searches for clients in the legacy system based on the provided keyword, page, and size.
    *
-   * @param page    The page number to retrieve.
-   * @param size    The number of records per page.
+   * @param page The page number to retrieve.
+   * @param size The number of records per page.
    * @param keyword The keyword to search for.
    * @return A Flux of pairs containing ClientListDto objects and the total count of matching
-   * records.
+   *     records.
    */
   public Flux<Pair<ClientListDto, Long>> search(int page, int size, String keyword) {
-    log.info(
-        "Searching clients by keyword {} with page {} and size {}",
-        keyword,
-        page,
-        size
-    );
+    log.info("Searching clients by keyword {} with page {} and size {}", keyword, page, size);
 
     return legacyApi
         .get()
-        .uri(builder ->
-            builder
-                .path("/api/search")
-                .queryParam("page", page)
-                .queryParam("size", size)
-                .queryParam("value", keyword)
-                .build(Map.of())
-        )
-        .exchangeToFlux(response -> {
-          List<String> totalCountHeader = response.headers().header(X_TOTAL_COUNT);
-          Long count = totalCountHeader.isEmpty() ? 0L : Long.valueOf(totalCountHeader.get(0));
+        .uri(
+            builder ->
+                builder
+                    .path("/api/search")
+                    .queryParam("page", page)
+                    .queryParam("size", size)
+                    .queryParam("value", keyword)
+                    .build(Map.of()))
+        .exchangeToFlux(
+            response -> {
+              List<String> totalCountHeader = response.headers().header(X_TOTAL_COUNT);
+              Long count = totalCountHeader.isEmpty() ? 0L : Long.valueOf(totalCountHeader.get(0));
 
-          return response
-              .bodyToFlux(ClientListDto.class)
-              .map(dto -> Pair.of(dto, count));
-        })
+              return response.bodyToFlux(ClientListDto.class).map(dto -> Pair.of(dto, count));
+            })
         .name(REQUEST_LEGACY)
         .tag("kind", "searchByKeyword")
-        .doOnNext(pair -> {
-          ClientListDto dto = pair.getFirst();
-          Long totalCount = pair.getSecond();
-          log.info("Found clients by keyword {}, total count: {}", dto.clientNumber(), totalCount);
-        });
+        .doOnNext(
+            pair -> {
+              ClientListDto dto = pair.getFirst();
+              Long totalCount = pair.getSecond();
+              log.info(
+                  "Found clients by keyword {}, total count: {}", dto.clientNumber(), totalCount);
+            });
   }
-  
+
   /**
    * Performs an advanced search for clients using the provided criteria DTO.
    *
@@ -552,42 +516,42 @@ public class ClientLegacyService {
    * @return a {@link Flux} emitting {@link Pair} objects containing client data and the total count
    */
   public Flux<Pair<ClientListDto, Long>> advancedSearch(
-      int page,
-      int size,
-      ClientAdvancedSearchCriteriaDto criteria
-  ) {
+      int page, int size, ClientAdvancedSearchCriteriaDto criteria) {
     log.info(
         "Performing Advanced Search of clients with criteria {} with page {} and size {}",
         criteria,
         page,
-        size
-    );
+        size);
 
     return legacyApi
         .post()
-        .uri(builder -> builder
-            .path("/api/clients/advanced-search")
-            .queryParam("page", page)
-            .queryParam("size", size)
-            .build())
+        .uri(
+            builder ->
+                builder
+                    .path("/api/clients/advanced-search")
+                    .queryParam("page", page)
+                    .queryParam("size", size)
+                    .build())
         .contentType(MediaType.APPLICATION_JSON)
         .bodyValue(criteria)
-        .exchangeToFlux(response -> {
-          List<String> totalCountHeader = response.headers().header(X_TOTAL_COUNT);
-          Long count = totalCountHeader.isEmpty() ? 0L : Long.valueOf(totalCountHeader.get(0));
+        .exchangeToFlux(
+            response -> {
+              List<String> totalCountHeader = response.headers().header(X_TOTAL_COUNT);
+              Long count = totalCountHeader.isEmpty() ? 0L : Long.valueOf(totalCountHeader.get(0));
 
-          return response
-              .bodyToFlux(ClientListDto.class)
-              .map(dto -> Pair.of(dto, count));
-        })
+              return response.bodyToFlux(ClientListDto.class).map(dto -> Pair.of(dto, count));
+            })
         .name(REQUEST_LEGACY)
         .tag("kind", "advancedSearch")
-        .doOnNext(pair -> {
-          ClientListDto dto = pair.getFirst();
-          Long totalCount = pair.getSecond();
-          log.info("Found clients by advanced search, client number: {}, total count: {}",
-              dto.clientNumber(), totalCount);
-        });
+        .doOnNext(
+            pair -> {
+              ClientListDto dto = pair.getFirst();
+              Long totalCount = pair.getSecond();
+              log.info(
+                  "Found clients by advanced search, client number: {}, total count: {}",
+                  dto.clientNumber(),
+                  totalCount);
+            });
   }
 
   /**
@@ -598,25 +562,20 @@ public class ClientLegacyService {
   public Flux<CodeNameDto> findActiveClientStatusCodes() {
     log.info("Searching for active client statuses in legacy");
 
-    return
-        legacyApi
-            .get()
-            .uri("/api/codes/client-statuses")
-            .exchangeToFlux(response -> response.bodyToFlux(CodeNameDto.class))
-            .name(REQUEST_LEGACY)
-            .tag("kind", "clientStatusActiveCodes")
-            .doOnNext(
-                dto -> log.info(
-                    "Found active client statuses in legacy"
-                )
-            );
+    return legacyApi
+        .get()
+        .uri("/api/codes/client-statuses")
+        .exchangeToFlux(response -> response.bodyToFlux(CodeNameDto.class))
+        .name(REQUEST_LEGACY)
+        .tag("kind", "clientStatusActiveCodes")
+        .doOnNext(dto -> log.info("Found active client statuses in legacy"));
   }
 
   /**
    * Retrieves active client status codes filtered by client type and role from the legacy system.
    *
    * @param clientTypeCode the client type code to filter by.
-   * @param groups         the set of roles to filter by.
+   * @param groups the set of roles to filter by.
    * @return a Flux containing filtered {@link CodeNameDto} objects.
    */
   public Flux<CodeNameDto> findActiveClientStatusCodesByClientTypeAndRole(
@@ -624,7 +583,8 @@ public class ClientLegacyService {
 
     log.info(
         "Searching for active client statuses in legacy by client type {} and role {}",
-        clientTypeCode, groups);
+        clientTypeCode,
+        groups);
 
     return legacyApi
         .get()
@@ -644,11 +604,7 @@ public class ClientLegacyService {
    * @param userName the user that triggered the request
    * @return a {@link Mono} that completes when the patch is applied successfully
    */
-  public Mono<Void> patchClient(
-      String clientNumber,
-      JsonNode forestClient,
-      String userName
-  ) {
+  public Mono<Void> patchClient(String clientNumber, JsonNode forestClient, String userName) {
     log.info("Sending request to the legacy system to patch client {}", clientNumber);
     return legacyApi
         .patch()
@@ -656,14 +612,15 @@ public class ClientLegacyService {
         .contentType(MediaType.asMediaType(new MimeType("application", "json-patch+json")))
         .header(MDC_USERID, userName)
         .body(BodyInserters.fromValue(forestClient))
-        .exchangeToMono(response -> {
-          //if 201 is good, else already exist, so move forward
-          if (response.statusCode().is2xxSuccessful()) {
-            return response.bodyToMono(Void.class);
-          } else {
-            return response.createError();
-          }
-        })
+        .exchangeToMono(
+            response -> {
+              // if 201 is good, else already exist, so move forward
+              if (response.statusCode().is2xxSuccessful()) {
+                return response.bodyToMono(Void.class);
+              } else {
+                return response.createError();
+              }
+            })
         .name(REQUEST_LEGACY)
         .tag("kind", "patchClient");
   }
@@ -676,19 +633,14 @@ public class ClientLegacyService {
   public Flux<CodeNameDto> findActiveRegistryTypeCodes() {
     log.info("Searching for active registry types in legacy");
 
-    return
-        legacyApi
-            .get()
-            .uri("/api/codes/registry-types")
-            .exchangeToFlux(response -> response.bodyToFlux(CodeNameDto.class))
-            .name(REQUEST_LEGACY)
-            .tag("kind", "registryTypeCodes")
-            // Log the results for debugging purposes
-            .doOnNext(
-                dto -> log.info(
-                    "Found active registry types in legacy"
-                )
-            );
+    return legacyApi
+        .get()
+        .uri("/api/codes/registry-types")
+        .exchangeToFlux(response -> response.bodyToFlux(CodeNameDto.class))
+        .name(REQUEST_LEGACY)
+        .tag("kind", "registryTypeCodes")
+        // Log the results for debugging purposes
+        .doOnNext(dto -> log.info("Found active registry types in legacy"));
   }
 
   /**
@@ -698,54 +650,58 @@ public class ClientLegacyService {
    * The results are paginated and can be filtered by source systems.
    *
    * @param clientNumber the client number to retrieve history logs for
-   * @param page         the page number (zero-based) to retrieve
-   * @param size         the number of records per page
-   * @param sources      a list of source system codes to filter the history logs
+   * @param page the page number (zero-based) to retrieve
+   * @param size the number of records per page
+   * @param sources a list of source system codes to filter the history logs
    * @return a {@link Flux} emitting pairs of {@link HistoryLogDto} and the total count of records
    */
   public Mono<Pair<Long, List<HistoryLogDto>>> retrieveHistoryLogs(
       String clientNumber, int page, int size, List<String> sources) {
 
-    log.info("Retrieving history log for client {} with page {} and size {} and sources {}",
-        clientNumber, page, size, sources);
+    log.info(
+        "Retrieving history log for client {} with page {} and size {} and sources {}",
+        clientNumber,
+        page,
+        size,
+        sources);
 
-    List<String> validSources = sources == null
-        ? List.of()
-        : sources.stream()
-            .filter(StringUtils::isNotBlank)
-            .toList();
+    List<String> validSources =
+        sources == null ? List.of() : sources.stream().filter(StringUtils::isNotBlank).toList();
 
-    return
-        legacyApi
-            .get()
-            .uri(builder -> {
-              var uriBuilder = builder
-                  .path("/api/clients/history-logs/" + clientNumber)
-                  .queryParam("page", page)
-                  .queryParam("size", size);
+    return legacyApi
+        .get()
+        .uri(
+            builder -> {
+              var uriBuilder =
+                  builder
+                      .path("/api/clients/history-logs/" + clientNumber)
+                      .queryParam("page", page)
+                      .queryParam("size", size);
               if (!validSources.isEmpty()) {
                 uriBuilder.queryParam("sources", validSources);
               }
               return uriBuilder.build();
             })
-            .exchangeToMono(response -> {
+        .exchangeToMono(
+            response -> {
               List<String> totalCountHeader = response.headers().header(X_TOTAL_COUNT);
-              Long count = totalCountHeader.isEmpty() ? 
-                  0L : Long.valueOf(totalCountHeader.get(0));
+              Long count = totalCountHeader.isEmpty() ? 0L : Long.valueOf(totalCountHeader.get(0));
 
               return response
                   .bodyToFlux(HistoryLogDto.class)
                   .collectList()
                   .map(list -> Pair.of(count, list));
             })
-          .name(REQUEST_LEGACY)
-          .tag("kind", "historyLog")
-            .doOnNext(
-                pair -> log.info(
-                    "Found audit data in legacy system for client number {} (total: {}, returned: {})",
-                    clientNumber, pair.getFirst(), pair.getSecond().size()
-                )
-            );
+        .name(REQUEST_LEGACY)
+        .tag("kind", "historyLog")
+        .doOnNext(
+            pair ->
+                log.info(
+                    "Found audit data in legacy system for client number {} (total: {}, returned:"
+                        + " {})",
+                    clientNumber,
+                    pair.getFirst(),
+                    pair.getSecond().size()));
   }
 
   /**
@@ -756,25 +712,22 @@ public class ClientLegacyService {
    *
    * @param clientTypeCode the client type code to filter registry types by
    * @return a {@link Flux} emitting {@link CodeNameDto} objects representing active registry types
-   *         for the given client type
+   *     for the given client type
    */
   public Flux<CodeNameDto> findActiveRegistryTypeCodesByClientTypeCode(String clientTypeCode) {
     log.info("Searching for active registry types in legacy by client type {}", clientTypeCode);
 
-    return
-        legacyApi
-            .get()
-            .uri("/api/codes/registry-types/{clientTypeCode}", clientTypeCode)
-            .exchangeToFlux(response -> response.bodyToFlux(CodeNameDto.class))
-            .name(REQUEST_LEGACY)
-            .tag("kind", "registryTypeCodes")
-            // Log the results for debugging purposes
-            .doOnNext(
-                dto -> log.info(
-                    "Found active registry types in legacy with client type {}",
-                    clientTypeCode
-                )
-            );
+    return legacyApi
+        .get()
+        .uri("/api/codes/registry-types/{clientTypeCode}", clientTypeCode)
+        .exchangeToFlux(response -> response.bodyToFlux(CodeNameDto.class))
+        .name(REQUEST_LEGACY)
+        .tag("kind", "registryTypeCodes")
+        // Log the results for debugging purposes
+        .doOnNext(
+            dto ->
+                log.info(
+                    "Found active registry types in legacy with client type {}", clientTypeCode));
   }
 
   /**
@@ -788,45 +741,35 @@ public class ClientLegacyService {
   public Flux<CodeNameDto> findActiveClientTypeCodes() {
     log.info("Searching for active client types in legacy");
 
-    return
-        legacyApi
-            .get()
-            .uri("/api/codes/client-types")
-            .exchangeToFlux(response -> response.bodyToFlux(CodeNameDto.class))
-            .name(REQUEST_LEGACY)
-            .tag("kind", "clientTypeCodes")
-            // Log the results for debugging purposes
-            .doOnNext(
-                dto -> log.info(
-                    "Found active client types in legacy"
-                )
-            );
+    return legacyApi
+        .get()
+        .uri("/api/codes/client-types")
+        .exchangeToFlux(response -> response.bodyToFlux(CodeNameDto.class))
+        .name(REQUEST_LEGACY)
+        .tag("kind", "clientTypeCodes")
+        // Log the results for debugging purposes
+        .doOnNext(dto -> log.info("Found active client types in legacy"));
   }
 
   /**
    * Retrieves active client identification type codes from the legacy system.
    *
-   * <p>This method queries the legacy API to find all active client identification type codes,
-   * such as driver's license, passport, etc.
+   * <p>This method queries the legacy API to find all active client identification type codes, such
+   * as driver's license, passport, etc.
    *
    * @return a {@link Flux} emitting {@link CodeNameDto} objects representing active client ID types
    */
   public Flux<CodeNameDto> findActiveIdentificationTypeCodes() {
     log.info("Searching for active client ID types in legacy");
 
-    return
-        legacyApi
-            .get()
-            .uri("/api/codes/client-id-types")
-            .exchangeToFlux(response -> response.bodyToFlux(CodeNameDto.class))
-            .name(REQUEST_LEGACY)
-            .tag("kind", "clientIdTypeCodes")
-            // Log the results for debugging purposes
-            .doOnNext(
-                dto -> log.info(
-                    "Found active client ID types in legacy"
-                )
-            );
+    return legacyApi
+        .get()
+        .uri("/api/codes/client-id-types")
+        .exchangeToFlux(response -> response.bodyToFlux(CodeNameDto.class))
+        .name(REQUEST_LEGACY)
+        .tag("kind", "clientIdTypeCodes")
+        // Log the results for debugging purposes
+        .doOnNext(dto -> log.info("Found active client ID types in legacy"));
   }
 
   /**
@@ -837,73 +780,62 @@ public class ClientLegacyService {
    *
    * @param clientNumber the client number to retrieve related clients for
    * @return a {@link Mono} emitting a map where keys are location codes and values are lists of
-   *         {@link RelatedClientEntryDto} objects representing the related clients at each location
+   *     {@link RelatedClientEntryDto} objects representing the related clients at each location
    */
   public Mono<Map<String, List<RelatedClientEntryDto>>> getRelatedClientList(String clientNumber) {
     log.info("Searching for related clients for relatedClient number {}", clientNumber);
 
-    return
-        legacyApi
-            .get()
-            .uri("/api/clients/{clientNumber}/related-clients", clientNumber)
-            .exchangeToFlux(response -> response.bodyToFlux(ClientRelatedProjection.class))
-            .name(REQUEST_LEGACY)
-            .tag("kind", "relatedClientList")
-            .map(legacyProjection -> 
-              new RelatedClientEntryDto(
-                mapCorrectClient(legacyProjection, true), 
-                mapCorrectClient(legacyProjection, false),
-                new CodeNameDto(
-                    legacyProjection.relationshipCode(),
-                    legacyProjection.relationshipName()),
-                legacyProjection.percentOwnership(),
-                BooleanUtils.toBooleanObject(legacyProjection.signingAuthInd(), "Y", "N", null),
-                legacyProjection.primaryClient()
-              )
-            )
-            .collectList()
-            .map(list -> list
-                .stream()
-                .collect(Collectors.groupingBy(dto -> dto.client().location().code()))
-            )
-            .doOnNext(
-                relatedClient -> log.info(
-                    "Found {} related clients for number: {}",
-                    relatedClient.size(), clientNumber
-                )
-            );
+    return legacyApi
+        .get()
+        .uri("/api/clients/{clientNumber}/related-clients", clientNumber)
+        .exchangeToFlux(response -> response.bodyToFlux(ClientRelatedProjection.class))
+        .name(REQUEST_LEGACY)
+        .tag("kind", "relatedClientList")
+        .map(
+            legacyProjection ->
+                new RelatedClientEntryDto(
+                    mapCorrectClient(legacyProjection, true),
+                    mapCorrectClient(legacyProjection, false),
+                    new CodeNameDto(
+                        legacyProjection.relationshipCode(), legacyProjection.relationshipName()),
+                    legacyProjection.percentOwnership(),
+                    BooleanUtils.toBooleanObject(legacyProjection.signingAuthInd(), "Y", "N", null),
+                    legacyProjection.primaryClient()))
+        .collectList()
+        .map(
+            list ->
+                list.stream().collect(Collectors.groupingBy(dto -> dto.client().location().code())))
+        .doOnNext(
+            relatedClient ->
+                log.info(
+                    "Found {} related clients for number: {}", relatedClient.size(), clientNumber));
   }
 
   /**
-   * Searches for related clients in the legacy system based on the given client number and
-   * optional search criteria.
+   * Searches for related clients in the legacy system based on the given client number and optional
+   * search criteria.
    *
    * <p>This method provides autocomplete functionality for searching related clients. It queries
    * the legacy API to find clients that can be related to the specified client number.
    *
    * @param clientNumber the client number to search related clients for
-   * @param type         the type of search to perform (optional, can be null)
-   * @param value        the search value to filter results
+   * @param type the type of search to perform (optional, can be null)
+   * @param value the search value to filter results
    * @return a {@link Flux} emitting {@link ClientListDto} objects representing matching clients
    */
-  public Flux<ClientListDto> searchRelatedClients(
-      String clientNumber,
-      String type,
-      String value
-  ) {
-    return
-        legacyApi
-            .get()
-            .uri(uriBuilder ->
+  public Flux<ClientListDto> searchRelatedClients(String clientNumber, String type, String value) {
+    return legacyApi
+        .get()
+        .uri(
+            uriBuilder ->
                 uriBuilder
                     .path("/api/search/relation/{clientNumber}")
                     .queryParamIfPresent("type", Optional.ofNullable(type))
                     .queryParam("value", value)
-                    .build(clientNumber)
-            )
-            .exchangeToFlux(response -> response.bodyToFlux(ClientListDto.class))
-            .name(REQUEST_LEGACY)
-            .tag("kind", "relationAutoCompleteSearch");
+                    .build(clientNumber))
+        .exchangeToFlux(response -> response.bodyToFlux(ClientListDto.class))
+        .name(REQUEST_LEGACY)
+        .tag("kind", "relationAutoCompleteSearch");
   }
 
   private boolean isValidClientStatus(CodeNameDto dto, String clientTypeCode, Set<String> groups) {
@@ -941,38 +873,34 @@ public class ClientLegacyService {
    *
    * @param clientTypeCode the client type code to filter relationship types by
    * @return a {@link Flux} emitting {@link CodeNameDto} objects representing active relationship
-   *         types for the given client type
+   *     types for the given client type
    */
   public Flux<CodeNameDto> findActiveRelationshipCodesByClientTypeCode(String clientTypeCode) {
     log.info("Searching for active relationship types in legacy by client type {}", clientTypeCode);
 
-    return
-        legacyApi
-            .get()
-            .uri("/api/codes/relationship-types/{clientTypeCode}", clientTypeCode)
-            .exchangeToFlux(response -> response.bodyToFlux(CodeNameDto.class))
-            .name(REQUEST_LEGACY)
-            .tag("kind", "relationshipTypeCodes")
-            // Log the results for debugging purposes
-            .doOnNext(
-                dto -> log.info(
+    return legacyApi
+        .get()
+        .uri("/api/codes/relationship-types/{clientTypeCode}", clientTypeCode)
+        .exchangeToFlux(response -> response.bodyToFlux(CodeNameDto.class))
+        .name(REQUEST_LEGACY)
+        .tag("kind", "relationshipTypeCodes")
+        // Log the results for debugging purposes
+        .doOnNext(
+            dto ->
+                log.info(
                     "Found active relationship types in legacy with client type {}",
-                    clientTypeCode
-                )
-            );
+                    clientTypeCode));
   }
 
   private RelatedClientDto mapCorrectClient(ClientRelatedProjection projection, boolean primary) {
     if (primary == BooleanUtils.isTrue(projection.primaryClient())) {
       return new RelatedClientDto(
           new CodeNameDto(projection.clientNumber(), projection.clientName()),
-          new CodeNameDto(projection.clientLocnCode(), projection.clientLocnName())
-      );
+          new CodeNameDto(projection.clientLocnCode(), projection.clientLocnName()));
     }
     return new RelatedClientDto(
         new CodeNameDto(projection.relatedClntNmbr(), projection.relatedClntName()),
-        new CodeNameDto(projection.relatedClntLocn(), projection.relatedClntLocnName())
-    );
+        new CodeNameDto(projection.relatedClntLocn(), projection.relatedClntLocnName()));
   }
 
   /**
@@ -985,7 +913,7 @@ public class ClientLegacyService {
    *
    * @param userId the user ID to search for matching IDIR client users
    * @return a {@link Flux} emitting {@link String} values representing the matching IDIR client
-   *         user identifiers, or an empty {@link Flux} if the user ID is blank
+   *     user identifiers, or an empty {@link Flux} if the user ID is blank
    */
   public Flux<String> getClientIdirUsersByUserId(String userId) {
     if (StringUtils.isBlank(userId)) {
@@ -994,8 +922,7 @@ public class ClientLegacyService {
 
     log.info("Searching for IDIR client users that matches for {}", userId);
 
-    return
-      legacyApi
+    return legacyApi
         .get()
         .uri(
             builder ->
@@ -1009,12 +936,6 @@ public class ClientLegacyService {
         .flatMapMany(Flux::fromIterable)
         .name(REQUEST_LEGACY)
         .tag("kind", "clientIdirUsersSearch")
-        .doOnNext(
-            dto ->
-                log.info(
-                    "Found client IDIR users that matches for {}",
-                    userId)
-        );
+        .doOnNext(dto -> log.info("Found client IDIR users that matches for {}", userId));
   }
-  
 }

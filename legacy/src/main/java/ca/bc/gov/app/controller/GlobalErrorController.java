@@ -24,6 +24,7 @@ import org.springframework.web.reactive.function.server.ServerResponse;
 import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Mono;
 
+/** Global error handler for WebFlux requests in the legacy application. */
 @RestControllerAdvice
 @ControllerAdvice
 @Slf4j
@@ -82,5 +83,4 @@ public class GlobalErrorController extends AbstractErrorWebExceptionHandler {
         .contentType(MediaType.APPLICATION_JSON)
         .body(BodyInserters.fromValue(errorMessage));
   }
-  
 }

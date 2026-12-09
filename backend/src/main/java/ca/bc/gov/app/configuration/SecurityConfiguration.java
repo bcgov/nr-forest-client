@@ -38,8 +38,8 @@ import org.springframework.security.web.server.SecurityWebFilterChain;
 public class SecurityConfiguration {
 
   /**
-   * This method is a Spring Bean that configures the Spring Security filter chain.
-   * The filter chain is a mechanism that Spring Security uses to apply security features to HTTP requests.
+   * This method is a Spring Bean that configures the Spring Security filter chain. The filter chain
+   * is a mechanism that Spring Security uses to apply security features to HTTP requests.
    *
    * <p>The application-specific customizers are applied explicitly here instead of being exposed as
    * generic {@code Customizer<T>} beans. Spring Security 7 auto-applies generic customizer beans
@@ -52,7 +52,6 @@ public class SecurityConfiguration {
    * @param csrfCustomizer customizes CSRF handling.
    * @param oauth2Customizer customizes JWT resource-server authentication.
    * @param apiAuthorizationCustomizer customizes endpoint authorization rules.
-   *
    * @return The configured SecurityWebFilterChain.
    */
   @Bean
@@ -62,10 +61,8 @@ public class SecurityConfiguration {
       CorsCustomizer corsCustomizer,
       CsrfCustomizer csrfCustomizer,
       Oauth2Customizer oauth2Customizer,
-      ApiAuthorizationCustomizer apiAuthorizationCustomizer
-  ) {
-    http
-        .headers(headersCustomizer::customize)
+      ApiAuthorizationCustomizer apiAuthorizationCustomizer) {
+    http.headers(headersCustomizer::customize)
         .cors(corsCustomizer::customize)
         .csrf(csrfCustomizer::customize)
         .oauth2ResourceServer(oauth2Customizer::customize)
@@ -90,14 +87,12 @@ public class SecurityConfiguration {
   public ReactiveJwtDecoder jwtDecoder(
       @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuerUri,
       @Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}") String jwkSetUri,
-      @Value("${spring.security.oauth2.resourceserver.jwt.client-id}") String expectedClientId
-  ) {
+      @Value("${spring.security.oauth2.resourceserver.jwt.client-id}") String expectedClientId) {
     NimbusReactiveJwtDecoder decoder = NimbusReactiveJwtDecoder.withJwkSetUri(jwkSetUri).build();
     OAuth2TokenValidator<Jwt> validator =
         new DelegatingOAuth2TokenValidator<>(
             JwtValidators.createDefaultWithIssuer(issuerUri),
-            new AzpClientIdValidator(expectedClientId)
-        );
+            new AzpClientIdValidator(expectedClientId));
     decoder.setJwtValidator(validator);
     return decoder;
   }
@@ -118,8 +113,7 @@ public class SecurityConfiguration {
         return OAuth2TokenValidatorResult.success();
       }
       return OAuth2TokenValidatorResult.failure(
-          new OAuth2Error("invalid_token", "Token azp is not authorized", null)
-      );
+          new OAuth2Error("invalid_token", "Token azp is not authorized", null));
     }
   }
 
@@ -134,28 +128,24 @@ public class SecurityConfiguration {
   @Bean
   public MapReactiveUserDetailsService userDetailsService(ForestClientConfiguration configuration) {
     return new MapReactiveUserDetailsService(
-        configuration
-            .getSecurity()
-            .getServiceAccounts()
-            .stream()
-            .peek(serviceAccount -> {
-              if (StringUtils.isBlank(serviceAccount.secret())) {
-                throw new IllegalStateException(
-                    "Service account secret is not configured (set PROCESSOR_SERVICE_ACCOUNT_SECRET)"
-                );
-              }
-            })
-            .map(serviceAccount ->
-                new User(
-                    serviceAccount.name(),
-                    String.format("{noop}%s", serviceAccount.secret()),
-                    List.of(
-                        new SimpleGrantedAuthority("ROLE_" + ApplicationConstant.USERTYPE_SERVICE_USER))
-                )
-            )
+        configuration.getSecurity().getServiceAccounts().stream()
+            .peek(
+                serviceAccount -> {
+                  if (StringUtils.isBlank(serviceAccount.secret())) {
+                    throw new IllegalStateException(
+                        "Service account secret is not configured (set"
+                            + " PROCESSOR_SERVICE_ACCOUNT_SECRET)");
+                  }
+                })
+            .map(
+                serviceAccount ->
+                    new User(
+                        serviceAccount.name(),
+                        String.format("{noop}%s", serviceAccount.secret()),
+                        List.of(
+                            new SimpleGrantedAuthority(
+                                "ROLE_" + ApplicationConstant.USERTYPE_SERVICE_USER))))
             .map(UserDetails.class::cast)
-            .toList()
-    );
+            .toList());
   }
-
 }
