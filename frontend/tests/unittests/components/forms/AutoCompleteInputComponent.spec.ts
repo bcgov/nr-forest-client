@@ -659,4 +659,85 @@ describe("Auto Complete Input Component", () => {
 
     expect(wrapper.find("[slot='helper-text']").text()).toContain("Custom tip text");
   });
+
+  it("revalidates local rules when external errorMessage is cleared", async () => {
+    const wrapper = mount(AutoCompleteInputComponent, {
+      props: {
+        id,
+        modelValue: "",
+        contents,
+        validations: [(value: any) => (value ? "" : "Field is required")],
+        label: id,
+        errorMessage: "This value is already in use",
+      },
+    });
+
+    await wrapper.setProps({ errorMessage: "" });
+
+    expect(wrapper.emitted("error")).toBeTruthy();
+    expect(wrapper.emitted("error")!.at(-1)![0]).toBe("Field is required");
+    const comboBox = wrapper.find("cds-combo-box").element as any;
+    expect(comboBox.invalid).toBe(true);
+    expect(comboBox.invalidText).toBe("Field is required");
+  });
+
+  it("revalidates local rules when external errorMessage is cleared to undefined", async () => {
+    const wrapper = mount(AutoCompleteInputComponent, {
+      props: {
+        id,
+        modelValue: "",
+        contents,
+        validations: [(value: any) => (value ? "" : "Field is required")],
+        label: id,
+        errorMessage: "This value is already in use",
+      },
+    });
+
+    await wrapper.setProps({ errorMessage: undefined });
+
+    expect(wrapper.emitted("error")).toBeTruthy();
+    expect(wrapper.emitted("error")!.at(-1)![0]).toBe("Field is required");
+    const comboBox = wrapper.find("cds-combo-box").element as any;
+    expect(comboBox.invalid).toBe(true);
+    expect(comboBox.invalidText).toBe("Field is required");
+  });
+
+  it("clears the error when external errorMessage is cleared and the value is valid", async () => {
+    const wrapper = mount(AutoCompleteInputComponent, {
+      props: {
+        id,
+        modelValue: "123 Main St",
+        contents,
+        validations: [(value: any) => (value ? "" : "Field is required")],
+        label: id,
+        errorMessage: "This value is already in use",
+      },
+    });
+
+    await wrapper.setProps({ errorMessage: "" });
+
+    expect(wrapper.emitted("error")).toBeTruthy();
+    expect(wrapper.emitted("error")!.at(-1)![0]).toBe("");
+    const comboBox = wrapper.find("cds-combo-box").element as any;
+    expect(comboBox.invalid).toBe(false);
+    expect(comboBox.invalidText).toBe("");
+  });
+
+  it("does not revalidate when errorMessage changes between empty and undefined", async () => {
+    const wrapper = mount(AutoCompleteInputComponent, {
+      props: {
+        id,
+        modelValue: "",
+        contents,
+        validations: [(value: any) => (value ? "" : "Field is required")],
+        label: id,
+        errorMessage: "",
+      },
+    });
+
+    await wrapper.setProps({ errorMessage: undefined });
+    await wrapper.setProps({ errorMessage: "" });
+
+    expect(wrapper.emitted("error")).toBeFalsy();
+  });
 });

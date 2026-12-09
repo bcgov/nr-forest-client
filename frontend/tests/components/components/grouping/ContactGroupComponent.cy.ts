@@ -564,6 +564,72 @@ describe("<ContactGroupComponent />", () => {
       });
     });
   });
-  
+
+  describe("when external duplicate error is cleared while a required field is empty", () => {
+    it("keeps parent valid state false and displays the local required error", () => {
+      const validCalls: boolean[] = [];
+      let isDuplicated = true;
+      const duplicateValidation = () => () =>
+        isDuplicated ? "This value is already in use" : "";
+
+      cy.get("@contactFixture").then((contact: Contact) => {
+        cy.get("@rolesFixture").then((roles) => {
+          cy.get("@addressesFixture").then((addresses) => {
+            cy.mount(ContactGroupComponent, {
+              props: {
+                id: 1,
+                modelValue: {
+                  ...contact,
+                  firstName: "John",
+                  lastName: "",
+                  email: "john@example.com",
+                  phoneNumber: "(250) 555-0100",
+                  contactType: { value: "BL", text: "Billing" },
+                  locationNames: [{ value: "0", text: addresses[0].name }],
+                },
+                enabled: true,
+                roleList: roles,
+                addressList: addresses,
+                validations: [duplicateValidation],
+                revalidate: false,
+                onValid: (valid: boolean) => validCalls.push(valid),
+              },
+              global: {
+                config: {
+                  globalProperties: {
+                    $features: {
+                      BCEID_MULTI_ADDRESS: false,
+                    },
+                  },
+                },
+              },
+            }).then(({ wrapper }) => {
+              cy.get("#lastName_1")
+                .shadow()
+                .find("input")
+                .should("have.class", "cds--text-input--invalid");
+
+              cy.then(() => {
+                isDuplicated = false;
+                return wrapper.setProps({ revalidate: true });
+              });
+
+              cy.get("#lastName_1")
+                .shadow()
+                .find("input")
+                .should("have.class", "cds--text-input--invalid");
+              cy.get("#lastName_1")
+                .find("[slot='invalid-text']")
+                .should("contain.text", "Please enter the last name");
+              cy.wrap(validCalls).should((calls) => {
+                expect(calls.length).to.be.greaterThan(0);
+                expect(calls[calls.length - 1]).to.equal(false);
+              });
+            });
+          });
+        });
+      });
+    });
+  });
 
 });

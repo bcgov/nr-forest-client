@@ -59,7 +59,13 @@ const warning = ref(false);
 
 watch(
   () => props.errorMessage,
-  () => setError(props.errorMessage)
+  (newVal, oldVal) => {
+    if (newVal) {
+      setError(newVal);
+    } else if (oldVal) {
+      validateInput(inputValue.value);
+    }
+  }
 );
 
 //We set the value prop as a reference for update reason
