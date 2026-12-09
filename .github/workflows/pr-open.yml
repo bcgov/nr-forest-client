@@ -113,3 +113,11 @@ jobs:
       - uses: bcgov/actions/workflow-results@92b2d30258fc67af14cdaa1b6ffddbf6dce86118 # v0.17.0
         with:
           needs: ${{ toJson(needs) }}
+          # Playwright's `github` reporter (e2e/playwright.config.ts) emits a
+          # ::error:: for the FIRST attempt of every flaky test even when the
+          # retry passes. The action treats any error annotation as gate failure
+          # ("job concluded success but has a failure annotation"), so a green
+          # run with flakes reads red and buries real regressions. The job
+          # conclusions in `needs` still gate; retries/flakiness are reported by
+          # the quality reporter and the uploaded Playwright artifacts instead.
+          check_annotations: false
