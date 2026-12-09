@@ -59,10 +59,10 @@ const warning = ref(false);
 
 watch(
   () => props.errorMessage,
-  () => {
-    if (props.errorMessage) {
-      setError(props.errorMessage);
-    } else {
+  (newVal, oldVal) => {
+    if (newVal) {
+      setError(newVal);
+    } else if (oldVal) {
       validateInput(inputValue.value);
     }
   }
