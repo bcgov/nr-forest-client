@@ -20,7 +20,7 @@ jobs:
     steps:
       - name: Calculate the deployment number
         id: calculate
-        run: echo "url=$((${{ github.event.number }} % 50))" >> $GITHUB_OUTPUT
+        run: echo "url=${{ github.event.number }}" >> $GITHUB_OUTPUT
 
   validate:
     name: Validate PR

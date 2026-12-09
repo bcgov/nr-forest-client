@@ -29,8 +29,8 @@ jobs:
       - name: Calculate the deployment number
         id: calculate
         run: |
-          echo "url=${{ github.event.repository.name }}-$((${{ github.event.number }} % 50))-frontend.apps.silver.devops.gov.bc.ca" >> "$GITHUB_OUTPUT"
-          echo "url=${{ github.event.repository.name }}-$((${{ github.event.number }} % 50))-frontend.apps.silver.devops.gov.bc.ca"
+          echo "url=${{ github.event.repository.name }}-${{ github.event.number }}-frontend.apps.silver.devops.gov.bc.ca" >> "$GITHUB_OUTPUT"
+          echo "url=${{ github.event.repository.name }}-${{ github.event.number }}-frontend.apps.silver.devops.gov.bc.ca"
 
   builds:
     name: Builds

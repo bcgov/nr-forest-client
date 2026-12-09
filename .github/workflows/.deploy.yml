@@ -43,7 +43,7 @@ on:
         type: string
       url:
         description: Frontend URL; omit for PRs
-        default: ${{ github.event.repository.name }}-$((${{ github.event.number }} % 50))-frontend.apps.silver.devops.gov.bc.ca
+        default: ${{ github.event.repository.name }}-${{ github.event.number }}-frontend.apps.silver.devops.gov.bc.ca
         required: false
         type: string
 
