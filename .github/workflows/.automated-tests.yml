@@ -127,7 +127,11 @@ jobs:
         run: |
           set -euo pipefail
 
-          for credential in E2E_IDIR_USERNAME E2E_IDIR_PASSWORD E2E_IDIR_TOTP_SECRET E2E_BCEID_USERNAME E2E_BCEID_PASSWORD E2E_BCSC_USERNAME E2E_BCSC_PASSWORD E2E_ADMIN_USERNAME E2E_ADMIN_PASSWORD E2E_ADMIN_TOTP_SECRET E2E_VIEWER_USERNAME E2E_VIEWER_PASSWORD E2E_VIEWER_TOTP_SECRET; do
+          # Only the credentials the suite can actually consume are required. The
+          # @loginAsAdmin / @loginAsViewer scenarios no longer exist, and those secrets
+          # were never provisioned; playwright.config.ts skips a kind whose credentials
+          # are absent, so the optional kinds stay passed through in env: but are not gated.
+          for credential in E2E_IDIR_USERNAME E2E_IDIR_PASSWORD E2E_IDIR_TOTP_SECRET E2E_BCEID_USERNAME E2E_BCEID_PASSWORD E2E_BCSC_USERNAME E2E_BCSC_PASSWORD; do
             if [ -n "${!credential:-}" ]; then
               echo "${credential}: present"
             else
