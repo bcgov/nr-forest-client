@@ -60,7 +60,13 @@ When(
     // The following step types into "Year"; its appearance means the form
     // booted without a blocker, so the probe costs zero on the happy path
     // (EGM F-11: the old wall-clock loop burned 20 s every run).
-    const formReady = fieldHost(page, "Year");
+    // Resolves `data-test="field-birthdateYear"` on any build from `adc9fc51d` on:
+    // BusinessInformationWizardStep.vue:576 passes `id="birthdate"` and DateInputPart
+    // composes the part id as parentId + "Year" (:32) before emitting the key (:100),
+    // so no special case is needed here. On an older build the key matches nothing and
+    // `fieldHost` falls through to the same label arm as before, leaving the race timing
+    // below unchanged either way.
+    const formReady = await fieldHost(page, "Year");
     const outcome = await Promise.race([
       inProgress.first().waitFor({ state: "visible", timeout: 20_000 }).then(() => "inProgress" as const),
       clientExists.first().waitFor({ state: "visible", timeout: 20_000 }).then(() => "clientExists" as const),

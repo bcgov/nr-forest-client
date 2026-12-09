@@ -10,7 +10,7 @@ Then("I select {string} from the {string} form input", async ({ page }, value: s
 Then(
   "I select {string} from the {string} form input for the {string}",
   async ({ page }, value: string, fieldLabel: string, sectionTitle: string) => {
-    await selectFromInput(scopeRoot(page, sectionTitle), fieldLabel, value);
+    await selectFromInput(await scopeRoot(page, sectionTitle), fieldLabel, value);
   },
 );
 
@@ -21,6 +21,6 @@ Then("I select {string} from the {string} multiselect", async ({ page }, value: 
 Then(
   "I select {string} from the {string} multiselect for the {string}",
   async ({ page }, value: string, fieldLabel: string, sectionTitle: string) => {
-    await selectFromMultiselect(scopeRoot(page, sectionTitle), fieldLabel, value);
+    await selectFromMultiselect(await scopeRoot(page, sectionTitle), fieldLabel, value);
   },
 );

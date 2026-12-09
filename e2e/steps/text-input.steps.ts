@@ -14,7 +14,7 @@ Then("I clear the {string} form input", async ({ page }, input: string) => {
 Then(
   "I type {string} into the {string} form input for the {string}",
   async ({ page }, value: string, fieldLabel: string, sectionTitle: string) => {
-    await typeInto(scopeRoot(page, sectionTitle), fieldLabel, value);
+    await typeInto(await scopeRoot(page, sectionTitle), fieldLabel, value);
   },
 );
 
@@ -25,6 +25,6 @@ Then("I replace the {string} with {string} form input", async ({ page }, input: 
 Then(
   "I replace the {string} with {string} form input for the {string}",
   async ({ page }, fieldLabel: string, value: string, sectionTitle: string) => {
-    await replaceInput(scopeRoot(page, sectionTitle), fieldLabel, value);
+    await replaceInput(await scopeRoot(page, sectionTitle), fieldLabel, value);
   },
 );

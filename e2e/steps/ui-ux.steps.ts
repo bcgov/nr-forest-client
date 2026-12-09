@@ -6,6 +6,8 @@ import {
   fieldHost,
   SCOPE_SELECTORS,
   scopeRoot,
+  sectionKeyTarget,
+  type FieldTarget,
   type Root,
 } from "../playwright/helpers/form";
 import { Then } from "./fixtures";
@@ -34,7 +36,7 @@ const resolveScope = (scope: string): string => SCOPE_SELECTORS[scope] ?? scope;
 Then(
   "The {string} component is using the font {string}",
   async ({ page }, component: string, font: string) => {
-    const host = fieldHost(page, component);
+    const host = await fieldHost(page, component);
     await expect(host).toBeAttached();
     await expectComputedStyle(host, "font-family", font);
   },
@@ -43,23 +45,33 @@ Then(
 Then(
   "The {string} component is using the font {string} for the {string}",
   async ({ page }, component: string, font: string, scope: string) => {
-    let root: Root;
+    let root: FieldTarget;
     if (scope === "Primary location" || scope === "Primary contact") {
-      root = scopeRoot(page, scope);
+      root = await scopeRoot(page, scope);
     } else {
-      // Audience no longer forks the scope (EGM F-13): try the explicit
-      // data-text contract first, then the staff accordion - located by its
-      // header button instead of xpath parent hops (V-19).
-      const byDataText = page.locator(`div.frame-01[data-text="${cssAttrValue(scope)}"]`);
-      root =
-        (await byDataText.count()) > 0
-          ? byDataText.first()
-          : page
-              .locator("cds-accordion-item")
-              .filter({ has: page.locator("button", { hasText: scope }) })
-              .first();
+      // Arm 0 - the section's own `data-test` key, when the frontend emits one for this
+      // title. Prepended, not substituted, so the resolution does not depend on which
+      // build is deployed: from `adc9fc51d` on the key exists and wins; on an older
+      // bundle it matches nothing and the two arms below run instead, unchanged from the
+      // version measured to work.
+      const keyed = await sectionKeyTarget(page, scope);
+      if (keyed) {
+        root = keyed;
+      } else {
+        // Audience no longer forks the scope (EGM F-13): try the explicit
+        // data-text contract first, then the staff accordion - located by its
+        // header button instead of xpath parent hops (V-19).
+        const byDataText = page.locator(`div.frame-01[data-text="${cssAttrValue(scope)}"]`);
+        root =
+          (await byDataText.count()) > 0
+            ? byDataText.first()
+            : page
+                .locator("cds-accordion-item")
+                .filter({ has: page.locator("button", { hasText: scope }) })
+                .first();
+      }
     }
-    await expectComputedStyle(fieldHost(root, component), "font-family", font);
+    await expectComputedStyle(await fieldHost(root, component), "font-family", font);
   },
 );
 

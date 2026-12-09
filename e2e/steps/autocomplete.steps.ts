@@ -13,7 +13,7 @@ Then(
 Then(
   "I type {string} and select {string} from the {string} form autocomplete for the {string}",
   async ({ page }, search: string, value: string, fieldLabel: string, sectionTitle: string) => {
-    await autocompleteSelect(page, scopeRoot(page, sectionTitle), fieldLabel, search, value);
+    await autocompleteSelect(page, await scopeRoot(page, sectionTitle), fieldLabel, search, value);
   },
 );
 

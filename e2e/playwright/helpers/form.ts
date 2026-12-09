@@ -1,9 +1,34 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import {
+  DATE_OF_BIRTH_TITLE,
+  PAGE_FIELD_ID_BY_LABEL,
+  datePartFieldIdsForLabel,
+  fieldSelector,
+  groupFieldSelectorsFor,
+  GROUP_SECTION_SELECTOR,
+  parseGroupSectionKey,
+  pickKeyedArmIndex,
+  staticSectionSelectorForTitle,
+  type FieldScope,
+} from "./test-keys.ts";
+
 /**
  * Locator helpers shared by the BDD step definitions. Ports of the Cypress
  * cucumber step logic: Carbon web components keep their <label>/<input> inside
  * open shadow roots, which Playwright CSS/text locators pierce by default.
+ *
+ * ## Fallback-first, always
+ *
+ * Every resolver below tries the stable `data-test` keys mirrored in
+ * `helpers/test-keys.ts` and, when that yields no single unambiguous element, falls
+ * through to the label / `data-text` / `data-focus` anchors that work against the deployed
+ * build. The hooks arrive with `adc9fc51d`, which is not yet on `main`, so the target this
+ * suite points at still serves a bundle predating them - an inference from branch state,
+ * not a fresh probe of the deployed page - and the label arms therefore stay load-bearing.
+ * Whatever is actually deployed, this file must
+ * stay a strict superset of the previous behaviour, never a replacement: a key arm that
+ * cannot resolve must leave the old path reachable, not fail the step.
  */
 export type Root = Page | Locator;
 
@@ -23,9 +48,142 @@ export const labelMatcher = (value: string): RegExp =>
 /** Sections that Cypress resolved with `div.frame-01:first`. */
 const FIRST_FRAME_SECTIONS = ["Primary location", "Primary contact"];
 
-/** The locator for a named section, or undefined when no section is given. */
-const sectionAnchor = (page: Page, section?: string): Locator | undefined => {
-  if (!section) return undefined;
+const FIELD_HOSTS =
+  "cds-text-input, cds-textarea, cds-combo-box, cds-dropdown, cds-multi-select";
+
+/** The host tag `TextareaInputComponent` keys - see {@link areaHost}. */
+const TEXTAREA_HOST = "cds-textarea";
+
+export const cssAttrValue = (value: string): string => value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+
+/* -------------------------------------------------------------------------- */
+/* stable `data-test` arms: key first, today's anchors as the fallback         */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The `[data-test]` value of a rendered element, or undefined when it has none.
+ * `getAttribute` on a resolved locator is a plain DOM read; a host without the
+ * attribute yields null rather than throwing, so callers treat null as "no key".
+ */
+const dataTestAttr = async (locator: Locator): Promise<string | undefined> =>
+  (await locator.getAttribute("data-test").catch(() => null)) ?? undefined;
+
+/**
+ * The group section key for a section anchor, read off the DOM.
+ *
+ * An accordion's own `data-text` is user-entered
+ * (`address.locationName || 'Additional location'`, LocationsWizardStep.vue:319;
+ * `contactName(contact) || ''`, ContactsWizardStep.vue:280), so a scenario that names
+ * a section by its typed value ("Home", "MARCEL ST. AMANT", the self-renaming
+ * `"<firstName> "`, "PARMJIT BHAYANA") can anchor on the accordion but learns nothing
+ * about the record from the title. The group component renders it though, and that
+ * element carries the key: `sectionTestKey` on its root div
+ * (StaffLocationGroupComponent.vue:249, StaffContactGroupComponent.vue:153). Because
+ * the key encodes both kind and index, the caller never has to infer either from
+ * wording.
+ *
+ * Checked in two shapes, because the same title lands on two different elements:
+ * - a BCeID / BCSC block keys the very element that carries `data-text`
+ *   (ContactGroupComponent.vue:135 has both), so the anchor's own key answers;
+ * - a staff accordion carries no key at all, deliberately: `cds-accordion-item` is
+ *   left unkeyed because its `data-text` renames itself as the user types and its
+ *   `data-focus` is the app's own focus/scroll contract
+ *   (`frontend/docs/test-addressability.md:68-73`), so the key comes from the single
+ *   group block it renders.
+ *
+ * A descendant match, not `:scope > …`: what the caller needs is "this section owns
+ * exactly one group block", and the count check below asserts that directly, so the
+ * arm does not also have to assume how many wrapper elements Vue or Carbon leave
+ * between the accordion item and the block's root. If a section ever did nest
+ * another, the query returns two nodes and the caller falls back to today's anchor —
+ * the same outcome `:scope >` was meant to protect, minus an unverifiable DOM claim.
+ *
+ * That count check is also what rejects a title covering several accordions: with two
+ * still-unnamed rows `[data-text="Additional location"]` matches both, so the count is
+ * 2 and the caller keeps the `data-focus`-anchored root that already scopes correctly.
+ * The index is never taken from on-screen position either:
+ * `frontend/src/helpers/testKeys.ts:47-51` documents that a record id and its position
+ * diverge after a deletion.
+ */
+const groupSectionKeyFor = async (anchor: Locator): Promise<string | undefined> => {
+  const own = await dataTestAttr(anchor);
+  if (own && parseGroupSectionKey(own)) return own;
+  const blocks = anchor.locator(GROUP_SECTION_SELECTOR);
+  if ((await blocks.count().catch(() => 0)) !== 1) return undefined;
+  const key = await dataTestAttr(blocks.first());
+  return key && parseGroupSectionKey(key) ? key : undefined;
+};
+
+/** A section's keyed root, plus the group record it names when it is one block. */
+type SectionResolution = { anchor: Locator; scope?: FieldScope };
+
+/**
+ * The section a feature-file title names, resolved to its `data-test` key.
+ *
+ * Two ways a key exists:
+ * 1. `staticSectionSelectorForTitle` — "Primary location" / "Primary contact". The
+ *    wizard passes `:id="0"` to exactly one group component (LocationsWizardStep.vue:285,
+ *    ContactsWizardStep.vue:247) and the staff and BCeID forms never render together, so
+ *    `section-location-0` names one element.
+ * 2. A renamed staff accordion — the key is read back off the group block it renders, via
+ *    `groupSectionKeyFor`.
+ *
+ * Both are gated on an explicit `count() === 1`, never `.first()` and never `> 0`. The
+ * scheme's own promise is that "Each key matches exactly one element"
+ * (`frontend/docs/test-addressability.md:60`), and a duplicate is called out as "a data
+ * bug in the flow, not in the key scheme" (`:103`) - i.e. never expected from a test's
+ * point of view. So a count of 2 means this arm cannot be trusted for this call and
+ * today's label-based anchor is the safer answer. `count()` resolves immediately instead
+ * of waiting, so a section that has not rendered yet adds no latency and still fails
+ * later inside the field helper, whose message names the field - the contract the
+ * frame-01 path already had.
+ *
+ * Kind and index come from the key itself (`parseGroupSectionKey`), never from the title's
+ * wording: `I fill the "Home" address with...` (staffCreate.feature:49) and
+ * `I fill the "MARCEL ST. AMANT" information with...` (`:60`) name records whose titles
+ * carry no kind noun at all, so wording-based inference would silently skip exactly the
+ * scenarios this change is meant to accelerate.
+ */
+const resolveSectionScope = async (
+  page: Page,
+  section: string,
+): Promise<SectionResolution | undefined> => {
+  const staticSelector = staticSectionSelectorForTitle(section);
+  if (staticSelector) {
+    const keyed = page.locator(staticSelector);
+    if ((await keyed.count().catch(() => 0)) !== 1) return undefined;
+    const key = await dataTestAttr(keyed);
+    if (!key) return undefined;
+    // "section-location-0" parses; the two `additional-*` container keys do not, and they
+    // name a list rather than one record (see CONTAINER_SECTION_TITLE_KEYS in test-keys.ts), so
+    // they are not used as a field scope.
+    const scope = parseGroupSectionKey(key);
+    return scope ? { anchor: keyed, scope } : undefined;
+  }
+
+  /*
+   * The accordion path. `data-text` on a staff accordion IS the typed value
+   * (LocationsWizardStep.vue:319, ContactsWizardStep.vue:280), so this branch handles a
+   * title like "Home" or "MARCEL ST. AMANT".
+   *
+   * Requires the title to match exactly ONE node, not `.first()`, and not `> 0`. A
+   * feature file can give the same string to a location and a contact (a location named
+   * "Home" and a contact named "Home" both render `data-text="Home"`), and today's
+   * `.first()` silently takes whichever comes earlier in document order. Picking the
+   * first of several and then *committing* to its record key would make that mistake
+   * concrete, so an ambiguous title resolves to no key at all and the caller keeps
+   * today's anchor - identical behaviour, no new way to select the wrong record.
+   */
+  const items = page.locator(`[data-text="${cssAttrValue(section)}"]`);
+  if ((await items.count().catch(() => 0)) !== 1) return undefined;
+  const key = await groupSectionKeyFor(items.first());
+  if (!key) return undefined;
+  const scope = parseGroupSectionKey(key);
+  return scope ? { anchor: page.locator(`[data-test="${cssAttrValue(key)}"]`), scope } : undefined;
+};
+
+/** The locator for a named section using only the anchors the deployed build has. */
+const legacySectionAnchor = (page: Page, section: string): Locator => {
   if (section === "Primary contact") {
     // BCeID renders data-text="Primary contact"; staff uses first frame-01.
     return page
@@ -37,53 +195,208 @@ const sectionAnchor = (page: Page, section?: string): Locator | undefined => {
   return page.locator(`[data-text="${cssAttrValue(section)}"]`).first();
 };
 
-export const scopeRoot = (page: Page, section?: string): Root =>
-  sectionAnchor(page, section) ?? page;
-
-const FIELD_HOSTS =
-  "cds-text-input, cds-textarea, cds-combo-box, cds-dropdown, cds-multi-select";
-
-export const cssAttrValue = (value: string): string => value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+/**
+ * A `Root` narrowed to one group record, so its fields can be keyed by index.
+ * `scope` is optional so an unscoped section (or a bare page) is a valid value.
+ */
+export type ScopedRoot = { root: Root; scope?: FieldScope };
 
 /**
- * Section root that survives a section whose `data-text` IS user-entered text.
+ * What a field helper may be handed: a bare `Page`/`Locator`, or a section narrowed
+ * to one group record. Accepting both means every existing call site
+ * (`typeInto(page, …)`) keeps compiling unchanged while `fillRow` can thread a
+ * section's record index through, instead of adding a positional argument to the
+ * eight field helpers.
  *
- * `scopeRoot` matches `[data-text="<section>"]` exactly, but the staff wizard
+ * Neither `Page` nor `Locator` declares a `root` member (checked against
+ * `playwright-core/types/types.d.ts`), so the `in` test discriminates the union
+ * without a cast, a branded field, or `any`.
+ */
+export type FieldTarget = Root | ScopedRoot;
+
+const unwrapTarget = (target: FieldTarget): ScopedRoot =>
+  "root" in target ? target : { root: target, scope: undefined };
+
+/**
+ * Field selectors that address `label` by key with no section context: the
+ * page-level fields that exist once per page, plus the composite date parts.
+ *
+ * Deliberately empty for a label inside a repeated block — its id carries a record
+ * index only the section knows. Ambiguous labels
+ * (`AMBIGUOUS_PAGE_LABELS` in test-keys.ts) are absent from that table for the same
+ * reason: `field-firstName` would match the applicant's First name *and* a
+ * contact's, so it is not a safe unscoped arm.
+ */
+const unscopedKeyedSelectors = (label: string): string[] => {
+  const byLabel = PAGE_FIELD_ID_BY_LABEL[label];
+  if (byLabel !== undefined) return [fieldSelector(byLabel)];
+  return datePartFieldIdsForLabel(label, DATE_OF_BIRTH_TITLE);
+};
+
+/**
+ * The `data-test` selectors to try for `label`, most specific first: a scoped group
+ * field's keys when the section names a record, else the page-level keys.
+ */
+const keyedSelectorsFor = (label: string, scope?: FieldScope): string[] => {
+  if (scope) {
+    const scoped = groupFieldSelectorsFor(label, scope.kind, scope.index);
+    if (scoped.length > 0) return scoped;
+  }
+  return unscopedKeyedSelectors(label);
+};
+
+/**
+ * Restrict a key selector to form-control host tags.
+ *
+ * Needed because `DateInputComponent/index.vue:525` emits `fieldKey(id)` on a
+ * wrapper `<div>` (only `DateInputPart.vue:100` puts it on a `cds-text-input`), so a
+ * bare `[data-test="field-birthdate"]` would resolve to a non-host - measured on the same
+ * fixture, where the bare selector matched the wrapper `<div>`, the tag-restricted form
+ * matched nothing (so the count check skipped it), and the part key matched the host.
+ * Constraining to the tag set makes the arm return either a real host or nothing. The
+ * resulting comma-separated list is order-independent by construction: one element has one
+ * tag name, so at most one member can match any given node.
+ */
+const hostKeyedSelector = (keySelector: string, tags: string = FIELD_HOSTS): string =>
+  tags
+    .split(",")
+    .map((tag) => `${tag.trim()}${keySelector}`)
+    .join(", ");
+
+/**
+ * The single keyed locator for `label`, or undefined.
+ *
+ * Arms are kept as SEPARATE chained locators resolved with an explicit count check, never
+ * merged into one comma-separated selector alongside the label arms, because Playwright
+ * resolves a selector list in DOCUMENT order, not arm order. Measured with this repo's own
+ * 1.65.1 against a local static fixture (no live env, no rate limit): with a
+ * `cds-text-input[aria-label="Location name"]` placed before the keyed node, `.first()` on
+ * the union returned the label node under BOTH arm orderings - so a merged list cannot
+ * express "key wins", and the priority this change exists to establish would silently
+ * invert. It is also why the pre-existing `fieldHost` needs its `:not()` guard between the
+ * two label arms rather than relying on their order.
+ */
+const keyedFieldHost = async (
+  root: Root,
+  label: string,
+  scope?: FieldScope,
+  tags: string = FIELD_HOSTS,
+): Promise<Locator | undefined> => {
+  const selectors = keyedSelectorsFor(label, scope);
+  if (selectors.length === 0) return undefined;
+  const sets: Locator[] = selectors.map((selector) => root.locator(hostKeyedSelector(selector, tags)));
+  const counts = await Promise.all(sets.map(async (set) => set.count().catch(() => 0)));
+  const chosen = pickKeyedArmIndex(counts);
+  return chosen < 0 ? undefined : sets[chosen];
+};
+
+/**
+ * The section root for a build without the `data-test` hooks, and why one is needed.
+ *
+ * `legacySectionAnchor` matches `[data-text="<section>"]` exactly, but the staff wizard
  * derives that attribute from the record being edited:
  * `:data-text="address.locationName || 'Additional location'"`
- * (LocationsWizardStep.vue:306) and `:data-text="contactName(contact) || ''"`
- * where `contactName = \`${firstName} ${lastName}\``
- * (ContactsWizardStep.vue:268 with :210). So the anchor renames itself WHILE the
- * step types into the field it scopes. A live probe of env 2641 measured the
- * consequence: before typing, `[data-text="Additional location"]` matched 1 node;
- * after typing "Home" it matched 0 and the same node reported
- * `data-text="Home"`. Because every field helper rebuilds its chain lazily
- * (`<section>.locator(<host>).locator("input, textarea")`), the post-type value
- * assertion re-resolves against the now-vanished anchor and times out even
- * though the field was filled correctly - a scoping/timing defect, not a missing
- * field (the probe also confirmed the input was attached, visible and typed).
+ * (LocationsWizardStep.vue:319) and `:data-text="contactName(contact) || ''"` where
+ * `contactName = `${firstName} ${lastName}`` (ContactsWizardStep.vue:280 with :210-214).
+ * So the anchor renames itself WHILE the step types into the field it scopes. A live
+ * probe of env 2641 measured the consequence: before typing,
+ * `[data-text="Additional location"]` matched 1 node; after typing "Home" it matched 0
+ * and the same node reported `data-text="Home"`. Because every field helper rebuilds its
+ * chain lazily (`<section>.locator(<host>).locator("input, textarea")`), the post-type
+ * value assertion re-resolves against the now-vanished anchor and times out even though
+ * the field was filled correctly - a scoping/timing defect, not a missing field (the
+ * probe also confirmed the input was attached, visible and typed).
  *
- * Fix: read the anchor's `data-focus` once and continue from that instead. The
- * app derives it from the v-for index (`address-<n>-heading`,
- * LocationsWizardStep.vue:309; `contact-<n>-heading`,
- * ContactsWizardStep.vue:271) rather than from user input, and the probe
- * measured it stable and unique across the rename. Sections anchored on
- * `div.frame-01` or on a BCeID block carry no `data-focus`, so those fall back
- * to the plain `scopeRoot` anchor and behave exactly as before.
+ * That is the defect the section key removes outright - `section-location-<id>` comes
+ * from the record's `id` prop, never from model content, so it cannot rename itself
+ * mid-type - which is why `resolveSectionScope` is consulted first by
+ * `fieldTargetForSection`. This function is the measured workaround for when no key
+ * exists: read the anchor's `data-focus` once and continue from that instead. The app
+ * derives it from the v-for index (`address-<n>-heading`, LocationsWizardStep.vue:322;
+ * `contact-<n>-heading`, ContactsWizardStep.vue:283) rather than from user input, and the
+ * same probe measured it stable and unique across the rename. Sections anchored on
+ * `div.frame-01` or on a BCeID block carry no `data-focus`, so those return the plain
+ * anchor and behave exactly as before.
  */
-export const stableSectionRoot = async (page: Page, section?: string): Promise<Root> => {
-  const anchor = sectionAnchor(page, section);
-  if (!anchor) return page;
-  // count() resolves immediately instead of waiting, so a section that has not
-  // rendered yet adds no latency here and still fails later inside the field
-  // helper (whose message names the field). getAttribute yields null for a
-  // rendered host without the attribute, i.e. for the frame-01 / BCeID sections.
-  const focus = (await anchor.count().catch(() => 0)) > 0 ? await anchor.getAttribute("data-focus") : null;
+const stableLegacyRoot = async (page: Page, section: string): Promise<Root> => {
+  const anchor = legacySectionAnchor(page, section);
+  // getAttribute yields null for a rendered host without the attribute, i.e. for
+  // the frame-01 / BCeID sections.
+  const focus =
+    (await anchor.count().catch(() => 0)) > 0 ? await anchor.getAttribute("data-focus") : null;
   return focus ? page.locator(`[data-focus="${cssAttrValue(focus)}"]`).first() : anchor;
 };
 
 /**
- * Field host resolution, attribute arm first, rendered-label arm as fallback.
+ * The section's `data-test` root plus its group record, or undefined when the title
+ * maps to no key (a build without the hooks, or a section the frontend does not key).
+ *
+ * For callers that already own a bespoke fallback - the ui-ux font step anchors on
+ * `div.frame-01[data-text=...]` and then on the accordion header button, both measured
+ * to work. Using this keeps that fallback byte-for-byte reachable: the key arm is
+ * prepended, never substituted.
+ */
+export const sectionKeyTarget = async (page: Page, section: string): Promise<FieldTarget | undefined> => {
+  const resolved = await resolveSectionScope(page, section);
+  return resolved ? { root: resolved.anchor, scope: resolved.scope } : undefined;
+};
+
+/**
+ * A section resolved once, ready to hand to the field helpers. Unlike
+ * `fieldTargetForSection` also carries the group record index, so a field inside a
+ * repeated location/contact block is addressed by its stable key. When no key exists
+ * it reproduces `stableLegacyRoot`'s `data-focus` workaround with no scope - today's
+ * behaviour — reusing the resolution already done rather than repeating it.
+ *
+ * Resolve it BEFORE typing a row: the fallback anchor is built from `data-text`, and
+ * typing a location/contact name rewrites that attribute (see {@link
+ * stableLegacyRoot}), so a scope read afterwards could describe a different record.
+ */
+export const fieldTargetForSection = async (page: Page, section?: string): Promise<FieldTarget> => {
+  if (!section) return { root: page };
+  return (await sectionKeyTarget(page, section)) ?? { root: await stableLegacyRoot(page, section) };
+};
+
+/**
+ * The section a feature file names, as a field target.
+ *
+ * Returns a `FieldTarget` rather than a bare `Root` so the group record index resolved
+ * from the section key survives: a caller that then asks for "Street address or PO box"
+ * gets `field-addr_1` instead of a label three components emit
+ * (`frontend/docs/test-addressability.md:11`).
+ *
+ * Without a key it is a superset of what the previous synchronous version returned, not a
+ * change of target. It resolves `legacySectionAnchor` exactly as before and then applies
+ * the `data-focus` re-anchor, which HEAD only did from `stableSectionRoot`. That is the
+ * same node, not a different one: `data-text` and `data-focus` are attributes of the one
+ * `cds-accordion-item` (LocationsWizardStep.vue:316-322, ContactsWizardStep.vue:277-283),
+ * and no group component carries `data-focus` at all (verified across all five), so the
+ * `div.frame-01` and BCeID sections keep the plain anchor. The re-anchor costs nothing and
+ * removes a latent hazard: `fillRow` resolves once per row, and a row that types a
+ * contact's surname rewrites that accordion's `data-text` (`contactName` = "<first> <last>",
+ * ContactsWizardStep.vue:280) while the section title still names the old value, so a
+ * re-resolution after such a row would find no anchor. No feature file orders its rows that
+ * way today, so this is robustness rather than a reproduced failure - and it is why
+ * `stableLegacyRoot` stayed separate from `resolveSectionScope` instead of being dropped.
+ */
+export const scopeRoot = (page: Page, section?: string): Promise<FieldTarget> =>
+  fieldTargetForSection(page, section);
+
+/**
+ * Field host resolution: stable key arm first, then the two label arms.
+ *
+ * Arm 0 — `data-test="field-<id>"`, emitted by every form component from its own
+ * `id` prop (TextInputComponent.vue:243, ComboBoxInputComponent.vue:268,
+ * DropdownInputComponent.vue:267, MultiselectInputComponent.vue:258,
+ * TextareaInputComponent.vue:176, AutoCompleteInputComponent.vue:357,
+ * DateInputPart.vue:100). Tried first and used only when it resolves to exactly one
+ * host. When it does not — a build without the hooks, an ambiguous label, a
+ * not-yet-rendered field — arms 1 and 2 below behave exactly as before. It cannot be
+ * folded into the same comma-separated selector as arms 1-2; see {@link
+ * keyedFieldHost} for the document-order reason. The arms are also provably
+ * disjoint: arm 0 requires a `data-test^="field-"` attribute that neither label arm
+ * inspects, and both label arms still carry their original `:not([aria-label=…])`
+ * guard, so no node arm 1 or 2 can match is changed by arm 0's presence.
  *
  * Arm 1 - the app's dominant label contract: TextInputComponent,
  * ComboBoxInputComponent, DropdownInputComponent, MultiselectInputComponent and
@@ -91,8 +404,8 @@ export const stableSectionRoot = async (page: Page, section?: string): Promise<R
  * (TextInputComponent.vue:218, ComboBoxInputComponent.vue:243,
  * DropdownInputComponent.vue:243, MultiselectInputComponent.vue:237,
  * TextareaInputComponent.vue:153). Exact attribute matching is fast and
- * unambiguous, so it is the primary arm. Arm 2 is `:not([aria-label="<label>"])`
- * guarded, which makes the two arms disjoint: any host that satisfies arm 1 is
+ * unambiguous, so it is the primary label arm. Arm 2 is `:not([aria-label="<label>"])`
+ * guarded, which makes the two label arms disjoint: any host that satisfies arm 1 is
  * excluded from arm 2, so arm 2 can only ever ADD hosts that do not follow the
  * contract. (Guarding, not list order, is what protects arm 1 - Playwright
  * resolves a selector list in document order, verified against 1.65.)
@@ -101,7 +414,7 @@ export const stableSectionRoot = async (page: Page, section?: string): Promise<R
  * `cds-text-input` directly (bypassing TextInputComponent) and sets
  * `:aria-label="\`${parentTitle} ${datePartName}\`"`, i.e. "Date of birth year",
  * while the *rendered* shadow `<label>` is `:label="capitalizedDatePart"` ->
- * "Year" (DateInputPart.vue:47,74-75). So "Year"/"Month"/"Day" exist only as
+ * "Year" (DateInputPart.vue:88-89). So "Year"/"Month"/"Day" exist only as
  * shadow-label text and are unreachable by arm 1; the Cypress original matched
  * them with `cy.contains('label', input)` and the port dropped that. Matching
  * goes through the host's shadow `<label>` with Playwright's shadow-piercing
@@ -114,7 +427,10 @@ export const stableSectionRoot = async (page: Page, section?: string): Promise<R
  * which is why the `:not()` guard matters. Section scoping (scopeRoot) still
  * disambiguates genuinely repeated labels.
  */
-export const fieldHost = (root: Root, label: string): Locator => {
+export const fieldHost = async (target: FieldTarget, label: string): Promise<Locator> => {
+  const { root, scope } = unwrapTarget(target);
+  const keyed = await keyedFieldHost(root, label, scope);
+  if (keyed) return keyed;
   const attr = cssAttrValue(label);
   const byAttribute = FIELD_HOSTS.split(",")
     .map((tag) => `${tag.trim()}[aria-label="${attr}"]`)
@@ -128,6 +444,23 @@ export const fieldHost = (root: Root, label: string): Locator => {
   return root.locator(`${byAttribute}, ${byRenderedLabel}`).first();
 };
 
+/**
+ * Textarea host: key arm first, then the same aria-label contract as before.
+ *
+ * V-07: the previous `div.cds-text-input-label span` filter matched only
+ * hand-slotted pages; TextareaInputComponent binds `:aria-label` on the host
+ * (:154) and `:data-test="fieldKey(id)"` on that same element (:176), so both arms
+ * address one node. The key arm matters for a scoped "Notes" row: the field is
+ * `notes_<id>` (StaffLocationGroupComponent.vue:441-442), so `aria-label="Notes"`
+ * matches every record's textarea and `.first()` silently takes whichever is earliest
+ * in document order, while `field-notes_1` names the record.
+ */
+export const areaHost = async (target: FieldTarget, label: string): Promise<Locator> => {
+  const { root, scope } = unwrapTarget(target);
+  const keyed = await keyedFieldHost(root, label, scope, TEXTAREA_HOST);
+  if (keyed) return keyed;
+  return root.locator(`cds-textarea[aria-label="${cssAttrValue(label)}"]`).first();
+};
 const alphanumeric = (value: string): string => value.replace(/[^a-z0-9]/gi, "").toLowerCase();
 
 const expectInputValue = async (input: Locator, expected: string): Promise<void> => {
@@ -147,8 +480,8 @@ const expectInputValue = async (input: Locator, expected: string): Promise<void>
   }
 };
 
-export const typeInto = async (root: Root, label: string, text: string): Promise<void> => {
-  const input = fieldHost(root, label).locator("input, textarea").first();
+export const typeInto = async (target: FieldTarget, label: string, text: string): Promise<void> => {
+  const input = (await fieldHost(target, label)).locator("input, textarea").first();
   await input.scrollIntoViewIfNeeded();
   // User-faithful focus: normal click first; locator.focus() only as a retry
   // (it sets focus without bypassing hit-target checks - never force).
@@ -172,12 +505,12 @@ export const typeInto = async (root: Root, label: string, text: string): Promise
   await expectInputValue(input, text);
 };
 
-export const clearInput = async (root: Root, label: string): Promise<void> => {
-  await fieldHost(root, label).locator("input, textarea").first().clear();
+export const clearInput = async (target: FieldTarget, label: string): Promise<void> => {
+  await (await fieldHost(target, label)).locator("input, textarea").first().clear();
 };
 
-export const replaceInput = async (root: Root, label: string, text: string): Promise<void> => {
-  const input = fieldHost(root, label).locator("input, textarea").first();
+export const replaceInput = async (target: FieldTarget, label: string, text: string): Promise<void> => {
+  const input = (await fieldHost(target, label)).locator("input, textarea").first();
   await input.scrollIntoViewIfNeeded();
   // User-faithful focus + clear: normal click (focus() retry, never force),
   // then select-all + Backspace exactly like a keyboard user would.
@@ -200,20 +533,15 @@ export const replaceInput = async (root: Root, label: string, text: string): Pro
   await expectInputValue(input, text);
 };
 
-/** Textarea host by the same aria-label contract (V-07: the previous
- *  `div.cds-text-input-label span` filter matched only hand-slotted pages;
- *  TextareaInputComponent binds :aria-label on the host, line 153). */
-export const areaHost = (root: Root, label: string): Locator =>
-  root.locator(`cds-textarea[aria-label="${cssAttrValue(label)}"]`).first();
-
-export const typeIntoArea = async (root: Root, label: string, text: string): Promise<void> => {
-  const input = areaHost(root, label).locator("textarea").first();
+/** The host tag `TextareaInputComponent` keys — see {@link areaHost}. */
+export const typeIntoArea = async (target: FieldTarget, label: string, text: string): Promise<void> => {
+  const input = (await areaHost(target, label)).locator("textarea").first();
   await input.scrollIntoViewIfNeeded();
   await input.pressSequentially(text, { timeout: 30_000 });
 };
 
-export const clearArea = async (root: Root, label: string): Promise<void> => {
-  await areaHost(root, label).locator("textarea").first().clear();
+export const clearArea = async (target: FieldTarget, label: string): Promise<void> => {
+  await (await areaHost(target, label)).locator("textarea").first().clear();
 };
 
 const comboItemSelector = (value: string): string => {
@@ -331,8 +659,8 @@ const clickVisibleComboItem = async (
   }
 };
 
-export const selectFromInput = async (root: Root, label: string, value: string): Promise<void> => {
-  const host = fieldHost(root, label);
+export const selectFromInput = async (target: FieldTarget, label: string, value: string): Promise<void> => {
+  const host = await fieldHost(target, label);
   const trigger = host.locator("[part='trigger-button']").first();
   // selectFromInput is used by BDD steps with a Page root; scope the page lookup from the host.
   const page = host.page();
@@ -370,11 +698,11 @@ const isMultiselectItemSelected = async (item: Locator): Promise<boolean> =>
   });
 
 export const selectFromMultiselect = async (
-  root: Root,
+  target: FieldTarget,
   label: string,
   value: string,
 ): Promise<void> => {
-  const host = fieldHost(root, label);
+  const host = await fieldHost(target, label);
   await host.scrollIntoViewIfNeeded();
 
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -416,7 +744,7 @@ const AUTOCOMPLETE_API: Record<string, RegExp> = {
 
 export const autocompleteSelect = async (
   page: Page,
-  root: Root,
+  target: FieldTarget,
   label: string,
   search: string,
   value: string,
@@ -430,7 +758,7 @@ export const autocompleteSelect = async (
         )
       : Promise.resolve(undefined);
 
-  const host = fieldHost(root, label);
+  const host = await fieldHost(target, label);
   const input = host.locator("input").first();
   const firstResponse = waitApi();
   await input.pressSequentially(search, { delay: 30 });
@@ -448,7 +776,7 @@ export const autocompleteSelect = async (
  */
 export const autocompleteSelectByKeyboard = async (
   page: Page,
-  root: Root,
+  target: FieldTarget,
   label: string,
   search: string,
   value: string,
@@ -462,7 +790,7 @@ export const autocompleteSelectByKeyboard = async (
         )
       : Promise.resolve(undefined);
 
-  const host = fieldHost(root, label);
+  const host = await fieldHost(target, label);
   const input = host.locator("input").first();
   await input.focus();
   const firstResponse = waitApi();
@@ -575,19 +903,21 @@ export const fillRow = async (
 ): Promise<void> => {
   const field = rawField.trim();
   // Resolved once per row, BEFORE the row can mutate a `data-text` anchor that is
-  // itself derived from the value being typed (see stableSectionRoot).
-  const root = await stableSectionRoot(page, section);
+  // itself derived from the value being typed (see stableLegacyRoot). The target
+  // also carries the group record index when the section is one block, so the
+  // field helpers can prefer `data-test="field-<prefix>_<index>"`.
+  const target = await fieldTargetForSection(page, section);
   switch (kind) {
     case "text":
-      return typeInto(root, field, value);
+      return typeInto(target, field, value);
     case "textreplace":
-      return replaceInput(root, field, value);
+      return replaceInput(target, field, value);
     case "select":
-      return selectFromInput(root, field, value);
+      return selectFromInput(target, field, value);
     case "autocomplete":
-      return autocompleteSelect(page, root, field, value, value);
+      return autocompleteSelect(page, target, field, value, value);
     case "multiselect":
-      return selectFromMultiselect(scopeMultiselect ? root : page, field, value);
+      return selectFromMultiselect(scopeMultiselect ? target : page, field, value);
     default:
       // Unhandled kinds (e.g. "textbox") were ignored by the Cypress step as well.
       return undefined;

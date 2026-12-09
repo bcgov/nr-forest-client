@@ -14,6 +14,6 @@ Then("I clear the {string} form input area", async ({ page }, input: string) => 
 Then(
   "I type {string} into the {string} form input area for the {string}",
   async ({ page }, value: string, fieldLabel: string, sectionTitle: string) => {
-    await typeIntoArea(scopeRoot(page, sectionTitle), fieldLabel, value);
+    await typeIntoArea(await scopeRoot(page, sectionTitle), fieldLabel, value);
   },
 );
