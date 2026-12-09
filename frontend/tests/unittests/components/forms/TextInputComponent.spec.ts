@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { DOMWrapper, mount } from "@vue/test-utils";
+import { nextTick } from "vue";
+import { useEventBus } from "@vueuse/core";
 import TextInputComponent from "@/components/forms/TextInputComponent.vue";
 import { isMinSize } from "@/helpers/validators/GlobalValidators";
 
@@ -318,5 +320,199 @@ describe("Text Input Component", () => {
 
     expect(wrapper.emitted("error")).toBeTruthy();
     expect(wrapper.emitted("error")![0][0]).toStrictEqual(objectError);
+  });
+
+  it("revalidates local rules when external errorMessage is cleared", async () => {
+    const wrapper = mount(TextInputComponent, {
+      props: {
+        id,
+        label: "TestField",
+        placeholder: "",
+        modelValue: "",
+        validations,
+        enabled: true,
+        errorMessage: "This value is already in use",
+      },
+      directives: {
+        masked: () => {},
+      },
+    });
+
+    await wrapper.setProps({ errorMessage: "" });
+
+    expect(wrapper.emitted("error")).toBeTruthy();
+    expect(wrapper.emitted("error")!.at(-1)![0]).toBe("Field is required");
+    expect(wrapper.find("[slot='invalid-text']").text()).toContain("Field is required");
+  });
+
+  it("revalidates local rules when external errorMessage is cleared to undefined", async () => {
+    const wrapper = mount(TextInputComponent, {
+      props: {
+        id,
+        label: "TestField",
+        placeholder: "",
+        modelValue: "",
+        validations,
+        enabled: true,
+        errorMessage: "This value is already in use",
+      },
+      directives: {
+        masked: () => {},
+      },
+    });
+
+    await wrapper.setProps({ errorMessage: undefined });
+
+    expect(wrapper.emitted("error")).toBeTruthy();
+    expect(wrapper.emitted("error")!.at(-1)![0]).toBe("Field is required");
+    expect(wrapper.find("[slot='invalid-text']").text()).toContain("Field is required");
+  });
+
+  it("clears the error when external errorMessage is cleared and the value is valid", async () => {
+    const wrapper = mount(TextInputComponent, {
+      props: {
+        id,
+        label: "TestField",
+        placeholder: "",
+        modelValue: "John",
+        validations,
+        enabled: true,
+        errorMessage: "This value is already in use",
+      },
+      directives: {
+        masked: () => {},
+      },
+    });
+
+    await wrapper.setProps({ errorMessage: "" });
+
+    expect(wrapper.emitted("error")).toBeTruthy();
+    expect(wrapper.emitted("error")!.at(-1)![0]).toBe("");
+    expect(wrapper.find("[slot='invalid-text']").exists()).toBe(false);
+  });
+
+  it("does not revalidate when errorMessage changes between empty and undefined", async () => {
+    const wrapper = mount(TextInputComponent, {
+      props: {
+        id,
+        label: "TestField",
+        placeholder: "",
+        modelValue: "",
+        validations,
+        enabled: true,
+        errorMessage: "",
+      },
+      directives: {
+        masked: () => {},
+      },
+    });
+
+    await wrapper.setProps({ errorMessage: undefined });
+    await wrapper.setProps({ errorMessage: "" });
+
+    expect(wrapper.emitted("error")).toBeFalsy();
+    expect(wrapper.find("[slot='invalid-text']").exists()).toBe(false);
+  });
+
+  it("renders read-only text when enabled is false", () => {
+    const wrapper = mount(TextInputComponent, {
+      props: {
+        id,
+        label: "TestField",
+        placeholder: "",
+        modelValue: "Read only value",
+        validations: [],
+        enabled: false,
+      },
+      directives: {
+        masked: () => {},
+      },
+    });
+
+    expect(wrapper.find(`#${id}`).exists()).toBe(false);
+    expect(wrapper.find(`.label-${id}`).text()).toBe("TestField");
+    expect(wrapper.find(`.text-${id}`).text()).toBe("Read only value");
+  });
+
+  it("revalidates when triggered via revalidate-bus globally or by id", async () => {
+    const revalidateBus = useEventBus<string[] | undefined>("revalidate-bus");
+    const wrapper = mount(TextInputComponent, {
+      props: {
+        id,
+        label: "TestField",
+        placeholder: "",
+        modelValue: "",
+        validations,
+        enabled: true,
+      },
+      directives: {
+        masked: () => {},
+      },
+    });
+
+    revalidateBus.emit(["other-id"]);
+    await nextTick();
+    expect(wrapper.emitted("error")).toBeFalsy();
+
+    revalidateBus.emit([id]);
+    await nextTick();
+    expect(wrapper.emitted("error")).toHaveLength(1);
+    expect(wrapper.emitted("error")![0][0]).toBe("Field is required");
+
+    revalidateBus.emit(undefined);
+    await nextTick();
+    expect(wrapper.emitted("error")).toHaveLength(2);
+  });
+
+  it("updates shadow DOM inputMode and alert role on focus, blur, tel type, and numeric prop", async () => {
+    const wrapper = mount(TextInputComponent, {
+      props: {
+        id,
+        label: "TestField",
+        placeholder: "",
+        modelValue: "",
+        validations,
+        enabled: true,
+        type: "tel",
+        numeric: true,
+      },
+      directives: {
+        masked: () => {},
+      },
+    });
+
+    const cdsTextInput = wrapper.find(`#${id}`).element as HTMLElement;
+    const shadow = cdsTextInput.shadowRoot ?? cdsTextInput.attachShadow({ mode: "open" });
+    shadow.innerHTML = `<div name="invalid-text"></div><input aria-describedby="helper-text" />`;
+    const invalidText = shadow.querySelector("[name='invalid-text']") as HTMLElement;
+    const innerInput = shadow.querySelector("input") as HTMLInputElement;
+
+    const inputWrapper = wrapper.find(`#${id}`);
+    await inputWrapper.trigger("focus");
+    await nextTick();
+    await nextTick();
+
+    expect(invalidText.id).toBe("invalid-text");
+    expect(invalidText.role).toBe("generic");
+    expect(innerInput.inputMode).toBe("undefined");
+    expect(innerInput.getAttribute("aria-describedby")).toBe("helper-text");
+
+    await inputWrapper.trigger("blur");
+    await nextTick();
+    await nextTick();
+
+    expect(invalidText.role).toBe("alert");
+    expect(innerInput.ariaInvalid).toBe("true");
+    expect(innerInput.getAttribute("aria-describedby")).toBe("invalid-text");
+
+    await wrapper.setProps({ type: "text", numeric: true });
+    await nextTick();
+    await nextTick();
+    expect(innerInput.inputMode).toBe("numeric");
+
+    await wrapper.setProps({ numeric: false });
+    await nextTick();
+    await nextTick();
+    expect(innerInput.inputMode).toBe("text");
   });
 });

@@ -671,5 +671,57 @@ describe("<AddressGroupComponent />", () => {
       cy.get("#postalCode_0").shadow().find("input").should("not.have.class", "cds--text-input--invalid");
     });
   });
+
+  describe("when external duplicate error is cleared while streetAddress is empty", () => {
+    it("keeps parent valid state false and displays the local required error", () => {
+      const validCalls: boolean[] = [];
+      let isDuplicated = true;
+      const duplicateValidation = (key: string) => () =>
+        key === "Address" && isDuplicated ? "This value is already in use" : "";
+
+      cy.get("@addressFixture").then((address: Address) => {
+        cy.get("@countriesFixture").then((countries) => {
+          cy.mount(AddressGroupComponent, {
+            props: {
+              id: 1,
+              modelValue: {
+                ...address,
+                locationName: "Branch Office",
+                streetAddress: "",
+              },
+              countryList: countries,
+              validations: [duplicateValidation],
+              revalidate: false,
+              onValid: (valid: boolean) => validCalls.push(valid),
+            },
+          }).then(({ wrapper }) => {
+            cy.wait("@getProvinces");
+
+            cy.get("#addr_1")
+              .shadow()
+              .find("div")
+              .should("have.class", "cds--dropdown--invalid");
+
+            cy.then(() => {
+              isDuplicated = false;
+              return wrapper.setProps({ revalidate: true });
+            });
+
+            cy.get("#addr_1")
+              .shadow()
+              .find("div")
+              .should("have.class", "cds--dropdown--invalid");
+            cy.get("#addr_1")
+              .should("have.attr", "invalid-text")
+              .and("include", "Please provide a valid address or PO Box");
+            cy.wrap(validCalls).should((calls) => {
+              expect(calls.length).to.be.greaterThan(0);
+              expect(calls[calls.length - 1]).to.equal(false);
+            });
+          });
+        });
+      });
+    });
+  });
   
 });
