@@ -25,6 +25,14 @@ const expectTextProperty = async (
   value: string,
 ): Promise<void> => {
   const matches = root.locator(`:text-is(${JSON.stringify(text)})`);
+  // count() resolves against the DOM as it is right now: it never waits. Without a
+  // wait first, a target that has not rendered yet yields 0 matches, the loop below
+  // runs zero times, and the step passes without asserting anything. Require one
+  // match so a missing label fails the scenario instead of silently succeeding.
+  await expect(
+    matches.first(),
+    `no element with the exact text "${text}" found for ${property}`,
+  ).toBeAttached();
   const count = await matches.count();
   for (let index = 0; index < count; index += 1) {
     await expectComputedStyle(matches.nth(index), property, value);

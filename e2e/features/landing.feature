@@ -1,6 +1,14 @@
+@sso
 Feature: Check application login
 
   This validate the possibility of login with any kind of provider
+
+  Every scenario below reaches a real identity provider: the IDIR case clicks
+  "Log in with IDIR", and the BCeID/BCSC cases load /landing?ref=external and
+  /landing?ref=individual, which call ForestClientUserSession.logIn()
+  (LandingPage.vue:24 and :28) and start an OIDC sign-in redirect. @sso keeps them
+  out of localhost runs, where there is no provider to reach; the exclusion lives in
+  playwright.config.ts skipTags.
 
   Scenario: Try to log with BCeID
     Given I visit "/landing"
