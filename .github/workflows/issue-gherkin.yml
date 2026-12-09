@@ -27,7 +27,10 @@ jobs:
           update_title: true
 
       - name: Create feature file
-        run: echo "${{ steps.feature.outputs.feature }}" > cypress/cypress/e2e/upt_${{ github.event.issue.number }}.feature
+        # Must land where bddgen looks: e2e/playwright.config.ts compiles
+        # features: "features/**/*.feature", so a file written anywhere else is
+        # generated into no spec and never runs.
+        run: echo "${{ steps.feature.outputs.feature }}" > e2e/features/upt_${{ github.event.issue.number }}.feature
 
       - name: Commit & Push changes
         uses: Andro999b/push@c77535fe7a94645f7ceca83e48e6cc977620710e # v1.3
