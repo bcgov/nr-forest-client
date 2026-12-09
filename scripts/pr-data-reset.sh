@@ -5,7 +5,16 @@
 # PostgreSQL schema, then lets the applications reseed themselves in the same
 # order CI does it (.tools-deploy.yml): recreate PDB -> create app user ->
 # flyway migrate job (Oracle seed data) -> start legacy -> start backend
-# (Flyway recreates the postgres schema on boot) -> start processor.
+# (Flyway recreates the postgres schema on boot) -> start processor -> wait on
+# the backend root /health aggregate.
+#
+# The health wait must come LAST, after processor is up: root /health is the
+# aggregate and includes ProcessorApiHealthIndicator, so it reports 503 DOWN
+# whenever processor has 0 replicas. Gating on /health/readiness or
+# /health/liveness instead is NOT a fix - backend defines no
+# management.endpoint.health.group entries, so those built-in default groups
+# only expose readinessState/livenessState and exclude LegacyApiHealthIndicator
+# and ProcessorApiHealthIndicator, i.e. everything this step exists to check.
 #
 # E2E data-insertion scenarios (staffCreate, upt_1257, ...) may run exactly
 # once per fresh dataset - ALWAYS reset before re-running them, and never run
@@ -31,11 +40,58 @@ FRONTEND_HOST="${FRONTEND_HOST_OVERRIDE:-}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 command -v oc >/dev/null || { echo "oc is not on PATH" >&2; exit 1; }
+# curl is only needed by the step 7 poll loop; check it here so a missing binary
+# fails before any data is wiped rather than after 60 pointless polls.
+command -v curl >/dev/null || { echo "curl is not on PATH" >&2; exit 1; }
 
 oracle_pod() {
   local names
   names=$(oc get pods -n "${TOOLS_NS}" -l "app=${APP}-tools" -l "deployment=${APP}-tools-legacydb" -o jsonpath='{.items[*].metadata.name}')
   echo "${names%% *}"
+}
+
+# poll_status <url> -> prints the first "status":"<VALUE>" from a JSON body, or
+# nothing at all. Always returns 0: a non-JSON body (a route-level HTML 503), an
+# empty body, a timeout and a connection failure are all "no status yet" for the
+# caller, never a script-fatal error.
+#
+# Do NOT write this as `curl ... | grep -o ... | head -1 | cut ...` inside a
+# command substitution. With `set -e` + `pipefail` a grep that matches nothing
+# exits 1, that makes the assignment itself fail, and the whole script dies on
+# the first un-ready poll - silently, before the loop prints "attempt N" or
+# reaches the final log dump. (grep also gets SIGPIPE once `head` closes early.)
+# So the body is fetched into a variable first, with curl's write-out code
+# logged to stderr for diagnostics, and the value pulled out with bash's own
+# [[ =~ ]] (no subprocess, nothing to exit non-zero, no SIGPIPE to worry about).
+#
+# Do NOT reach for `grep -o -m 1` here to take "the first match": -m counts
+# matching LINES, not matches, so a single-line body holding several "status"
+# fields yields them all and they concatenate into garbage (measured:
+# `{"status":"UP","components":{"db":{"status":"DOWN"}}}` -> "UPstatusDOWN",
+# which is never "UP" and would fail a HEALTHY backend). [[ =~ ]] is leftmost
+# match and captures exactly one value.
+poll_status() {
+  local url=${1:?poll_status needs a URL} body code value
+  # `-w` appends the HTTP code on its own trailing line, so a route-level 503
+  # (HTML body) is distinguishable from an app-level DOWN (JSON body). `-m 10`
+  # also caps DNS/connect time, so a dead host cannot stretch the 60x5s budget.
+  # `|| true` keeps a curl failure from killing the script under `set -e`.
+  body=$(curl -s -m 10 -o - -w '\n%{http_code}' "${url}" 2>/dev/null) || true
+  if [[ "${body}" == *$'\n'* ]]; then
+    code=${body##*$'\n'}
+    body=${body%$'\n'*}
+  else
+    code="n/a"
+  fi
+  # Tolerates the whitespace Spring Boot's pretty-printer may insert, and the
+  # unquoted-colon variants that a naive '"status":"' substring test misses.
+  if [[ "${body}" =~ \"status\"[[:space:]]*:[[:space:]]*\"([A-Z_]+)\" ]]; then
+    value=${BASH_REMATCH[1]}
+  else
+    value=""
+    echo "no \"status\" field in response (HTTP ${code})" >&2
+  fi
+  printf '%s' "${value}"
 }
 
 # Postgres is touched only by backend and processor; Oracle is touched by
@@ -95,15 +151,21 @@ echo "=== 5. Seed Oracle data via the migrate job (same as CI) ==="
 "${SCRIPT_DIR}/pr-oracle-migrate.sh" "${PR}" "${BRANCH}"
 fi
 
-echo "=== 6. Start legacy (full only), then backend (seeds postgres on boot) ==="
+echo "=== 6. Start legacy (full only), backend (seeds postgres on boot), and processor ==="
 if [ "${MODE}" = "full" ]; then
   oc scale "deployment/${APP}-${PR}-legacy" --replicas=1 -n "${DEV_NS}"
   oc rollout status "deployment/${APP}-${PR}-legacy" -n "${DEV_NS}" --timeout=900s
 fi
 oc scale "deployment/${APP}-${PR}-backend" --replicas=1 -n "${DEV_NS}"
 oc rollout status "deployment/${APP}-${PR}-backend" -n "${DEV_NS}" --timeout=600s
+# processor starts BEFORE the health wait: it is part of the root /health
+# aggregate (ProcessorApiHealthIndicator), so with 0 replicas /health is 503
+# DOWN forever and step 7 can never succeed. Same bring-up set as CI
+# (.deploy.yml scales database, legacy, processor, backend, frontend).
+oc scale "deployment/${APP}-${PR}-processor" --replicas=1 -n "${DEV_NS}"
+oc rollout status "deployment/${APP}-${PR}-processor" -n "${DEV_NS}" --timeout=600s
 
-echo "=== 7. Wait for the backend health chain (aggregates legacy) ==="
+echo "=== 7. Wait for the backend health chain (aggregates legacy + processor) ==="
 SUFFIX_HOST="${FRONTEND_HOST}"
 if [ -z "${SUFFIX_HOST}" ]; then
   SUFFIX_HOST=$(oc get route "${APP}-${PR}-frontend" -n "${DEV_NS}" -o jsonpath='{.spec.host}')
@@ -113,20 +175,16 @@ HEALTH="https://${APP}-${PR}-backend${DOMAIN}/health"
 echo "Polling ${HEALTH}"
 ups=0
 for i in $(seq 1 60); do
-  status=$(curl -s -m 10 "${HEALTH}" | grep -o '"status":"[A-Z_]*"' | head -1 | cut -d'"' -f4)
+  status=$(poll_status "${HEALTH}")
   if [ "${status}" = "UP" ]; then
     ups=$((ups + 1))
-    [ "${ups}" -ge 2 ] && { echo "Backend + legacy healthy after $i attempts."; break; }
+    [ "${ups}" -ge 2 ] && { echo "Backend + legacy + processor healthy after $i attempts."; break; }
   else
     ups=0
     echo "attempt $i: status=${status:-none}"
   fi
   sleep 5
 done
-[ "${ups}" -ge 2 ] || { echo "Backend/legacy did not become healthy; inspect:" >&2; oc logs "deployment/${APP}-${PR}-backend" -n "${DEV_NS}" --tail=50 >&2; exit 1; }
-
-echo "=== 8. Start processor ==="
-oc scale "deployment/${APP}-${PR}-processor" --replicas=1 -n "${DEV_NS}"
-oc rollout status "deployment/${APP}-${PR}-processor" -n "${DEV_NS}" --timeout=600s
+[ "${ups}" -ge 2 ] || { echo "backend/legacy/processor did not become healthy; inspect:" >&2; oc logs "deployment/${APP}-${PR}-backend" -n "${DEV_NS}" --tail=50 >&2; exit 1; }
 
 echo "PR ${PR} data reset complete: Oracle and PostgreSQL are freshly seeded, deployments untouched."

@@ -38,9 +38,24 @@ Wipes **only data**, keeping all deployments in place:
    clients created by earlier E2E runs.
 5. Calls `pr-oracle-migrate.sh` (Oracle seed data) — full mode only; in
    `--postgres-only` mode the next CI push recreates/reseeds Oracle anyway.
-6. Starts `legacy`, then `backend`, waits on the backend root `/health`
-   aggregate (which includes `LegacyApiHealthIndicator`) for two
-   consecutive UPs, then starts `processor`.
+6. Starts `legacy` (full mode only), `backend` and `processor` — all three
+   before the health wait, matching CI (`.github/workflows/.deploy.yml` scales
+   `database, legacy, processor, backend, frontend` before tests run). Backend
+   boot is what replays Flyway into postgres.
+7. Waits on the backend root `/health` **aggregate** for two consecutive UPs
+   (60 tries × 5s), then dumps backend logs and exits 1 if it never gets there.
+
+   `/health` is the only correct gate: it aggregates `LegacyApiHealthIndicator`
+   *and* `ProcessorApiHealthIndicator`, so it is 503 DOWN while either has 0
+   replicas — which is why `processor` is started in step 6 rather than after
+   the wait. Do not swap in `/health/readiness` or `/health/liveness`: backend
+   defines no `management.endpoint.health.group` entries, so those are Spring
+   Boot's built-in default groups (`readinessState` / `livenessState` only) and
+   they return 200 regardless of legacy or processor health.
+   Every poll is fault-tolerant by design: an HTML 503 from the route, an empty
+   body, a timeout or a failed connection counts as "not UP" (`status=none`) and
+   keeps retrying; the HTTP code is logged on stderr so a route-level 503 is
+   distinguishable from an app-level DOWN.
 
 Environment overrides: `DEV_NAMESPACE`, `TOOLS_NAMESPACE`, `APP`,
 `ORACLEDB_PASSWORD`, `FRONTEND_HOST_OVERRIDE`.
