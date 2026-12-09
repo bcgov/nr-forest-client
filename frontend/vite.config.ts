@@ -103,7 +103,10 @@ export default defineConfig(async ({ command, mode }) => {
           "components.d.ts",
           "env.d.ts",
           "**/routes.ts",
-          "**/shims-vue.d.ts ",
+          // Not app source; vitest instruments it via `all: true` and Sonar then
+          // reports the record as an unresolvable coverage path.
+          "package.json",
+          "**/shims-vue.d.ts",
           "vite.config.ts",
           "eslint.config.mjs",
           "cypress.config.ts",
