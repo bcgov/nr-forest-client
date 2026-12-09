@@ -48,5 +48,5 @@ jobs:
       - name: ZAP Scan
         uses: bcgov/actions/scan-url@92b2d30258fc67af14cdaa1b6ffddbf6dce86118 # v0.17.0
         with:
-          url: https://nr-forest-client-api-test-backend.apps.silver.devops.gov.bc.ca
+          url: https://nr-forest-client-test-backend.apps.silver.devops.gov.bc.ca
 
