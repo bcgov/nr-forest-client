@@ -576,5 +576,6 @@ frontend/reports/
 
 **docker-compose.override.yml
 graphify-out
-# Playwright MCP exploration artifacts (page snapshots/console logs may hold sensitive data)
-.playwright-mcp/
+.github/agents/checkstyle-violations.agent.md
+.github/agents/code-review.agent.md
+.github/agents/review-reviewers-comments.agent.md

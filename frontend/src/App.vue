@@ -5,6 +5,7 @@ import '@carbon/web-components/es/components/modal/index';
 import '@carbon/web-components/es/components/notification/index';
 // Composables
 import { useEventBus } from '@vueuse/core'
+import { useTheme } from '@/composables/useTheme'
 // Imported Types
 import type { ModalNotification } from '@/dto/CommonTypesDto'
 // @ts-ignore
@@ -15,6 +16,8 @@ import SearchPage from "@/pages/SearchPage.vue";
 const modalBus = useEventBus<ModalNotification>('modal-notification')
 const toastBus = useEventBus<ModalNotification>('toast-notification')
 const overlayBus = useEventBus<boolean>('overlay-event')
+
+useTheme()
 
 //Modal opening and closing
 const modalContent = ref<ModalNotification>({
