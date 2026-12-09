@@ -1,43 +1,44 @@
 package ca.bc.gov.app.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.RETURNS_SELF;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-import org.springframework.security.config.Customizer;
-import org.springframework.security.config.web.server.ServerHttpSecurity.HeaderSpec;
-import org.springframework.security.config.web.server.ServerHttpSecurity.HeaderSpec.CrossOriginOpenerPolicySpec;
-import org.springframework.security.web.server.header.CrossOriginOpenerPolicyServerHttpHeadersWriter.CrossOriginOpenerPolicy;
+import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
+import org.springframework.mock.web.server.MockServerWebExchange;
+import org.springframework.security.config.web.server.ServerHttpSecurity;
+import org.springframework.security.web.server.SecurityWebFilterChain;
+import org.springframework.security.web.server.WebFilterChainProxy;
 
 @DisplayName("Unit Test | HeadersCustomizer")
 class HeadersCustomizerTest {
 
   @Test
-  @DisplayName("Should configure cross-origin opener policy as same-origin")
-  void shouldConfigureCrossOriginOpenerPolicy() {
+  @DisplayName("Should set cross-origin and security headers")
+  void shouldSetCrossOriginAndSecurityHeaders() {
     HeadersCustomizer customizer = new HeadersCustomizer();
-    customizer.selfUri = "http://localhost:8080";
+    customizer.selfUri = "https://nr-forest-client-test-backend.apps.silver.devops.gov.bc.ca";
     customizer.environment = "PROD";
 
-    HeaderSpec headerSpec = mock(HeaderSpec.class, RETURNS_SELF);
-    customizer.customize(headerSpec);
+    ServerHttpSecurity http = ServerHttpSecurity.http();
+    http.headers(customizer::customize);
+    SecurityWebFilterChain chain = http.build();
 
-    @SuppressWarnings("unchecked")
-    ArgumentCaptor<Customizer<CrossOriginOpenerPolicySpec>> captor =
-        ArgumentCaptor.forClass(Customizer.class);
-    verify(headerSpec).crossOriginOpenerPolicy(captor.capture());
+    MockServerWebExchange exchange = MockServerWebExchange.from(
+        MockServerHttpRequest.get("/api/clients").build()
+    );
 
-    CrossOriginOpenerPolicySpec coopSpec = mock(CrossOriginOpenerPolicySpec.class);
-    captor.getValue().customize(coopSpec);
+    new WebFilterChainProxy(chain)
+        .filter(exchange, e -> e.getResponse().setComplete())
+        .block();
 
-    ArgumentCaptor<CrossOriginOpenerPolicy> policyCaptor =
-        ArgumentCaptor.forClass(CrossOriginOpenerPolicy.class);
-    verify(coopSpec).policy(policyCaptor.capture());
-    assertThat(policyCaptor.getValue()).isEqualTo(CrossOriginOpenerPolicy.SAME_ORIGIN);
+    assertThat(exchange.getResponse().getHeaders().getFirst("Cross-Origin-Opener-Policy"))
+        .isEqualTo("same-origin");
+    assertThat(exchange.getResponse().getHeaders().getFirst("Cross-Origin-Embedder-Policy"))
+        .isEqualTo("require-corp");
+    assertThat(exchange.getResponse().getHeaders().getFirst("Cross-Origin-Resource-Policy"))
+        .isEqualTo("cross-origin");
+    assertThat(exchange.getResponse().getHeaders().getFirst("Content-Security-Policy"))
+        .contains("default-src 'none'");
   }
 }
