@@ -23,8 +23,9 @@ export const labelMatcher = (value: string): RegExp =>
 /** Sections that Cypress resolved with `div.frame-01:first`. */
 const FIRST_FRAME_SECTIONS = ["Primary location", "Primary contact"];
 
-export const scopeRoot = (page: Page, section?: string): Root => {
-  if (!section) return page;
+/** The locator for a named section, or undefined when no section is given. */
+const sectionAnchor = (page: Page, section?: string): Locator | undefined => {
+  if (!section) return undefined;
   if (section === "Primary contact") {
     // BCeID renders data-text="Primary contact"; staff uses first frame-01.
     return page
@@ -36,29 +37,96 @@ export const scopeRoot = (page: Page, section?: string): Root => {
   return page.locator(`[data-text="${cssAttrValue(section)}"]`).first();
 };
 
+export const scopeRoot = (page: Page, section?: string): Root =>
+  sectionAnchor(page, section) ?? page;
+
 const FIELD_HOSTS =
   "cds-text-input, cds-textarea, cds-combo-box, cds-dropdown, cds-multi-select";
 
 export const cssAttrValue = (value: string): string => value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
 
 /**
- * Field host located by the app's own label contract: every field component
- * (TextInputComponent, ComboBoxInputComponent, DropdownInputComponent,
- * MultiselectInputComponent, TextareaInputComponent) binds
- * `:aria-label="label"` on the cds-* host. Live a11y probes (EGM B3) proved
- * the shadow-<label> filter arm redundant for text/combo/dropdown AND
- * structurally unable to match multi-select (title-text is not a <label>).
- * The attribute form alone is the stable single-source contract; section
- * scoping (scopeRoot) still disambiguates repeated labels.
+ * Section root that survives a section whose `data-text` IS user-entered text.
+ *
+ * `scopeRoot` matches `[data-text="<section>"]` exactly, but the staff wizard
+ * derives that attribute from the record being edited:
+ * `:data-text="address.locationName || 'Additional location'"`
+ * (LocationsWizardStep.vue:306) and `:data-text="contactName(contact) || ''"`
+ * where `contactName = \`${firstName} ${lastName}\``
+ * (ContactsWizardStep.vue:268 with :210). So the anchor renames itself WHILE the
+ * step types into the field it scopes. A live probe of env 2641 measured the
+ * consequence: before typing, `[data-text="Additional location"]` matched 1 node;
+ * after typing "Home" it matched 0 and the same node reported
+ * `data-text="Home"`. Because every field helper rebuilds its chain lazily
+ * (`<section>.locator(<host>).locator("input, textarea")`), the post-type value
+ * assertion re-resolves against the now-vanished anchor and times out even
+ * though the field was filled correctly - a scoping/timing defect, not a missing
+ * field (the probe also confirmed the input was attached, visible and typed).
+ *
+ * Fix: read the anchor's `data-focus` once and continue from that instead. The
+ * app derives it from the v-for index (`address-<n>-heading`,
+ * LocationsWizardStep.vue:309; `contact-<n>-heading`,
+ * ContactsWizardStep.vue:271) rather than from user input, and the probe
+ * measured it stable and unique across the rename. Sections anchored on
+ * `div.frame-01` or on a BCeID block carry no `data-focus`, so those fall back
+ * to the plain `scopeRoot` anchor and behave exactly as before.
  */
-export const fieldHost = (root: Root, label: string): Locator =>
-  root
-    .locator(
-      FIELD_HOSTS.split(",")
-        .map((tag) => `${tag.trim()}[aria-label="${cssAttrValue(label)}"]`)
-        .join(", "),
+export const stableSectionRoot = async (page: Page, section?: string): Promise<Root> => {
+  const anchor = sectionAnchor(page, section);
+  if (!anchor) return page;
+  // count() resolves immediately instead of waiting, so a section that has not
+  // rendered yet adds no latency here and still fails later inside the field
+  // helper (whose message names the field). getAttribute yields null for a
+  // rendered host without the attribute, i.e. for the frame-01 / BCeID sections.
+  const focus = (await anchor.count().catch(() => 0)) > 0 ? await anchor.getAttribute("data-focus") : null;
+  return focus ? page.locator(`[data-focus="${cssAttrValue(focus)}"]`).first() : anchor;
+};
+
+/**
+ * Field host resolution, attribute arm first, rendered-label arm as fallback.
+ *
+ * Arm 1 - the app's dominant label contract: TextInputComponent,
+ * ComboBoxInputComponent, DropdownInputComponent, MultiselectInputComponent and
+ * TextareaInputComponent all bind `:aria-label="label"` on the cds-* host
+ * (TextInputComponent.vue:218, ComboBoxInputComponent.vue:243,
+ * DropdownInputComponent.vue:243, MultiselectInputComponent.vue:237,
+ * TextareaInputComponent.vue:153). Exact attribute matching is fast and
+ * unambiguous, so it is the primary arm. Arm 2 is `:not([aria-label="<label>"])`
+ * guarded, which makes the two arms disjoint: any host that satisfies arm 1 is
+ * excluded from arm 2, so arm 2 can only ever ADD hosts that do not follow the
+ * contract. (Guarding, not list order, is what protects arm 1 - Playwright
+ * resolves a selector list in document order, verified against 1.65.)
+ *
+ * Arm 2 - required exception, DateInputComponent. DateInputPart.vue composes
+ * `cds-text-input` directly (bypassing TextInputComponent) and sets
+ * `:aria-label="\`${parentTitle} ${datePartName}\`"`, i.e. "Date of birth year",
+ * while the *rendered* shadow `<label>` is `:label="capitalizedDatePart"` ->
+ * "Year" (DateInputPart.vue:47,74-75). So "Year"/"Month"/"Day" exist only as
+ * shadow-label text and are unreachable by arm 1; the Cypress original matched
+ * them with `cy.contains('label', input)` and the port dropped that. Matching
+ * goes through the host's shadow `<label>` with Playwright's shadow-piercing
+ * text pseudo-class, anchored by `labelMatcher` so "Year" cannot match a longer
+ * label such as "Fiscal year" ("Phone number" vs "Secondary phone number" is
+ * the same hazard). The EGM B3 note that the shadow-<label> arm was "unable to
+ * match multi-select because title-text is not a <label>" was wrong: Carbon
+ * renders multi-select/dropdown title-text inside a real <label>
+ * (multi-select.js:257, dropdown.js:480), so arm 2 does reach those hosts -
+ * which is why the `:not()` guard matters. Section scoping (scopeRoot) still
+ * disambiguates genuinely repeated labels.
+ */
+export const fieldHost = (root: Root, label: string): Locator => {
+  const attr = cssAttrValue(label);
+  const byAttribute = FIELD_HOSTS.split(",")
+    .map((tag) => `${tag.trim()}[aria-label="${attr}"]`)
+    .join(", ");
+  const byRenderedLabel = FIELD_HOSTS.split(",")
+    .map(
+      (tag) =>
+        `${tag.trim()}:not([aria-label="${attr}"]):has(label:text-matches("${cssAttrValue(labelMatcher(label).source)}"))`,
     )
-    .first();
+    .join(", ");
+  return root.locator(`${byAttribute}, ${byRenderedLabel}`).first();
+};
 
 const alphanumeric = (value: string): string => value.replace(/[^a-z0-9]/gi, "").toLowerCase();
 
@@ -506,7 +574,9 @@ export const fillRow = async (
   scopeMultiselect = true,
 ): Promise<void> => {
   const field = rawField.trim();
-  const root = scopeRoot(page, section);
+  // Resolved once per row, BEFORE the row can mutate a `data-text` anchor that is
+  // itself derived from the value being typed (see stableSectionRoot).
+  const root = await stableSectionRoot(page, section);
   switch (kind) {
     case "text":
       return typeInto(root, field, value);

@@ -1,6 +1,13 @@
 import { expect } from "@playwright/test";
 
-import { clickButton, cssAttrValue, fieldHost, notificationLocator, scopeRoot, typeInto } from "../playwright/helpers/form";
+import {
+  clickButton,
+  cssAttrValue,
+  fieldHost,
+  notificationLocator,
+  stableSectionRoot,
+  typeInto,
+} from "../playwright/helpers/form";
 import { Then } from "./fixtures";
 
 // Ported from cypress/cypress/support/step_definitions/commons.ts
@@ -8,7 +15,11 @@ import { Then } from "./fixtures";
 Then("I add a new location called {string}", async ({ page }, location: string) => {
   await clickButton(page, "Add another location");
   await expect(page.locator('[data-text="Additional location"]')).toBeVisible();
-  await typeInto(scopeRoot(page, "Additional location"), "Location name", location);
+  // Not scopeRoot(page, "Additional location"): that anchor is the app's
+  // `data-text="address.locationName || 'Additional location'"`, so typing the
+  // location name renames the very node the chain hangs off. See
+  // stableSectionRoot in helpers/form.ts for the measured evidence.
+  await typeInto(await stableSectionRoot(page, "Additional location"), "Location name", location);
   await expect(page.locator(`[data-text="${cssAttrValue(location)}"]`)).toBeVisible();
 });
 
@@ -17,10 +28,13 @@ Then("I add a new contact called {string}", async ({ page }, contactName: string
   await expect(page.locator('[data-text="Additional contact"]')).toBeVisible();
 
   const [firstName, ...lastName] = contactName.split(" ");
-  await typeInto(scopeRoot(page, "Additional contact"), "First name", firstName);
+  // Both rows are scoped through stableSectionRoot: the accordion anchor's
+  // data-text is `contactName` = "<first> <last>", so typing either name renames
+  // the node the field chain hangs off.
+  await typeInto(await stableSectionRoot(page, "Additional contact"), "First name", firstName);
   // The section title becomes "<first name> " (with trailing space) once typed.
   await expect(page.locator(`[data-text="${cssAttrValue(`${firstName} `)}"]`)).toBeVisible();
-  await typeInto(scopeRoot(page, `${firstName} `), "Last name", lastName.join(" "));
+  await typeInto(await stableSectionRoot(page, `${firstName} `), "Last name", lastName.join(" "));
 });
 
 /* Error messages */
