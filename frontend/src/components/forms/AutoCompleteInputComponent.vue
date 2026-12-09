@@ -11,6 +11,7 @@ import type { BusinessSearchResult, CodeNameType, CodeNameValue } from "@/dto/Co
 import { highlightMatch } from "@/services/ForestClientService";
 import { isEmpty, type ValidationMessageType } from "@/dto/CommonTypesDto";
 import type { DROPDOWN_SIZE } from "@carbon/web-components/es/components/dropdown/defs";
+import { fieldKey } from "@/helpers/testKeys";
 
 //Define the input properties for this component
 const props = withDefaults(
@@ -353,6 +354,7 @@ const safeHelperText = computed(() => props.tip || " ");
         :data-focus="id"
         :data-scroll="id"
         :data-id="'input-' + id"
+        :data-test="fieldKey(id)"
         v-shadow="4"
       >
         <cds-combo-box-item

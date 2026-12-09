@@ -35,6 +35,7 @@ import { submissionValidation } from "@/helpers/validators/SubmissionValidators"
 import Information16 from "@carbon/icons-vue/es/information/16";
 import Check16 from "@carbon/icons-vue/es/checkmark--filled/20";
 import Warning20 from "@carbon/icons-vue/es/warning--filled/20";
+import { sectionKey } from "@/helpers/testKeys";
 
 // Defining the props and emiter to reveice the data and emit an update
 const props = defineProps<{
@@ -385,7 +386,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="frame-01">
+  <div class="frame-01" :data-test="sectionKey('client-information-bc-registered')">
     <data-fetcher
       v-model:url="autoCompleteUrl"
       :min-length="3"

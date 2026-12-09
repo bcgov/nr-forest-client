@@ -8,6 +8,7 @@ import { useEventBus } from "@vueuse/core";
 // Types
 import { isEmpty, type ValidationMessageType } from "@/dto/CommonTypesDto";
 import type { TextInputType } from "@/components/types";
+import { fieldKey } from "@/helpers/testKeys";
 
 //Define the input properties for this component
 const props = withDefaults(
@@ -239,6 +240,7 @@ watch(
         :data-focus="id"
         :data-scroll="id"
         :data-id="'input-' + id"
+        :data-test="fieldKey(id)"
         v-shadow="4"
       >
         <div :slot="warning ? 'warn-text' : 'invalid-text'" v-if="error" class="display-contents">

@@ -11,6 +11,7 @@ import type { Contact } from "@/dto/ApplyClientNumberDto";
 import { getValidations } from "@/helpers/validators/GlobalValidators";
 import { submissionValidation } from "@/helpers/validators/SubmissionValidators";
 import { getContactDescription } from "@/services/ForestClientService";
+import { sectionKey } from "@/helpers/testKeys";
 // @ts-ignore
 import Delete16 from "@carbon/icons-vue/es/trash-can/16";
 // @ts-ignore
@@ -28,6 +29,17 @@ const props = defineProps<{
   hideAddressNameField?: boolean;
   requiredLabel?: boolean;
 }>();
+
+/*
+Stable identity for the contact block this component renders. The existing
+`data-text` below is the contact's display name ("Primary contact" / a person's
+name), which is exactly the kind of value a test should not anchor on: it changes as
+soon as the form is filled. This key is built only from the `id` prop, and the same
+`id` builds the field ids inside, so a test pairs them:
+  [data-test="section-contact-0"] [data-test="field-email_0"]
+See docs/test-addressability.md.
+*/
+const sectionTestKey = sectionKey(`contact-${props.id}`);
 
 //Events we emit during component lifecycle
 const emit = defineEmits<{
@@ -120,7 +132,7 @@ const contactName = (contact: Contact, contactId: number) => {
 </script>
 
 <template>
-  <div class="frame-01" :data-text="`${contactName(selectedValue,id)}`">
+  <div class="frame-01" :data-test="sectionTestKey" :data-text="`${contactName(selectedValue,id)}`">
     <div v-if="id === 0" class="card">
       <div>
         <cds-inline-notification

@@ -25,6 +25,7 @@ import {
 // Date utility
 import getDaysInMonth from "date-fns/getDaysInMonth";
 import parseISO from "date-fns/parseISO";
+import { fieldKey } from "@/helpers/testKeys";
 
 // Define the input properties for this component
 const props = withDefaults(
@@ -521,7 +522,7 @@ const datePartComponentRefs = {
 </style>
 
 <template>
-  <div aria-live="polite" v-if="enabled" :id="id">
+  <div aria-live="polite" v-if="enabled" :id="id" :data-test="fieldKey(id)">
     <div class="grouping-02">
       <date-input-part
         :ref="datePartComponentRefs[DatePart.year]"

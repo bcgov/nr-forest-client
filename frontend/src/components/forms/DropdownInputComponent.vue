@@ -8,6 +8,7 @@ import { useEventBus } from "@vueuse/core";
 // Types
 import type { CodeNameType, CodeNameValue, ValidationMessageType } from "@/dto/CommonTypesDto";
 import { isEmpty } from "@/dto/CommonTypesDto";
+import { fieldKey } from "@/helpers/testKeys";
 
 //Define the input properties for this component
 const props = defineProps<{
@@ -263,6 +264,7 @@ const safeHelperText = computed(() => props.tip || " ");
         "
         :data-focus="id"
         :data-scroll="id"
+        :data-test="fieldKey(id)"
         v-shadow="4"
       >
         <cds-dropdown-item

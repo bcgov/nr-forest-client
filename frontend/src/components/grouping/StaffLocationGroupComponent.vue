@@ -15,6 +15,7 @@ import Delete16 from "@carbon/icons-vue/es/trash-can/16";
 import Add16 from "@carbon/icons-vue/es/add/16";
 import Information16 from "@carbon/icons-vue/es/information/16";
 import { getAddressDescription, indexToLocationCode } from "@/services/ForestClientService";
+import { sectionKey } from "@/helpers/testKeys";
 
 // Define the input properties for this component
 const props = defineProps<{
@@ -25,6 +26,18 @@ const props = defineProps<{
   revalidate?: boolean;
   hideDeleteButton?: boolean;
 }>();
+
+/*
+The address block is the element that scopes its own fields, so its root carries the
+section key. Built only from the `id` prop the parent passes: never label text, never
+model content. So it survives typing a location name (unlike the accordion's
+`data-text`, which renames itself as the user types) and, unlike `div.frame-01` -- a
+styling class this root also carries -- it names exactly one element. The same `id`
+builds the field ids below, so a test pairs them:
+  [data-test="section-location-0"] [data-test="field-name_0"]
+See docs/test-addressability.md.
+*/
+const sectionTestKey = sectionKey(`location-${props.id}`);
 
 // Events we emit during component lifecycle
 const emit = defineEmits<{
@@ -233,7 +246,7 @@ const getLocationDescription = (address: Address, index: number): string =>
 </script>
 
 <template>
-  <div class="frame-01">
+  <div class="frame-01" :data-test="sectionTestKey">
     <text-input-component
       :id="'name_' + id"
       label="Location name"

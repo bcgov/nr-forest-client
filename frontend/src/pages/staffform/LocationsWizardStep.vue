@@ -18,6 +18,7 @@ import { getAddressDescription } from "@/services/ForestClientService";
 
 // @ts-ignore
 import Add16 from "@carbon/icons-vue/es/add/16";
+import { sectionKey } from "@/helpers/testKeys";
 
 //Defining the props and emitter to receive the data and emit an update
 const props = withDefaults(
@@ -294,7 +295,19 @@ const cdsAccordionItemBeingtoggled = (event: any, address: Address) => {
 
   <hr />
   <h3>Additional locations</h3>
-  <div class="frame-01" v-if="otherAddresses.length > 0" aria-live="off">
+  <!--
+  Names the container holding the additional-location accordions. `div.frame-01` alone
+  is ambiguous here: this element and each StaffLocationGroupComponent inside it carry
+  that same styling class, and the fuzzy-match banners above come and go, so document
+  order shifts. Each accordion's address block is keyed `section-location-<record
+  index>` by StaffLocationGroupComponent. See docs/test-addressability.md.
+  -->
+  <div
+    class="frame-01"
+    :data-test="sectionKey('additional-locations')"
+    v-if="otherAddresses.length > 0"
+    aria-live="off"
+  >
     <cds-accordion v-for="(address, index) in otherAddresses" :key="address.index">
       <div
         :data-scroll="`address-${index + 1}-heading`"
