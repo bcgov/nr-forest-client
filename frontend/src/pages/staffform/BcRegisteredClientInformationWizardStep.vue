@@ -89,6 +89,17 @@ const showDetailsLoading = ref<boolean>(false);
 const detailsData = ref(null);
 const soleProprietorOwner = ref<string>("");
 const bcRegistryError = ref<boolean>(false);
+
+/**
+ * True for failures that mean BC Registries is unreachable rather than that the
+ * search simply did not match. The autocomplete request has no outage handling
+ * of its own, so the notification's v-if reads its status directly.
+ *
+ * 404/409 and other client errors are excluded on purpose: they mean the
+ * service answered, so showing "BC Registries is down" would be misleading.
+ */
+const isRegistryOutage = (status?: number): boolean =>
+  status === 408 || (status ?? 0) >= 500;
 const showOnError = ref<boolean>(false);
 
 const showFields = computed(() => {
@@ -418,7 +429,7 @@ onMounted(() => {
           data-text="Client information"
           v-shadow="2"
           id="bcRegistryDownNotification"
-          v-if="bcRegistryError"
+          v-if="bcRegistryError || isRegistryOutage(error?.response?.status)"
           low-contrast="true"
           open="true"
           kind="error"

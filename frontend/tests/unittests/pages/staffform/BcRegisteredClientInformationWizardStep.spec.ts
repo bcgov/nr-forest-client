@@ -50,4 +50,33 @@ describe("BcRegisteredClientInformationWizardStep.vue BC Registries states", () 
 
     expect(wrapper.find("#bcRegistryDownNotification").exists()).toBe(false);
   });
+
+  // The autocomplete request has no outage handling of its own, so the
+  // notification must read the slot's error status directly.
+  it.each([
+    ["500", 500],
+    ["502", 502],
+    ["503", 503],
+    ["408 request timeout", 408],
+  ])("shows the down notice when the autocomplete fetch fails with %s", async (_label, status) => {
+    const wrapper = mountComponent();
+
+    fetchError.value = { response: { status } };
+    await nextTick();
+
+    expect(wrapper.find("#bcRegistryDownNotification").exists()).toBe(true);
+  });
+
+  it.each([
+    ["404 no results", 404],
+    ["409 already a client", 409],
+    ["400 bad search term", 400],
+  ])("does not show the down notice for a %s, which means the service answered", async (_label, status) => {
+    const wrapper = mountComponent();
+
+    fetchError.value = { response: { status } };
+    await nextTick();
+
+    expect(wrapper.find("#bcRegistryDownNotification").exists()).toBe(false);
+  });
 });
