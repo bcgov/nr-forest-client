@@ -34,10 +34,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.MimeType;
 import org.springframework.web.reactive.function.BodyInserters;
+import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * This class is responsible for interacting with the legacy API to fetch client data. It uses the
@@ -56,10 +60,15 @@ import tools.jackson.databind.JsonNode;
 public class ClientLegacyService {
 
   private final WebClient legacyApi;
+  private final ObjectMapper mapper;
   private static final String X_TOTAL_COUNT = "x-total-count";
 
-  public ClientLegacyService(@Qualifier("legacyApi") WebClient legacyApi) {
+  public ClientLegacyService(
+      @Qualifier("legacyApi") WebClient legacyApi,
+      ObjectMapper mapper
+  ) {
     this.legacyApi = legacyApi;
+    this.mapper = mapper;
   }
 
   /**
@@ -617,12 +626,51 @@ public class ClientLegacyService {
               // if 201 is good, else already exist, so move forward
               if (response.statusCode().is2xxSuccessful()) {
                 return response.bodyToMono(Void.class);
+              } else if (response.statusCode().is4xxClientError()) {
+                // Legacy authors its 4xx reasons for end users (a contact in use, a mandatory
+                // field being cleared). Re-raising them as a ResponseStatusException keeps the
+                // message through GlobalErrorController, which only sanitizes upstream bodies.
+                return legacyError(response);
               } else {
                 return response.createError();
               }
             })
         .name(REQUEST_LEGACY)
         .tag("kind", "patchClient");
+  }
+
+  /**
+   * Turns a legacy 4xx response into an application error that carries the legacy reason.
+   *
+   * <p>Legacy returns the message as a JSON string, so the body is unwrapped before use. Anything
+   * that does not parse is replaced by a status-based fallback, because an unexpected payload must
+   * not be forwarded to the client.
+   *
+   * @param response the non-2xx legacy response
+   * @return a Mono that always errors with a {@link ResponseStatusException}
+   */
+  private Mono<Void> legacyError(ClientResponse response) {
+    HttpStatusCode status = response.statusCode();
+    return response
+        .bodyToMono(String.class)
+        .defaultIfEmpty(StringUtils.EMPTY)
+        .map(this::publicReason)
+        .flatMap(reason -> Mono.error(new ResponseStatusException(status, reason)));
+  }
+
+  private String publicReason(String body) {
+    String reason = StringUtils.EMPTY;
+    try {
+      JsonNode parsed = mapper.readTree(body);
+      if (parsed.isString()) {
+        reason = parsed.asString(StringUtils.EMPTY);
+      }
+    } catch (JacksonException ignored) {
+      // Not JSON: fall through to the generic reason below.
+    }
+    return StringUtils.isBlank(reason)
+        ? "The request could not be completed."
+        : reason;
   }
 
   /**

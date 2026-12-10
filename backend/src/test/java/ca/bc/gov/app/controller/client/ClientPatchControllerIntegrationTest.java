@@ -180,5 +180,137 @@ class ClientPatchControllerIntegrationTest
         .isNotFound();
   }
 
+  /**
+   * Stubs the read that precedes the patch so the request reaches {@code patchClient}.
+   */
+  private void stubClientLookup() {
+    legacyStub
+        .stubFor(
+            get(urlEqualTo("/api/search/clientNumber/00123456"))
+                .willReturn(okJson("""
+                      {
+                        "client":{
+                          "clientIdentification":null,
+                          "birthdate":null
+                        },
+                        "addresses":null,
+                        "contacts":null,
+                        "doingBusinessAs":null
+                      }"""))
+        );
+  }
+
+  @Test
+  @DisplayName("Should keep the legacy 409 reason so the user is told what to fix")
+  void shouldSurfaceLegacyConflictReasonToTheClient() {
+
+    stubClientLookup();
+
+    legacyStub
+        .stubFor(
+            patch(urlEqualTo("/api/clients/partial/00123456"))
+                .willReturn(
+                    aResponse()
+                        .withStatus(409)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("\"You can't delete this contact yet because it's being used by EMS.\"")
+                )
+        );
+
+    client
+        .mutateWith(csrf())
+        .mutateWith(
+            mockJwt()
+                .jwt(jwt -> jwt.claims(claims -> claims.putAll(
+                    TestConstants.getClaims("idir", ApplicationConstant.ROLE_EDITOR))))
+                .authorities(new SimpleGrantedAuthority("ROLE_" + ApplicationConstant.ROLE_EDITOR))
+        )
+        .patch()
+        .uri("/api/clients/details/00123456")
+        .contentType(MediaType.asMediaType(new MimeType("application", "json-patch+json")))
+        .bodyValue(PATCH_BODY)
+        .exchange()
+        .expectStatus()
+        .isEqualTo(409)
+        .expectBody()
+        .jsonPath("$")
+        .isEqualTo("You can't delete this contact yet because it's being used by EMS.");
+  }
+
+  @Test
+  @DisplayName("Should hide the legacy 5xx body but keep its status")
+  void shouldSanitizeLegacyServerErrorBody() {
+
+    stubClientLookup();
+
+    legacyStub
+        .stubFor(
+            patch(urlEqualTo("/api/clients/partial/00123456"))
+                .willReturn(
+                    aResponse()
+                        .withStatus(503)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("""
+                            {"detail":"jdbc connection pool exhausted on legacy-host-7"}""")
+                )
+        );
+
+    client
+        .mutateWith(csrf())
+        .mutateWith(
+            mockJwt()
+                .jwt(jwt -> jwt.claims(claims -> claims.putAll(
+                    TestConstants.getClaims("idir", ApplicationConstant.ROLE_EDITOR))))
+                .authorities(new SimpleGrantedAuthority("ROLE_" + ApplicationConstant.ROLE_EDITOR))
+        )
+        .patch()
+        .uri("/api/clients/details/00123456")
+        .contentType(MediaType.asMediaType(new MimeType("application", "json-patch+json")))
+        .bodyValue(PATCH_BODY)
+        .exchange()
+        .expectStatus()
+        .isEqualTo(503)
+        .expectBody()
+        .jsonPath("$")
+        .isEqualTo("An upstream service is unavailable");
+  }
+
+  @Test
+  @DisplayName("Should not forward a legacy 4xx body that is not a plain message")
+  void shouldNotForwardUnexpectedLegacyPayload() {
+
+    stubClientLookup();
+
+    legacyStub
+        .stubFor(
+            patch(urlEqualTo("/api/clients/partial/00123456"))
+                .willReturn(
+                    aResponse()
+                        .withStatus(400)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("""
+                            {"stack":"at com.example.LegacyController.patch(LegacyController.java:42)"}""")
+                )
+        );
+
+    client
+        .mutateWith(csrf())
+        .mutateWith(
+            mockJwt()
+                .jwt(jwt -> jwt.claims(claims -> claims.putAll(
+                    TestConstants.getClaims("idir", ApplicationConstant.ROLE_EDITOR))))
+                .authorities(new SimpleGrantedAuthority("ROLE_" + ApplicationConstant.ROLE_EDITOR))
+        )
+        .patch()
+        .uri("/api/clients/details/00123456")
+        .contentType(MediaType.asMediaType(new MimeType("application", "json-patch+json")))
+        .bodyValue(PATCH_BODY)
+        .exchange()
+        .expectStatus()
+        .isBadRequest()
+        .expectBody()
+        .jsonPath("$")
+        .isEqualTo("The request could not be completed.");
+  }
 
 }
