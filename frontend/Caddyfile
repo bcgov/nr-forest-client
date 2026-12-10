@@ -10,12 +10,11 @@
 		Cross-Origin-Opener-Policy "same-origin"
 		Cross-Origin-Resource-Policy "same-origin"
 		Permissions-Policy "geolocation=(), microphone=(), camera=(), speaker=(), usb=(), bluetooth=(), payment=(), interest-cohort=()"
-		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		Strict-Transport-Security "max-age=2592000; includeSubDomains"
 		Cache-Control "public, max-age=1800, s-maxage=1800, stale-while-revalidate=600, stale-if-error=3600"
 		Referrer-Policy "no-referrer, strict-origin-when-cross-origin"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
-		X-XSS-Protection "1; mode=block"
 		-Server
 	}
 
