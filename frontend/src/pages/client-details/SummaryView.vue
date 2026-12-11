@@ -294,16 +294,11 @@ const canEditClientStatus = () => {
 };
 
 /*
-When user is not an Administrator, id-related fields will be editable only if either:
-  - clientIdentification is empty;
-  - clientIdType is OTHR;
-  - clientIdType is UNKN.
+When user is not an Administrator, id-related fields will be editable only if clientIdentification is empty.
 */
 const isIdFieldsEditable = (data: ClientDetails) =>
   data.client.clientTypeCode === "I" &&
-  (props.userRoles.includes("CLIENT_ADMIN") ||
-    !originalData.client.clientIdentification ||
-    ["OTHR", "UNKN"].includes(originalData.client.clientIdTypeCode));
+  (props.userRoles.includes("CLIENT_ADMIN") || !originalData.client.clientIdentification);
 
 /**
  * Tells whether the field is editable at all, according to the client's data provided.
