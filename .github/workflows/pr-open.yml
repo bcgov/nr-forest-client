@@ -29,8 +29,8 @@ jobs:
       - name: Calculate the deployment number
         id: calculate
         run: |
-          echo "url=${{ github.event.repository.name }}-$((${{ github.event.number }} % 50))-frontend.apps.silver.devops.gov.bc.ca" >> "$GITHUB_OUTPUT"
-          echo "url=${{ github.event.repository.name }}-$((${{ github.event.number }} % 50))-frontend.apps.silver.devops.gov.bc.ca"
+          echo "url=${{ github.event.repository.name }}-${{ github.event.number }}-frontend.apps.silver.devops.gov.bc.ca" >> "$GITHUB_OUTPUT"
+          echo "url=${{ github.event.repository.name }}-${{ github.event.number }}-frontend.apps.silver.devops.gov.bc.ca"
 
   builds:
     name: Builds
@@ -94,6 +94,7 @@ jobs:
     secrets: inherit
     with:
       url: ${{ needs.vars.outputs.url }}
+      pr-number: ${{ github.event.number }}
       api-url: ${{ github.event.repository.name }}-${{ github.event.number }}-api.apps.silver.devops.gov.bc.ca
       test-api: ${{ needs.vars.outputs.api-triggered == 'true' }}
 
@@ -112,3 +113,11 @@ jobs:
       - uses: bcgov/actions/workflow-results@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
         with:
           needs: ${{ toJson(needs) }}
+          # Playwright's `github` reporter (e2e/playwright.config.ts) emits a
+          # ::error:: for the FIRST attempt of every flaky test even when the
+          # retry passes. The action treats any error annotation as gate failure
+          # ("job concluded success but has a failure annotation"), so a green
+          # run with flakes reads red and buries real regressions. The job
+          # conclusions in `needs` still gate; retries/flakiness are reported by
+          # the quality reporter and the uploaded Playwright artifacts instead.
+          check_annotations: false

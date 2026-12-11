@@ -6,7 +6,6 @@ import ca.bc.gov.app.exception.ValidationException;
 import java.util.Arrays;
 import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.boot.autoconfigure.web.WebProperties;
 import org.springframework.boot.webflux.autoconfigure.error.AbstractErrorWebExceptionHandler;
@@ -38,21 +37,19 @@ import reactor.core.publisher.Mono;
 
 /**
  * The GlobalErrorController class extends the AbstractErrorWebExceptionHandler class. It is
- * annotated with @RestControllerAdvice, @ControllerAdvice, @Slf4j, @Component, and @Order.
+ * annotated with @RestControllerAdvice, @ControllerAdvice, @Slf4j, @Component,
+ * and @Order. @RestControllerAdvice is a convenience annotation that is itself annotated
+ * with @ControllerAdvice and @ResponseBody. This annotation is used to assist with exception
+ * handling in a @Controller class. @ControllerAdvice is an annotation provided by Spring allowing
+ * you to handle exceptions across the whole application, not just an individual controller. You can
+ * think of it as an interceptor of exceptions thrown by methods annotated with @RequestMapping and
+ * similar. @Slf4j is a simple facade for logging systems allowing the end-user to plug in the
+ * desired logging system at deployment time. @Component is an annotation that allows Spring to
+ * automatically detect our custom beans. @Order is used to sort the components that Spring should
+ * load in the ApplicationContext.
  *
- * @RestControllerAdvice is a convenience annotation that is itself annotated with @ControllerAdvice
- * and @ResponseBody. This annotation is used to assist with exception handling in a @Controller
- * class.
- * @ControllerAdvice is an annotation provided by Spring allowing you to handle exceptions across
- * the whole application, not just an individual controller. You can think of it as an interceptor
- * of exceptions thrown by methods annotated with @RequestMapping and similar.
- * @Slf4j is a simple facade for logging systems allowing the end-user to plug in the desired
- * logging system at deployment time.
- * @Component is an annotation that allows Spring to automatically detect our custom beans.
- * @Order is used to sort the components that Spring should load in the ApplicationContext.
- * <p>
- * The GlobalErrorController class is responsible for handling and routing all the exceptions that
- * occur within the application.
+ * <p>The GlobalErrorController class is responsible for handling and routing all the exceptions
+ * that occur within the application.
  */
 @RestControllerAdvice
 @ControllerAdvice
@@ -60,6 +57,11 @@ import reactor.core.publisher.Mono;
 @Component
 @Order(-2)
 public class GlobalErrorController extends AbstractErrorWebExceptionHandler {
+
+  private static final String GENERIC_ERROR_MESSAGE = "An unexpected error occurred";
+  private static final String GENERIC_UPSTREAM_MESSAGE = "An upstream service is unavailable";
+  private static final String GENERIC_TIMEOUT_MESSAGE =
+      "The request could not be completed in time";
 
   public GlobalErrorController(
       ErrorAttributes errorAttributes,
@@ -96,9 +98,9 @@ public class GlobalErrorController extends AbstractErrorWebExceptionHandler {
    * sets it to an empty string. Finally, it logs the error status and message, and returns a
    * response with the status code and error message.
    *
-   * @param request         The ServerRequest that caused the error.
+   * @param request The ServerRequest that caused the error.
    * @param errorAttributes The ErrorAttributes associated with the request.
-   * @return A Mono<ServerResponse> that represents the error response.
+   * @return A {@code Mono<ServerResponse>} that represents the error response.
    */
   private Mono<ServerResponse> renderErrorResponse(
       ServerRequest request, ErrorAttributes errorAttributes) {
@@ -111,13 +113,13 @@ public class GlobalErrorController extends AbstractErrorWebExceptionHandler {
     // though the real cause carries a perfectly good status code (e.g. 404, 202-related
     // downstream failures). Exceptions.unwrap walks the cause chain until it finds a
     // non-Reactor-internal exception, or returns the original if there's nothing to unwrap.
-    Throwable exception = Exceptions.unwrap(errorAttributes.getError(request))
-        .fillInStackTrace();
+    Throwable exception = Exceptions.unwrap(errorAttributes.getError(request)).fillInStackTrace();
 
-    // If the error is a ValidationException, log the validation errors and return a response with the status code, reason, and errors from the exception
+    // If the error is a ValidationException, log the validation errors and return a response with
+    // the status code, reason, and errors from the exception
     if (exception instanceof ValidationException validationException) {
-      log.error("Failed Validations: {}",
-          Arrays.toString(validationException.getErrors().toArray()));
+      log.error(
+          "Failed Validations: {}", Arrays.toString(validationException.getErrors().toArray()));
       return ServerResponse.status(validationException.getStatusCode())
           .header("Reason", validationException.getReason())
           .contentType(MediaType.APPLICATION_JSON)
@@ -126,8 +128,7 @@ public class GlobalErrorController extends AbstractErrorWebExceptionHandler {
 
     if (exception instanceof DataMatchException matchException) {
       log.error("Found matches: {}", matchException.getMatches());
-      return ServerResponse
-          .status(matchException.getStatusCode())
+      return ServerResponse.status(matchException.getStatusCode())
           .contentType(MediaType.APPLICATION_JSON)
           .body(BodyInserters.fromValue(matchException.getMatches()));
     }
@@ -139,30 +140,36 @@ public class GlobalErrorController extends AbstractErrorWebExceptionHandler {
         return ServerResponse.status(notCompletedException.getStatusCode())
             .contentType(MediaType.APPLICATION_JSON)
             .header("x-sub-id", notCompletedException.getSubmissionId().toString())
-            .header("Location",
-                "/api/clients/submissions/" + notCompletedException.getSubmissionId())
+            .header(
+                "Location", "/api/clients/submissions/" + notCompletedException.getSubmissionId())
             .body(
                 BodyInserters.fromValue(Objects.requireNonNull(notCompletedException.getReason())));
       }
       log.error("Request encountered an illegal state", exception);
       return ServerResponse.status(HttpStatus.REQUEST_TIMEOUT)
           .contentType(MediaType.APPLICATION_JSON)
-          .body(BodyInserters.fromValue(e.getMessage()));
+          .body(BodyInserters.fromValue(GENERIC_TIMEOUT_MESSAGE));
     }
 
-    // Get the error message
-    String errorMessage = exception.getMessage();
     // Set the default error status to INTERNAL_SERVER_ERROR
     HttpStatusCode errorStatus = HttpStatus.INTERNAL_SERVER_ERROR;
+    // Public message; developer-authored ResponseStatusException reasons are kept below
+    String errorMessage = GENERIC_ERROR_MESSAGE;
 
-    // If the error is a ResponseStatusException, get the reason and status code from the exception
+    // If the error is a ResponseStatusException, keep the reason and status code. Reasons are
+    // authored by the application for the client, so they are considered public.
     if (exception instanceof ResponseStatusException responseStatusException) {
       errorMessage = responseStatusException.getReason();
       errorStatus = responseStatusException.getStatusCode();
     }
 
+    // Upstream response bodies are never echoed back to the client; they are logged only.
     if (exception instanceof WebClientResponseException wcre) {
-      errorMessage = wcre.getResponseBodyAsString();
+      log.error(
+          "Upstream call failed with status {}: {}",
+          wcre.getStatusCode(),
+          wcre.getResponseBodyAsString());
+      errorMessage = GENERIC_UPSTREAM_MESSAGE;
       errorStatus = wcre.getStatusCode();
     }
 
@@ -171,18 +178,26 @@ public class GlobalErrorController extends AbstractErrorWebExceptionHandler {
     // it has no HTTP status of its own, but it should still be surfaced as a Bad Gateway
     // rather than falling through as an unqualified Internal Server Error.
     if (exception instanceof WebClientRequestException wcre) {
-      errorMessage = wcre.getMessage();
+      log.error("Upstream request failed: {} uri={}", wcre.getMessage(), wcre.getUri());
+      // The cause chain identifies where the failure happened: UnknownHostException (DNS),
+      // ConnectTimeoutException/AnnotatedConnectException (TCP, message carries the resolved
+      // address), SSLException (TLS handshake), or ReadTimeoutException (server response stall).
+      for (Throwable cause = wcre.getCause(); cause != null; cause = cause.getCause()) {
+        log.error("Upstream failure cause {} - {}", cause.getClass().getName(), cause.getMessage());
+      }
+      errorMessage = GENERIC_UPSTREAM_MESSAGE;
       errorStatus = HttpStatus.BAD_GATEWAY;
     }
 
-    // If the error message is blank, set it to an empty string
-    errorMessage =
-        BooleanUtils.toString(StringUtils.isBlank(errorMessage), StringUtils.EMPTY, errorMessage);
+    // If the error message is blank, use the generic message
+    if (StringUtils.isBlank(errorMessage)) {
+      errorMessage = GENERIC_ERROR_MESSAGE;
+    }
 
-    // Log the error status and message
-    log.error("{} - {}", errorStatus, errorMessage, exception);
+    // Log the error status and details server-side only
+    log.error("{} - {}", errorStatus, exception.getClass().getName(), exception);
 
-    // Return a response with the status code and error message
+    // Return a response with the status code and a fixed public message
     return ServerResponse.status(errorStatus)
         .contentType(MediaType.APPLICATION_JSON)
         .body(BodyInserters.fromValue(errorMessage));
@@ -191,16 +206,17 @@ public class GlobalErrorController extends AbstractErrorWebExceptionHandler {
   /**
    * This method is used to handle CSRF (Cross-Site Request Forgery) tokens in the application. It
    * is annotated with @ModelAttribute, which means its executed before any request mapping methods.
-   * The method returns a Mono<Void> as the cookie will be set asynchronously behind the scene and
-   * this is here only to subscribe the requester to receive the cookie.
-   * <p>
-   * Another important thing here is that this method will always set the csrf token on the stream.
+   * The method returns a {@code Mono<Void>} as the cookie will be set asynchronously behind the
+   * scene and this is here only to subscribe the requester to receive the cookie.
+   *
+   * <p>Another important thing here is that this method will always set the csrf token on the
+   * stream.
    *
    * @param exchange The ServerWebExchange interface provides access to information about the
-   *                 request and response.
-   * @return Mono<Void> If the CSRF token is not present in the ServerWebExchange, it returns an
-   * empty Mono. If the CSRF token is present, it adds the token to the ServerWebExchange attributes
-   * and then returns a Mono<Void> indicating completion.
+   *     request and response.
+   * @return {@code Mono<Void>} If the CSRF token is not present in the ServerWebExchange, it
+   *     returns an empty Mono. If the CSRF token is present, it adds the token to the
+   *     ServerWebExchange attributes and then returns a {@code Mono<Void>} indicating completion.
    */
   @ModelAttribute
   Mono<Void> csrfCookie(ServerWebExchange exchange) {
@@ -216,10 +232,11 @@ public class GlobalErrorController extends AbstractErrorWebExceptionHandler {
     // The token is added under the key CsrfRequestDataValueProcessor.DEFAULT_CSRF_ATTR_NAME
     // After adding the token, a Mono<Void> indicating completion is returned
     return csrfToken
-        .doOnSuccess(token -> exchange
-            .getAttributes()
-            .put(CsrfRequestDataValueProcessor.DEFAULT_CSRF_ATTR_NAME, token))
+        .doOnSuccess(
+            token ->
+                exchange
+                    .getAttributes()
+                    .put(CsrfRequestDataValueProcessor.DEFAULT_CSRF_ATTR_NAME, token))
         .then();
   }
-  
 }

@@ -16,7 +16,11 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          jwk-set-uri: ${JWK_SET_URI:https://cognito-idp.${ca.bc.gov.nrs.security.region}.amazonaws.com/${ca.bc.gov.nrs.security.user-pool}/.well-known/jwks.json}
+          # No defaults: KEYCLOAK_ISSUER_URI and KEYCLOAK_CLIENT_ID must be provided by the
+          # deployment (or test/dev profile config). Startup fails fast when they are absent.
+          issuer-uri: ${KEYCLOAK_ISSUER_URI}
+          jwk-set-uri: ${KEYCLOAK_ISSUER_URI}/protocol/openid-connect/certs
+          client-id: ${KEYCLOAK_CLIENT_ID}
   r2dbc:
     url: r2dbc:postgresql://${ca.bc.gov.nrs.postgres.host}/${ca.bc.gov.nrs.postgres.database}
     username: ${ca.bc.gov.nrs.postgres.username}
@@ -69,7 +73,7 @@ management:
     metrics:
       enabled: false
     health:
-      show-details: always
+      show-details: when-authorized
     prometheus:
       enabled: true
   endpoints:
@@ -78,10 +82,10 @@ management:
         prometheus: metrics
       base-path: /
       exposure:
-        include: health,info,metrics,otlp,tracing,httptrace,prometheus
+        include: health,info,metrics,otlp,tracing,httpexchanges,prometheus
   httpexchanges:
     recording:
-      include: principal,request-headers,response-headers,cookie-headers,time-taken,authorization-header,remote-address,session-id
+      include: time-taken,remote-address
   metrics:
     export:
       prometheus:
@@ -144,14 +148,16 @@ ca:
           url: ${ADDRESS_COMPLETE_URL:https://ws1.postescanada-canadapost.ca/addresscomplete/interactive}
           apiKey: ${ADDRESS_COMPLETE_KEY:apiKey}
         security:
-          region: ${COGNITO_REGION:us-east-1}
-          user-pool: ${COGNITO_USER_POOL:local_pool}
-          environment: ${COGNITO_ENVIRONMENT:local}
+          # APP_ENVIRONMENT preferred; COGNITO_ENVIRONMENT kept as fallback during migration.
+          environment: ${APP_ENVIRONMENT:${COGNITO_ENVIRONMENT:local}}
           service-accounts:
             - name: ${PROCESSOR_SERVICE_ACCOUNT_NAME:processor}
-              secret: ${PROCESSOR_SERVICE_ACCOUNT_SECRET:secret}
+              # Empty (not absent) so binding succeeds; SecurityConfiguration fails fast when blank.
+              secret: ${PROCESSOR_SERVICE_ACCOUNT_SECRET:}
         frontend:
-          url: ${FRONTEND_URL:*}
+          # No default: FRONTEND_URL is provided by the deployment. A "*" origin is never valid
+          # here because allowCredentials is true.
+          url: ${FRONTEND_URL}
           cors:
             headers:
               - x-requested-with

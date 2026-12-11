@@ -17,9 +17,9 @@ body:
           - You can have multiple **Scenarios** in a single **Feature**.
           - Pay attention to the **indentation** and **keywords**, as misconfigured files will cause issues when executed.
           - Pay attention to the data you're using in your scenario. Make sure it don't pose a security risk or exposes any **REAL** [personal identifiable information](https://www2.gov.bc.ca/gov/content/governments/services-for-government/information-management-technology/privacy/personal-information).
-          - If you're unsure how to format your scenario, [click here for a guide](https://github.com/bcgov/nr-forest-client/tree/main/cypress#readme).
+          - If you're unsure how to format your scenario, [click here for a guide](https://github.com/bcgov/nr-forest-client/blob/main/e2e/README.md#writing-a-feature-file).
         - 🧩 **Additional instructions**:  
-          - Use the second block to provide any **non-default** steps or custom behavior that doesn’t fit into our predefined instructions. You can find a list of ready-made instructions in [our documentation](https://github.com/bcgov/nr-forest-client/tree/main/cypress#readme).
+          - Use the second block to provide any **non-default** steps or custom behavior that doesn’t fit into our predefined instructions. You can find the list of ready-made instructions in [our documentation](https://github.com/bcgov/nr-forest-client/blob/main/e2e/README.md#step-reference).
 
         ### Example
 

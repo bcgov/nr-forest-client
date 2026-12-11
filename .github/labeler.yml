@@ -3,6 +3,7 @@ github_actions:
 
 tests:
   - backend/src/test/**/*.java
+  - e2e/**/*
   - frontend/cypress/**/*
   - frontend/src/tests/**/*.spec.ts
 

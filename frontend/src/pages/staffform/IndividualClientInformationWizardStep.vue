@@ -19,6 +19,7 @@ import {
 import { submissionValidation } from "@/helpers/validators/SubmissionValidators";
 // @ts-ignore
 import Information16 from "@carbon/icons-vue/es/information/16";
+import { sectionKey } from "@/helpers/testKeys";
 
 // Defining the props and emiter to reveice the data and emit an update
 const props = defineProps<{
@@ -283,7 +284,7 @@ watch(combinedValue, (newValue) => {
 </script>
 
 <template>
-  <div class="frame-01">
+  <div class="frame-01" :data-test="sectionKey('client-information-individual')">
     <text-input-component
       id="firstName"
       label="First name"

@@ -36,7 +36,7 @@ management:
     prometheus:
       enabled: true
     health:
-      show-details: always
+      show-details: when-authorized
   endpoints:
     web:
       path-mapping:
@@ -46,7 +46,7 @@ management:
         include: health,info,metrics,otlp,tracing,httpexchanges,prometheus
   httpexchanges:
     recording:
-      include: principal,request-headers,response-headers,cookie-headers,time-taken,authorization-header,remote-address,session-id
+      include: time-taken,remote-address
   metrics:
     export:
       prometheus:

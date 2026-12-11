@@ -73,119 +73,99 @@ import reactor.test.StepVerifier;
 @DisplayName("Integrated Test | FSA Client Submission Controller")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class ClientSubmissionControllerIntegrationTest
-    extends AbstractTestContainerIntegrationTest {
+class ClientSubmissionControllerIntegrationTest extends AbstractTestContainerIntegrationTest {
 
   @Autowired
+
   private SubmissionContactRepository contactRepository;
-  
+
   @Autowired
+
   private SubmissionDetailRepository detailRepository;
 
   @Autowired
+
   private SubmissionRepository submissionRepository;
-  
+
   private final AtomicLong submissionId = new AtomicLong(0L);
 
   @RegisterExtension
-  static WireMockExtension bcRegistryStub = WireMockExtension
-      .newInstance()
-      .options(
-          wireMockConfig()
-              .port(10040)
-              .notifier(new WiremockLogNotifier())
-              .asynchronousResponseEnabled(true)
-              .stubRequestLoggingDisabled(false)
-      )
-      .configureStaticDsl(true)
-      .build();
+  static WireMockExtension bcRegistryStub =
+      WireMockExtension.newInstance()
+          .options(
+              wireMockConfig()
+                  .port(10040)
+                  .notifier(new WiremockLogNotifier())
+                  .asynchronousResponseEnabled(true)
+                  .stubRequestLoggingDisabled(false))
+          .configureStaticDsl(true)
+          .build();
 
   @RegisterExtension
-  static WireMockExtension chesStub = WireMockExtension
-      .newInstance()
-      .options(
-          wireMockConfig()
-              .port(10010)
-              .notifier(new WiremockLogNotifier())
-              .asynchronousResponseEnabled(true)
-              .stubRequestLoggingDisabled(false)
-      )
-      .configureStaticDsl(true)
-      .build();
+  static WireMockExtension chesStub =
+      WireMockExtension.newInstance()
+          .options(
+              wireMockConfig()
+                  .port(10010)
+                  .notifier(new WiremockLogNotifier())
+                  .asynchronousResponseEnabled(true)
+                  .stubRequestLoggingDisabled(false))
+          .configureStaticDsl(true)
+          .build();
 
   @RegisterExtension
-  static WireMockExtension legacyStub = WireMockExtension
-      .newInstance()
-      .options(
-          wireMockConfig()
-              .port(10060)
-              .notifier(new WiremockLogNotifier())
-              .asynchronousResponseEnabled(true)
-              .stubRequestLoggingDisabled(false)
-      )
-      .configureStaticDsl(true)
-      .build();
+  static WireMockExtension legacyStub =
+      WireMockExtension.newInstance()
+          .options(
+              wireMockConfig()
+                  .port(10060)
+                  .notifier(new WiremockLogNotifier())
+                  .asynchronousResponseEnabled(true)
+                  .stubRequestLoggingDisabled(false))
+          .configureStaticDsl(true)
+          .build();
 
   @BeforeEach
   public void init() {
     bcRegistryStub.resetAll();
-    bcRegistryStub
-        .stubFor(post(
-            urlPathEqualTo("/registry-search/api/v1/businesses/1234/documents/requests"))
+    bcRegistryStub.stubFor(
+        post(urlPathEqualTo("/registry-search/api/v1/businesses/1234/documents/requests"))
             .willReturn(
                 status(200)
                     .withHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
-                    .withBody(TestConstants.BCREG_DOC_REQ_RES)
-            )
-        );
+                    .withBody(TestConstants.BCREG_DOC_REQ_RES)));
 
-    bcRegistryStub
-        .stubFor(get(
-            urlPathEqualTo("/registry-search/api/v1/businesses/1234/documents/aa0a00a0a"))
+    bcRegistryStub.stubFor(
+        get(urlPathEqualTo("/registry-search/api/v1/businesses/1234/documents/aa0a00a0a"))
             .willReturn(
                 status(200)
                     .withHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
-                    .withBody(TestConstants.BCREG_DOC_DATA)
-            )
-        );
+                    .withBody(TestConstants.BCREG_DOC_DATA)));
 
-    chesStub
-        .stubFor(
-            post("/chess/uri")
-                .willReturn(
-                    ok(TestConstants.CHES_SUCCESS_MESSAGE)
-                        .withHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
-                )
-        );
+    chesStub.stubFor(
+        post("/chess/uri")
+            .willReturn(
+                ok(TestConstants.CHES_SUCCESS_MESSAGE)
+                    .withHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)));
 
-    chesStub
-        .stubFor(
-            post("/chess/uri/email")
-                .willReturn(
-                    ok(TestConstants.CHES_SUCCESS_MESSAGE)
-                        .withHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
-                )
-        );
+    chesStub.stubFor(
+        post("/chess/uri/email")
+            .willReturn(
+                ok(TestConstants.CHES_SUCCESS_MESSAGE)
+                    .withHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)));
 
-    chesStub
-        .stubFor(
-            post("/token/uri")
-                .willReturn(
-                    ok(TestConstants.CHES_TOKEN_MESSAGE)
-                        .withHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
-                )
-        );
-    legacyStub
-        .stubFor(
-            get(urlPathEqualTo("/api/search/idAndLastName"))
-                .withQueryParam("clientId", equalTo("BCEIDBUSINESS\\jdoe"))
-                .withQueryParam("lastName", equalTo("Doe"))
-                .willReturn(okJson(TestConstants.LEGACY_EMPTY))
-        );
+    chesStub.stubFor(
+        post("/token/uri")
+            .willReturn(
+                ok(TestConstants.CHES_TOKEN_MESSAGE)
+                    .withHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)));
+    legacyStub.stubFor(
+        get(urlPathEqualTo("/api/search/idAndLastName"))
+            .withQueryParam("clientId", equalTo("BCEIDBUSINESS\\jdoe"))
+            .withQueryParam("lastName", equalTo("Doe"))
+            .willReturn(okJson(TestConstants.LEGACY_EMPTY)));
 
-    client = client.mutate()
-        .responseTimeout(Duration.ofSeconds(10))
-        .build();
+    client = client.mutate().responseTimeout(Duration.ofSeconds(10)).build();
   }
 
   @Test
@@ -196,19 +176,25 @@ class ClientSubmissionControllerIntegrationTest
         .mutateWith(csrf())
         .mutateWith(
             mockJwt()
-                .jwt(jwt -> jwt.claims(
-                    claims -> claims.putAll(TestConstants.getClaims("bceidbusiness"))))
-                .authorities(new SimpleGrantedAuthority(
-                    "ROLE_" + ApplicationConstant.USERTYPE_BCEIDBUSINESS_USER))
-        )
+                .jwt(
+                    jwt ->
+                        jwt.claims(
+                            claims -> claims.putAll(TestConstants.getClaims("bceidbusiness"))))
+                .authorities(
+                    new SimpleGrantedAuthority(
+                        "ROLE_" + ApplicationConstant.USERTYPE_BCEIDBUSINESS_USER)))
         .post()
         .uri("/api/clients/submissions")
         .body(Mono.just(REGISTERED_BUSINESS_SUBMISSION_DTO), ClientSubmissionDto.class)
         .exchange()
-        .expectStatus().isCreated()
-        .expectHeader().exists("Location")
-        .expectHeader().exists("x-sub-id")
-        .expectBody().isEmpty();
+        .expectStatus()
+        .isCreated()
+        .expectHeader()
+        .exists("Location")
+        .expectHeader()
+        .exists("x-sub-id")
+        .expectBody()
+        .isEmpty();
   }
 
   @ParameterizedTest
@@ -216,23 +202,15 @@ class ClientSubmissionControllerIntegrationTest
   @DisplayName("List and Search")
   @Order(2)
   void shouldListAndSearch(
-      String paramName,
-      String paramValue,
-      Integer page,
-      Integer size,
-      boolean found
-  ) {
+      String paramName, String paramValue, Integer page, Integer size, boolean found) {
 
-    Function<UriBuilder, URI> uri = uriBuilder ->
-        addQuery((page != null), "page", page)
-            .andThen(
-                addQuery((size != null), "size", size)
-            )
-            .andThen(
-                addQuery(StringUtils.isNotBlank(paramName), paramName, paramValue)
-            )
-            .apply(uriBuilder.path("/api/clients/submissions"))
-            .build(Map.of());
+    Function<UriBuilder, URI> uri =
+        uriBuilder ->
+            addQuery((page != null), "page", page)
+                .andThen(addQuery((size != null), "size", size))
+                .andThen(addQuery(StringUtils.isNotBlank(paramName), paramName, paramValue))
+                .apply(uriBuilder.path("/api/clients/submissions"))
+                .build(Map.of());
 
     ListBodySpec<ClientListSubmissionDto> expectedBody =
         client
@@ -243,32 +221,31 @@ class ClientSubmissionControllerIntegrationTest
                     .jwt(
                         jwt -> jwt.claims(claims -> claims.putAll(TestConstants.getClaims("idir"))))
                     .authorities(
-                        new SimpleGrantedAuthority("ROLE_" + ApplicationConstant.ROLE_EDITOR))
-            )
+                        new SimpleGrantedAuthority("ROLE_" + ApplicationConstant.ROLE_EDITOR)))
             .get()
             .uri(uri)
             .header(ApplicationConstant.USERID_HEADER, "testUserId")
             .header(ApplicationConstant.USERMAIL_HEADER, "test@mail.ca")
             .header(ApplicationConstant.USERNAME_HEADER, "Jhon Doe")
             .exchange()
-            .expectStatus().isOk()
+            .expectStatus()
+            .isOk()
             .expectBodyList(ClientListSubmissionDto.class);
 
     if (!found) {
       expectedBody.isEqualTo(List.of());
     } else {
       expectedBody
-          .value(clientListSubmissionDtos -> AssertionsForInterfaceTypes.assertThat(
-              clientListSubmissionDtos).isNotEmpty())
-          .consumeWith(content ->
-              content
-                  .getResponseBody()
-                  .stream()
-                  .filter(listEntry -> listEntry.name().equalsIgnoreCase("Goldfinger"))
-                  .map(ClientListSubmissionDto::id)
-                  .findFirst()
-                  .ifPresent(submissionId::set)
-          );
+          .value(
+              clientListSubmissionDtos ->
+                  AssertionsForInterfaceTypes.assertThat(clientListSubmissionDtos).isNotEmpty())
+          .consumeWith(
+              content ->
+                  content.getResponseBody().stream()
+                      .filter(listEntry -> listEntry.name().equalsIgnoreCase("Goldfinger"))
+                      .map(ClientListSubmissionDto::id)
+                      .findFirst()
+                      .ifPresent(submissionId::set));
     }
   }
 
@@ -282,17 +259,21 @@ class ClientSubmissionControllerIntegrationTest
         .mutateWith(csrf())
         .mutateWith(
             mockJwt()
-                .jwt(jwt -> jwt.claims(
-                    claims -> claims.putAll(TestConstants.getClaims("bceidbusiness"))))
-                .authorities(new SimpleGrantedAuthority(
-                    "ROLE_" + ApplicationConstant.USERTYPE_BCEIDBUSINESS_USER))
-        )
+                .jwt(
+                    jwt ->
+                        jwt.claims(
+                            claims -> claims.putAll(TestConstants.getClaims("bceidbusiness"))))
+                .authorities(
+                    new SimpleGrantedAuthority(
+                        "ROLE_" + ApplicationConstant.USERTYPE_BCEIDBUSINESS_USER)))
         .post()
         .uri("/api/clients/submissions")
         .body(Mono.just(clientSubmissionDto), ClientSubmissionDto.class)
         .exchange()
-        .expectStatus().isBadRequest()
-        .expectHeader().valueEquals("Reason", "Validation failed");
+        .expectStatus()
+        .isBadRequest()
+        .expectHeader()
+        .valueEquals("Reason", "Validation failed");
   }
 
   @Test
@@ -303,19 +284,25 @@ class ClientSubmissionControllerIntegrationTest
         .mutateWith(csrf())
         .mutateWith(
             mockJwt()
-                .jwt(jwt -> jwt.claims(
-                    claims -> claims.putAll(TestConstants.getClaims("bceidbusiness"))))
-                .authorities(new SimpleGrantedAuthority(
-                    "ROLE_" + ApplicationConstant.USERTYPE_BCEIDBUSINESS_USER))
-        )
+                .jwt(
+                    jwt ->
+                        jwt.claims(
+                            claims -> claims.putAll(TestConstants.getClaims("bceidbusiness"))))
+                .authorities(
+                    new SimpleGrantedAuthority(
+                        "ROLE_" + ApplicationConstant.USERTYPE_BCEIDBUSINESS_USER)))
         .post()
         .uri("/api/clients/submissions")
         .body(Mono.just(UNREGISTERED_BUSINESS_SUBMISSION_DTO), ClientSubmissionDto.class)
         .exchange()
-        .expectStatus().isCreated()
-        .expectHeader().exists("Location")
-        .expectHeader().exists("x-sub-id")
-        .expectBody().isEmpty();
+        .expectStatus()
+        .isCreated()
+        .expectHeader()
+        .exists("Location")
+        .expectHeader()
+        .exists("x-sub-id")
+        .expectBody()
+        .isEmpty();
   }
 
   @Test
@@ -327,16 +314,19 @@ class ClientSubmissionControllerIntegrationTest
         .mutateWith(
             mockJwt()
                 .jwt(jwt -> jwt.claims(claims -> claims.putAll(TestConstants.getClaims("idir"))))
-                .authorities(new SimpleGrantedAuthority("ROLE_" + ApplicationConstant.ROLE_EDITOR))
-        )
+                .authorities(new SimpleGrantedAuthority("ROLE_" + ApplicationConstant.ROLE_EDITOR)))
         .get()
         .uri("/api/clients/submissions/{id}", submissionId.get())
         .exchange()
-        .expectStatus().isOk()
+        .expectStatus()
+        .isOk()
         .expectBody()
-        .jsonPath("$.submissionId").isEqualTo(submissionId.get())
-        .jsonPath("$.updateUser").isEqualTo("jdoe")
-        .jsonPath("$.submissionType").isEqualTo("Submission pending processing");
+        .jsonPath("$.submissionId")
+        .isEqualTo(submissionId.get())
+        .jsonPath("$.updateUser")
+        .isEqualTo("jdoe")
+        .jsonPath("$.submissionType")
+        .isEqualTo("Submission pending processing");
   }
 
   @Test
@@ -349,14 +339,15 @@ class ClientSubmissionControllerIntegrationTest
         .mutateWith(
             mockJwt()
                 .jwt(jwt -> jwt.claims(claims -> claims.putAll(TestConstants.getClaims("idir"))))
-                .authorities(new SimpleGrantedAuthority("ROLE_" + ApplicationConstant.ROLE_EDITOR))
-        )
+                .authorities(new SimpleGrantedAuthority("ROLE_" + ApplicationConstant.ROLE_EDITOR)))
         .post()
         .uri("/api/clients/submissions/{id}", submissionId.get())
-        .body(Mono.just(new SubmissionApproveRejectDto(true, List.of(), null)),
+        .body(
+            Mono.just(new SubmissionApproveRejectDto(true, List.of(), null)),
             SubmissionApproveRejectDto.class)
         .exchange()
-        .expectStatus().isAccepted()
+        .expectStatus()
+        .isAccepted()
         .expectBody()
         .isEmpty();
   }
@@ -369,20 +360,25 @@ class ClientSubmissionControllerIntegrationTest
         .mutateWith(csrf())
         .mutateWith(
             mockJwt()
-                .jwt(jwt -> jwt.claims(
-                    claims -> claims.putAll(TestConstants.getClaims("bceidbusiness"))))
-                .authorities(new SimpleGrantedAuthority(
-                    "ROLE_" + ApplicationConstant.USERTYPE_BCEIDBUSINESS_USER))
-        )
+                .jwt(
+                    jwt ->
+                        jwt.claims(
+                            claims -> claims.putAll(TestConstants.getClaims("bceidbusiness"))))
+                .authorities(
+                    new SimpleGrantedAuthority(
+                        "ROLE_" + ApplicationConstant.USERTYPE_BCEIDBUSINESS_USER)))
         .post()
         .uri("/api/clients/submissions")
         .body(Mono.just(UNREGISTERED_BUSINESS_SUBMISSION_BROKEN_DTO), ClientSubmissionDto.class)
         .exchange()
-        .expectStatus().isBadRequest()
+        .expectStatus()
+        .isBadRequest()
         .expectBodyList(ValidationError.class)
         .hasSize(1)
-        .contains(new ValidationError("businessInformation.businessName",
-            "Business name must be composed of first and last name"));
+        .contains(
+            new ValidationError(
+                "businessInformation.businessName",
+                "Business name must be composed of first and last name"));
   }
 
   @Test
@@ -393,56 +389,62 @@ class ClientSubmissionControllerIntegrationTest
         .mutateWith(csrf())
         .mutateWith(
             mockJwt()
-                .jwt(jwt -> jwt.claims(
-                    claims -> claims.putAll(TestConstants.getClaims("bceidbusiness"))))
-                .authorities(new SimpleGrantedAuthority(
-                    "ROLE_" + ApplicationConstant.USERTYPE_BCEIDBUSINESS_USER))
-        )
+                .jwt(
+                    jwt ->
+                        jwt.claims(
+                            claims -> claims.putAll(TestConstants.getClaims("bceidbusiness"))))
+                .authorities(
+                    new SimpleGrantedAuthority(
+                        "ROLE_" + ApplicationConstant.USERTYPE_BCEIDBUSINESS_USER)))
         .post()
         .uri("/api/clients/submissions")
         .body(Mono.just(UNREGISTERED_BUSINESS_SUBMISSION_MULTI_DTO), ClientSubmissionDto.class)
         .exchange()
-        .expectStatus().isCreated()
-        .expectHeader().exists("Location")
-        .expectHeader().exists("x-sub-id")
-        .expectBody().isEmpty();
+        .expectStatus()
+        .isCreated()
+        .expectHeader()
+        .exists("Location")
+        .expectHeader()
+        .exists("x-sub-id")
+        .expectBody()
+        .isEmpty();
 
     detailRepository
         .findAll()
-            .filter(detail -> detail.getOrganizationName().equalsIgnoreCase("James Baxter"))
+        .filter(detail -> detail.getOrganizationName().equalsIgnoreCase("James Baxter"))
         .doOnNext(detail -> submissionId.set(detail.getSubmissionId()))
         .last()
         .as(StepVerifier::create)
-            .assertNext(detail ->
+        .assertNext(
+            detail ->
                 assertThat(detail)
-                    .hasFieldOrPropertyWithValue("submissionId", (int)submissionId.get())
-                    .hasFieldOrPropertyWithValue("organizationName", "James Baxter")
-            )
-                .verifyComplete();
+                    .hasFieldOrPropertyWithValue("submissionId", (int) submissionId.get())
+                    .hasFieldOrPropertyWithValue("organizationName", "James Baxter"))
+        .verifyComplete();
 
     contactRepository
         .findAll()
         .sort(Comparator.comparing(SubmissionContactEntity::getContactTypeCode))
         .filter(contact -> contact.getSubmissionId().longValue() == submissionId.get())
         .as(StepVerifier::create)
-        .assertNext(contact ->
-            assertThat(contact)
-                .hasFieldOrPropertyWithValue("firstName", "James")
-                .hasFieldOrPropertyWithValue("lastName", "Baxter")
-                .hasFieldOrPropertyWithValue("emailAddress", "jbaxter@007.com")
-                .hasFieldOrPropertyWithValue("businessPhoneNumber", "9826543210")
-                .hasFieldOrPropertyWithValue("userId", null)
-                .hasFieldOrPropertyWithValue("contactTypeCode", "BL")
-        )
-        .assertNext(contact ->
-            assertThat(contact)
-                .hasFieldOrPropertyWithValue("firstName", "James")
-                .hasFieldOrPropertyWithValue("lastName", "Bond")
-                .hasFieldOrPropertyWithValue("emailAddress", "bond_james_bond@007.com")
-                .hasFieldOrPropertyWithValue("businessPhoneNumber", "9876543210")
-                .hasFieldOrPropertyWithValue("userId", "BCEIDBUSINESS\\jdoe")
-                .hasFieldOrPropertyWithValue("contactTypeCode", "LP")
-        )
+        .assertNext(
+            contact ->
+                assertThat(contact)
+                    .hasFieldOrPropertyWithValue("firstName", "James")
+                    .hasFieldOrPropertyWithValue("lastName", "Baxter")
+                    .hasFieldOrPropertyWithValue("emailAddress", "jbaxter@007.com")
+                    .hasFieldOrPropertyWithValue("businessPhoneNumber", "9826543210")
+                    .hasFieldOrPropertyWithValue("userId", null)
+                    .hasFieldOrPropertyWithValue("contactTypeCode", "BL"))
+        .assertNext(
+            contact ->
+                assertThat(contact)
+                    .hasFieldOrPropertyWithValue("firstName", "James")
+                    .hasFieldOrPropertyWithValue("lastName", "Bond")
+                    .hasFieldOrPropertyWithValue("emailAddress", "bond_james_bond@007.com")
+                    .hasFieldOrPropertyWithValue("businessPhoneNumber", "9876543210")
+                    .hasFieldOrPropertyWithValue("userId", "BCEIDBUSINESS\\jdoe")
+                    .hasFieldOrPropertyWithValue("contactTypeCode", "LP"))
         .verifyComplete();
   }
 
@@ -455,89 +457,94 @@ class ClientSubmissionControllerIntegrationTest
         .mutateWith(
             mockJwt()
                 .jwt(jwt -> jwt.claims(claims -> claims.putAll(TestConstants.getClaims("idir"))))
-                .authorities(new SimpleGrantedAuthority("ROLE_" + ApplicationConstant.ROLE_EDITOR))
-        )
+                .authorities(new SimpleGrantedAuthority("ROLE_" + ApplicationConstant.ROLE_EDITOR)))
         .post()
         .uri("/api/clients/submissions/1")
-        .body(Mono.just(new SubmissionApproveRejectDto(true, List.of(), null)),
+        .body(
+            Mono.just(new SubmissionApproveRejectDto(true, List.of(), null)),
             SubmissionApproveRejectDto.class)
         .exchange()
-        .expectStatus().isEqualTo(HttpStatus.CONFLICT)
+        .expectStatus()
+        .isEqualTo(HttpStatus.CONFLICT)
         .expectBody(String.class)
         .isEqualTo("This submission was already processed");
   }
 
   private static Stream<Arguments> listValues() {
-    return
-        Stream.of(
-            Arguments.of(null, null, null, null, true),
-            Arguments.of(null, null, 0, null, true),
-            Arguments.of(null, null, 0, 10, true),
-            Arguments.of(null, null, null, 10, true),
-            Arguments.of("requestStatus", "N", null, null, true),
-            Arguments.of("clientType", "RSP", null, null, true),
-            Arguments.of("name", "Goldfinger", null, null, true),
-            Arguments.of("name", "Auric", null, null, false),
-            Arguments.of(null, null, 1, null, false),
-            Arguments.of(null, null, 1, 1, true),
-            Arguments.of(null, null, 99, 1, false)
-        );
+    return Stream.of(
+        Arguments.of(null, null, null, null, true),
+        Arguments.of(null, null, 0, null, true),
+        Arguments.of(null, null, 0, 10, true),
+        Arguments.of(null, null, null, 10, true),
+        Arguments.of("requestStatus", "N", null, null, true),
+        Arguments.of("clientType", "RSP", null, null, true),
+        Arguments.of("name", "Goldfinger", null, null, true),
+        Arguments.of("name", "Auric", null, null, false),
+        Arguments.of(null, null, 1, null, false),
+        Arguments.of(null, null, 1, 1, true),
+        Arguments.of(null, null, 99, 1, false));
   }
 
   private static UnaryOperator<UriBuilder> addQuery(
-      boolean shouldAdd,
-      String paramName,
-      Object paramValue
-  ) {
+      boolean shouldAdd, String paramName, Object paramValue) {
     if (shouldAdd) {
       return builder -> builder.queryParam(paramName, paramValue);
     }
     return UnaryOperator.identity();
   }
-  
+
   @Test
   @DisplayName("Validate submission limit")
   @Order(10)
   void shouldValidateSubmissionLimitSuccessfully() {
     client
-    .mutateWith(csrf())
+        .mutateWith(csrf())
         .mutateWith(
             mockJwt()
-                .jwt(jwt -> jwt.claims(
-                    claims -> claims.putAll(TestConstants.getClaims("bceidbusiness"))))
-                .authorities(new SimpleGrantedAuthority(
-                    "ROLE_" + ApplicationConstant.USERTYPE_BCEIDBUSINESS_USER)))
+                .jwt(
+                    jwt ->
+                        jwt.claims(
+                            claims -> claims.putAll(TestConstants.getClaims("bceidbusiness"))))
+                .authorities(
+                    new SimpleGrantedAuthority(
+                        "ROLE_" + ApplicationConstant.USERTYPE_BCEIDBUSINESS_USER)))
         .get()
         .uri("/api/submission-limit")
         .exchange()
-        .expectStatus().isOk();
+        .expectStatus()
+        .isOk();
   }
-  
+
   @Test
   @DisplayName("Validate submission limit - Should handle invalid provider")
   @Order(11)
   void shouldReturnBadRequestForInvalidProvider() {
-      client
-          .mutateWith(csrf())
-          .mutateWith(
-              mockJwt()
-                  .jwt(jwt -> jwt.claims(claims -> {
-                      claims.putAll(TestConstants.getClaims("bceidbusiness"));
-                      claims.put("custom:idp_name", "FAKE");
-                      claims.put("custom:idp_username", "user123");
-                  }))
-                  .authorities(new SimpleGrantedAuthority(
-                      "ROLE_" + ApplicationConstant.USERTYPE_BCEIDBUSINESS_USER))
-          )
-          .get()
-          .uri("/api/submission-limit")
-          .exchange()
-          .expectStatus().is5xxServerError()
-          .expectBody(String.class)
-          .consumeWith(result ->
-              assertThat(result.getResponseBody())
-                  .contains("Invalid provider")
-          );
+    client
+        .mutateWith(csrf())
+        .mutateWith(
+            mockJwt()
+                .jwt(
+                    jwt ->
+                        jwt.claims(
+                            claims -> {
+                              claims.putAll(TestConstants.getClaims("bceidbusiness"));
+                              claims.put("identity_provider", "FAKE");
+                              claims.put("preferred_username", "user123");
+                            }))
+                .authorities(
+                    new SimpleGrantedAuthority(
+                        "ROLE_" + ApplicationConstant.USERTYPE_BCEIDBUSINESS_USER)))
+        .get()
+        .uri("/api/submission-limit")
+        .exchange()
+        .expectStatus()
+        .is5xxServerError()
+        .expectBody(String.class)
+        .consumeWith(
+            result ->
+                assertThat(result.getResponseBody())
+                    .contains("An unexpected error occurred")
+                    .doesNotContain("Invalid provider"));
   }
 
   @Test
@@ -546,39 +553,46 @@ class ClientSubmissionControllerIntegrationTest
   void shouldValidateSubmissionDuplication() {
     // --- Duplicated Unregistered Business Submission ---
     client
-      .mutateWith(csrf())
-      .mutateWith(
-          mockJwt()
-              .jwt(jwt -> jwt.claims(
-                  claims -> claims.putAll(TestConstants.getClaims("bceidbusiness"))))
-              .authorities(new SimpleGrantedAuthority(
-                  "ROLE_" + ApplicationConstant.USERTYPE_BCEIDBUSINESS_USER))
-      )
-      .get()
-      .uri("/api/clients/submissions/duplicate-check/U/ignored-reg-number")
-      .exchange()
-      .expectStatus().isBadRequest()
-      .expectBody()
-      .jsonPath("$[0].fieldId").isEqualTo("duplicatedSubmission")
-      .jsonPath("$[0].errorMsg").value(msg ->
-          assertThat((String) msg)
-              .contains("already has a submission in progress"));
+        .mutateWith(csrf())
+        .mutateWith(
+            mockJwt()
+                .jwt(
+                    jwt ->
+                        jwt.claims(
+                            claims -> claims.putAll(TestConstants.getClaims("bceidbusiness"))))
+                .authorities(
+                    new SimpleGrantedAuthority(
+                        "ROLE_" + ApplicationConstant.USERTYPE_BCEIDBUSINESS_USER)))
+        .get()
+        .uri("/api/clients/submissions/duplicate-check/U/ignored-reg-number")
+        .exchange()
+        .expectStatus()
+        .isBadRequest()
+        .expectBody()
+        .jsonPath("$[0].fieldId")
+        .isEqualTo("duplicatedSubmission")
+        .jsonPath("$[0].errorMsg")
+        .value(msg -> assertThat((String) msg).contains("already has a submission in progress"));
 
     // --- Valid Registered Business Submission ---
     client
         .mutateWith(csrf())
         .mutateWith(
             mockJwt()
-                .jwt(jwt -> jwt.claims(
-                    claims -> claims.putAll(TestConstants.getClaims("bceidbusiness"))))
-                .authorities(new SimpleGrantedAuthority(
-                    "ROLE_" + ApplicationConstant.USERTYPE_BCEIDBUSINESS_USER))
-        )
+                .jwt(
+                    jwt ->
+                        jwt.claims(
+                            claims -> claims.putAll(TestConstants.getClaims("bceidbusiness"))))
+                .authorities(
+                    new SimpleGrantedAuthority(
+                        "ROLE_" + ApplicationConstant.USERTYPE_BCEIDBUSINESS_USER)))
         .get()
         .uri("/api/clients/submissions/duplicate-check/R/FM00004455")
         .exchange()
-        .expectStatus().isOk()
-        .expectBody().isEmpty();
+        .expectStatus()
+        .isOk()
+        .expectBody()
+        .isEmpty();
   }
 
   @Test
@@ -594,49 +608,57 @@ class ClientSubmissionControllerIntegrationTest
     SubmissionDetailEntity reviewedDetail = null;
 
     try {
-      pendingEntity = submissionRepository.save(
-          SubmissionEntity.builder()
-              .submissionStatus(SubmissionStatusEnum.P)
-              .submissionType(SubmissionTypeCodeEnum.RNC)
-              .submissionDate(twoWeeksAgo)
-              .updateTimestamp(twoWeeksAgo)
-              .updatedAt(twoWeeksAgo)
-              .createdBy("IDIR\\TEST")
-              .updatedBy("IDIR\\TEST")
-              .build()
-      ).block();
+      pendingEntity =
+          submissionRepository
+              .save(
+                  SubmissionEntity.builder()
+                      .submissionStatus(SubmissionStatusEnum.P)
+                      .submissionType(SubmissionTypeCodeEnum.RNC)
+                      .submissionDate(twoWeeksAgo)
+                      .updateTimestamp(twoWeeksAgo)
+                      .updatedAt(twoWeeksAgo)
+                      .createdBy("IDIR\\TEST")
+                      .updatedBy("IDIR\\TEST")
+                      .build())
+              .block();
 
-      pendingDetail = detailRepository.save(
-          SubmissionDetailEntity.builder()
-              .submissionId(pendingEntity.getSubmissionId())
-              .organizationName("OLD PENDING CORP")
-              .clientTypeCode("C")
-              .districtCode("DCR")
-              .businessTypeCode("U")
-              .build()
-      ).block();
+      pendingDetail =
+          detailRepository
+              .save(
+                  SubmissionDetailEntity.builder()
+                      .submissionId(pendingEntity.getSubmissionId())
+                      .organizationName("OLD PENDING CORP")
+                      .clientTypeCode("C")
+                      .districtCode("DCR")
+                      .businessTypeCode("U")
+                      .build())
+              .block();
 
-      reviewedEntity = submissionRepository.save(
-          SubmissionEntity.builder()
-              .submissionStatus(SubmissionStatusEnum.R)
-              .submissionType(SubmissionTypeCodeEnum.RNC)
-              .submissionDate(twoWeeksAgo)
-              .updateTimestamp(twoWeeksAgo)
-              .updatedAt(twoWeeksAgo)
-              .createdBy("IDIR\\TEST")
-              .updatedBy("IDIR\\TEST")
-              .build()
-      ).block();
+      reviewedEntity =
+          submissionRepository
+              .save(
+                  SubmissionEntity.builder()
+                      .submissionStatus(SubmissionStatusEnum.R)
+                      .submissionType(SubmissionTypeCodeEnum.RNC)
+                      .submissionDate(twoWeeksAgo)
+                      .updateTimestamp(twoWeeksAgo)
+                      .updatedAt(twoWeeksAgo)
+                      .createdBy("IDIR\\TEST")
+                      .updatedBy("IDIR\\TEST")
+                      .build())
+              .block();
 
-      reviewedDetail = detailRepository.save(
-          SubmissionDetailEntity.builder()
-              .submissionId(reviewedEntity.getSubmissionId())
-              .organizationName("OLD REVIEWED CORP")
-              .clientTypeCode("C")
-              .districtCode("DCR")
-              .businessTypeCode("U")
-              .build()
-      ).block();
+      reviewedDetail =
+          detailRepository
+              .save(
+                  SubmissionDetailEntity.builder()
+                      .submissionId(reviewedEntity.getSubmissionId())
+                      .organizationName("OLD REVIEWED CORP")
+                      .clientTypeCode("C")
+                      .districtCode("DCR")
+                      .businessTypeCode("U")
+                      .build())
+              .block();
 
       long pendingId = pendingEntity.getSubmissionId().longValue();
       long reviewedId = reviewedEntity.getSubmissionId().longValue();
@@ -646,25 +668,24 @@ class ClientSubmissionControllerIntegrationTest
           .mutateWith(mockUser().roles(ApplicationConstant.ROLE_EDITOR))
           .mutateWith(
               mockJwt()
-                  .jwt(jwt -> jwt.claims(
-                      claims -> claims.putAll(TestConstants.getClaims("idir"))))
+                  .jwt(jwt -> jwt.claims(claims -> claims.putAll(TestConstants.getClaims("idir"))))
                   .authorities(
-                      new SimpleGrantedAuthority("ROLE_" + ApplicationConstant.ROLE_EDITOR))
-          )
+                      new SimpleGrantedAuthority("ROLE_" + ApplicationConstant.ROLE_EDITOR)))
           .get()
           .uri("/api/clients/submissions")
           .header(ApplicationConstant.USERID_HEADER, "testUserId")
           .header(ApplicationConstant.USERMAIL_HEADER, "test@mail.ca")
           .header(ApplicationConstant.USERNAME_HEADER, "Jhon Doe")
           .exchange()
-          .expectStatus().isOk()
+          .expectStatus()
+          .isOk()
           .expectBodyList(ClientListSubmissionDto.class)
-          .value(dtos -> {
-            AssertionsForInterfaceTypes.assertThat(dtos)
-                .anyMatch(dto -> dto.id() == pendingId);
-            AssertionsForInterfaceTypes.assertThat(dtos)
-                .noneMatch(dto -> dto.id() == reviewedId);
-          });
+          .value(
+              dtos -> {
+                AssertionsForInterfaceTypes.assertThat(dtos).anyMatch(dto -> dto.id() == pendingId);
+                AssertionsForInterfaceTypes.assertThat(dtos)
+                    .noneMatch(dto -> dto.id() == reviewedId);
+              });
     } finally {
       if (pendingDetail != null && pendingDetail.getSubmissionDetailId() != null) {
         detailRepository.deleteById(pendingDetail.getSubmissionDetailId()).block();
@@ -680,5 +701,4 @@ class ClientSubmissionControllerIntegrationTest
       }
     }
   }
-
 }

@@ -13,6 +13,7 @@ import { submissionValidation } from "@/helpers/validators/SubmissionValidators"
 // @ts-ignore
 import Delete16 from "@carbon/icons-vue/es/trash-can/16";
 import { formatLocation, getContactDescription } from "@/services/ForestClientService";
+import { sectionKey } from "@/helpers/testKeys";
 
 //Define the input properties for this component
 const props = defineProps<{
@@ -29,6 +30,17 @@ const props = defineProps<{
   hideDeleteButton?: boolean;
   showLocationCode?: boolean;
 }>();
+
+/*
+Stable identity for the contact block this component renders, derived only from the
+`id` prop the parent passes -- never from the contact's name, which is what the
+sibling accordion's `data-text` holds and which renames the node as the user types.
+The same `id` builds this block's field ids (`fullName_<id>`, `emailAddress_<id>`,
+...), so a test pairs them:
+  [data-test="section-contact-0"] [data-test="field-emailAddress_0"]
+See docs/test-addressability.md.
+*/
+const sectionTestKey = sectionKey(`contact-${props.id}`);
 
 //Events we emit during component lifecycle
 const emit = defineEmits<{
@@ -138,7 +150,7 @@ const localFormatLocation = (location: CodeDescrType) => {
 </script>
 
 <template>
-  <div class="frame-01">
+  <div class="frame-01" :data-test="sectionTestKey">
     <text-input-component
       :id="'fullName_' + id"
       label="Full name"

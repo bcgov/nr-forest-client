@@ -103,7 +103,10 @@ export default defineConfig(async ({ command, mode }) => {
           "components.d.ts",
           "env.d.ts",
           "**/routes.ts",
-          "**/shims-vue.d.ts ",
+          // Not app source; vitest instruments it via `all: true` and Sonar then
+          // reports the record as an unresolvable coverage path.
+          "package.json",
+          "**/shims-vue.d.ts",
           "vite.config.ts",
           "eslint.config.mjs",
           "cypress.config.ts",
@@ -128,7 +131,13 @@ export default defineConfig(async ({ command, mode }) => {
           : undefined,
     },
     build: {
-      sourcemap: true,
+      // Source maps only for non-production builds and instrumented/test runs
+      // (Cypress, coverage). Production bundles must not ship .map files.
+      sourcemap:
+        mode !== "production" ||
+        process.env.VITE_COVERAGE === "true" ||
+        process.env.VITE_MODE === "test" ||
+        process.env.VITE_NODE_ENV === "test",
       cssMinify: "esbuild",
     },
     server: serverConfig,

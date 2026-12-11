@@ -62,7 +62,7 @@
     "@carbon/styles": "^1.67.0",
     "@carbon/web-components": "^2.12.0",
     "@vueuse/core": "^15.0.0",
-    "aws-amplify": "^6.20.0",
+    "oidc-client-ts": "^3.5.0",
     "axios": "^1.20.0",
     "date-fns": "^4.4.0",
     "fast-json-patch": "^3.1.1",
