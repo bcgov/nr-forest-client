@@ -236,7 +236,7 @@ describe("<summary-view />", () => {
     });
   };
 
-  const idScenarios = [
+  const editableIdScenarios = [
     {
       name: "the ID number is empty",
       data: {
@@ -245,8 +245,10 @@ describe("<summary-view />", () => {
         clientIdentification: "",
       },
     },
+  ];
+  const lockedIdScenarios = [
     {
-      name: "the ID type is Other",
+      name: "the ID type is Other and ID number is not empty",
       data: {
         clientIdTypeCode: "OTHR",
         clientIdTypeDesc: "Other Identification",
@@ -254,7 +256,7 @@ describe("<summary-view />", () => {
       },
     },
     {
-      name: "the ID type is Unknown",
+      name: "the ID type is Unknown and ID number is not empty",
       data: {
         clientIdTypeCode: "UNKN",
         clientIdTypeDesc: "Unknown",
@@ -263,7 +265,7 @@ describe("<summary-view />", () => {
     },
   ];
   const testIdEditable = (userRoles: string[]) => {
-    idScenarios.forEach((scenario) => {
+    editableIdScenarios.forEach((scenario) => {
       describe(`and ${scenario.name}`, () => {
         const props = getDefaultProps();
         props.data.client = {
@@ -290,18 +292,39 @@ describe("<summary-view />", () => {
           testHidden("#identification");
         });
 
-        if (!scenario.data.clientIdentification) {
-          it("doesn't require an ID number as a mandatory field", () => {
-            cy.get("#summarySaveBtn").shadow().find("button").should("be.disabled");
-            cy.clearFormEntry("#input-workSafeBCNumber");
+        it("doesn't require an ID number as a mandatory field", () => {
+          cy.get("#summarySaveBtn").shadow().find("button").should("be.disabled");
+          cy.clearFormEntry("#input-workSafeBCNumber");
 
-            /*
-            ID number is still empty, but the Save button gets enabled after changing something
-            else.
-            */
-            cy.get("#summarySaveBtn").shadow().find("button").should("be.enabled");
-          });
-        }
+          /*
+          ID number is still empty, but the Save button gets enabled after changing something
+          else.
+          */
+          cy.get("#summarySaveBtn").shadow().find("button").should("be.enabled");
+        });
+      });
+    });
+
+    lockedIdScenarios.forEach((scenario) => {
+      describe(`and ${scenario.name}`, () => {
+        const props = getDefaultProps();
+        props.data.client = {
+          ...props.data.client,
+          ...scenario.data,
+        };
+        props.userRoles = userRoles;
+
+        beforeEach(() => {
+          mount(props);
+          cy.get("#summaryEditBtn").click();
+          cy.wait("@getClientStatuses");
+        });
+
+        it("locks the ID type and ID number fields", () => {
+          testHidden("#input-clientIdType");
+          testHidden("#input-clientIdentification");
+          testReadonly("#identification", props.data.client.clientIdentification);
+        });
       });
     });
   };
