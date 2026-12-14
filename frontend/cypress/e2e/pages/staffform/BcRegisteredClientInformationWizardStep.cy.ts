@@ -293,7 +293,8 @@ describe("BC Registered Staff Wizard Step", () => {
       cy.get("#birthdateMonth").should("exist").and("have.value", "");
       cy.get("#birthdateDay").should("exist").and("have.value", "");
 
-      cy.fillFormEntry("#birthdateYear", "2014");
+      const underAgeYear = String(new Date().getFullYear() - 10);
+      cy.fillFormEntry("#birthdateYear", underAgeYear);
       cy.fillFormEntry("#birthdateMonth", "12");
       cy.fillFormEntry("#birthdateDay", "12");
 
