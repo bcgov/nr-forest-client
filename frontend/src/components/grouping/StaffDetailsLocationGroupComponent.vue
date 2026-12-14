@@ -15,6 +15,7 @@ import Delete16 from "@carbon/icons-vue/es/trash-can/16";
 import Add16 from "@carbon/icons-vue/es/add/16";
 import Information16 from "@carbon/icons-vue/es/information/16";
 import { getAddressDescription, indexToLocationCode } from "@/services/ForestClientService";
+import { sectionKey } from "@/helpers/testKeys";
 
 // Define the input properties for this component
 const props = defineProps<{
@@ -26,6 +27,16 @@ const props = defineProps<{
   includeTertiaryPhoneNumber?: boolean;
   hideDeleteButton?: boolean;
 }>();
+
+/*
+Stable identity for the address block this component renders, derived only from the
+`id` prop the parent passes. See docs/test-addressability.md. This is the edit form
+for one location on the client-details screen; it repeats the "Location name" label
+that StaffLocationGroupComponent also uses, so label text cannot tell the two apart
+but the section keys can (both are `section-location-<id>` by record index, and each
+screen renders at most one of them for a given id).
+*/
+const sectionTestKey = sectionKey(`location-${props.id}`);
 
 // Events we emit during component lifecycle
 const emit = defineEmits<{
@@ -238,7 +249,7 @@ const getLocationDescription = (address: Address, index: number): string =>
 </script>
 
 <template>
-  <div class="frame-01">
+  <div class="frame-01" :data-test="sectionTestKey">
     <text-input-component
       :id="'name_' + id"
       label="Location name"

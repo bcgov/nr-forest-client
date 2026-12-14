@@ -11,6 +11,7 @@ import { useEventBus } from "@vueuse/core";
 // Types
 import type { CodeDescrType } from "@/dto/CommonTypesDto";
 import { isEmpty } from "@/dto/CommonTypesDto";
+import { fieldKey } from "@/helpers/testKeys";
 
 const props = defineProps<{
   id: string;
@@ -186,6 +187,7 @@ const ariaLive = "polite";
         @cds-radio-button-group-changed="updateSelectedValue"
         :data-focus="id"
         :data-scroll="id"
+        :data-test="fieldKey(id)"
         v-shadow="2"
       >
         <cds-radio-button

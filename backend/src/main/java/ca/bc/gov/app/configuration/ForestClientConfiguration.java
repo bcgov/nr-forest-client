@@ -9,10 +9,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.NestedConfigurationProperty;
 import org.springframework.stereotype.Component;
 
-/**
- * The Forest client configuration.
- * This file is a representation of the yml/properties file
- */
+/** The Forest client configuration. This file is a representation of the yml/properties file */
 @Data
 @Builder
 @NoArgsConstructor
@@ -42,9 +39,7 @@ public class ForestClientConfiguration {
   @NestedConfigurationProperty
   private OpenDataConfiguration openData;
 
-  /**
-   * Creates a forest client configuration with all configured service properties.
-   */
+  /** Creates a forest client configuration with all configured service properties. */
   public ForestClientConfiguration(
       ChesConfiguration ches,
       FrontEndConfiguration frontend,
@@ -74,9 +69,7 @@ public class ForestClientConfiguration {
     this.openData = openData;
   }
 
-  /**
-   * The Common hosted email service configuration.
-   */
+  /** The Common hosted email service configuration. */
   @Data
   @Builder
   @NoArgsConstructor
@@ -89,6 +82,7 @@ public class ForestClientConfiguration {
     private String scope;
     private List<String> copyEmail;
 
+    /** Creates the CHES configuration. */
     public ChesConfiguration(
         String uri,
         String tokenUrl,
@@ -105,9 +99,7 @@ public class ForestClientConfiguration {
     }
   }
 
-  /**
-   * The Front end configuration.
-   */
+  /** The Front end configuration. */
   @Data
   @Builder
   @NoArgsConstructor
@@ -123,9 +115,7 @@ public class ForestClientConfiguration {
     }
   }
 
-  /**
-   * The Front end cors configuration.
-   */
+  /** The Front end cors configuration. */
   @Data
   @Builder
   @NoArgsConstructor
@@ -135,6 +125,7 @@ public class ForestClientConfiguration {
     private List<String> methods;
     private Duration age;
 
+    /** Creates the front end CORS configuration. */
     public FrontEndCorsConfiguration(List<String> headers, List<String> methods, Duration age) {
       this.headers = headers;
       this.methods = methods;
@@ -142,9 +133,7 @@ public class ForestClientConfiguration {
     }
   }
 
-  /**
-   * The BC Registry configuration.
-   */
+  /** The BC Registry configuration. */
   @Data
   @Builder
   @NoArgsConstructor
@@ -154,6 +143,7 @@ public class ForestClientConfiguration {
     private String apiKey;
     private String accountId;
 
+    /** Creates the BC Registry configuration. */
     public BcRegistryConfiguration(String uri, String apiKey, String accountId) {
       this.uri = uri;
       this.apiKey = apiKey;
@@ -161,9 +151,7 @@ public class ForestClientConfiguration {
     }
   }
 
-  /**
-   * The Legacy service (AKA Oracle) configuration.
-   */
+  /** The Legacy service (AKA Oracle) configuration. */
   @Data
   @Builder
   @NoArgsConstructor
@@ -176,9 +164,7 @@ public class ForestClientConfiguration {
     }
   }
 
-  /**
-   * The Address Complete service from Canada Post configuration.
-   */
+  /** The Address Complete service from Canada Post configuration. */
   @Data
   @Builder
   @NoArgsConstructor
@@ -193,39 +179,27 @@ public class ForestClientConfiguration {
     }
   }
 
-  /**
-   * The Security / Authentication configuration.
-   */
+  /** The Security / Authentication configuration. */
   @Data
   @Builder
   @NoArgsConstructor
   public static class SecurityConfiguration {
 
-    private String region;
-    private String userPool;
+    /**
+     * Application environment label used for non-prod email subject prefixes and diagnostics. Kept
+     * for operational parity; not Cognito-specific.
+     */
     private String environment;
+
     private List<NameSecretDto> serviceAccounts;
 
-    public SecurityConfiguration(
-        String region, String userPool, String environment, List<NameSecretDto> serviceAccounts) {
-      this.region = region;
-      this.userPool = userPool;
+    public SecurityConfiguration(String environment, List<NameSecretDto> serviceAccounts) {
       this.environment = environment;
       this.serviceAccounts = serviceAccounts;
     }
-
-    public String getDomainUrl() {
-      return String.format("https://cognito-idp.%s.amazonaws.com/", region);
-    }
-
-    public String getJwksUrl() {
-      return String.format("%s%s/.well-known/jwks.json", getDomainUrl(), userPool);
-    }
   }
 
-  /**
-   * The Open Data configuration.
-   */
+  /** The Open Data configuration. */
   @Data
   @Builder
   @NoArgsConstructor
@@ -236,6 +210,7 @@ public class ForestClientConfiguration {
     private String openMapsBandUrl;
     private String openMapsTribeUrl;
 
+    /** Creates the Open Data configuration. */
     public OpenDataConfiguration(
         String sacBandUrl, String sacTribeUrl, String openMapsBandUrl, String openMapsTribeUrl) {
       this.sacBandUrl = sacBandUrl;
@@ -245,5 +220,8 @@ public class ForestClientConfiguration {
     }
   }
 
-  public record NameSecretDto(String name, String secret) {}
+  /** A service account name and secret pair. */
+  public record NameSecretDto(
+      String name,
+      String secret) {}
 }

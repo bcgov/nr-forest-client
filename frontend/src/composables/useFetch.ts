@@ -23,6 +23,10 @@ export const useFetch = (url: string | Ref, config: any = {}) => {
 };
 
 const handleErrorDefault = (error: any) => {
+  if (error.response?.status === 401) {
+    ForestClientUserSession.logOut();
+    return;
+  }
   if (
     error.code === "ERR_BAD_RESPONSE" ||
     error.code === "ERR_NETWORK"

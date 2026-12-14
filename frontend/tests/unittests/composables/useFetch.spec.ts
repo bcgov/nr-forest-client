@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils'
 import { ref, watch } from 'vue'
 import axios from 'axios'
 import { useFetch, usePost, useFetchTo, useJsonPatch } from '@/composables/useFetch'
+import ForestClientUserSession from "@/helpers/ForestClientUserSession";
 import MockAbortController from "../../mocks/MockAbortController";
 
 describe('useFetch', () => {
@@ -203,6 +204,28 @@ describe('useFetch', () => {
     await wrapper.vm.$nextTick();
 
     expect(spyHandleErrorDefault).not.toHaveBeenCalled();
+  });
+
+  it("should log out on 401 response by default", async () => {
+    const logoutSpy = vi.spyOn(ForestClientUserSession, "logOut").mockImplementation(() => {});
+    axiosMock = vi.spyOn(axios, "request").mockImplementation(() =>
+      Promise.reject({ response: { status: 401 } }),
+    );
+
+    const TestComponent = {
+      template: "<div></div>",
+      setup: () => {
+        const { fetch } = useFetch("/api/data", { skip: true });
+        fetch();
+      },
+    };
+
+    const wrapper = mount(TestComponent);
+    await wrapper.vm.$nextTick();
+    await wrapper.vm.$nextTick();
+
+    expect(logoutSpy).toHaveBeenCalled();
+    logoutSpy.mockRestore();
   });
 
   it("should make a POST request using Axios and get an error", async () => {

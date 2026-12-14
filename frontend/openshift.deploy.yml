@@ -37,10 +37,6 @@ parameters:
     value: 10m
   - name: MEMORY_REQUEST
     value: 50Mi
-  - name: VITE_KEYCLOAK_URL
-    value: https://loginproxy.gov.bc.ca/auth
-  - name: VITE_KEYCLOAK_CLIENT_ID
-    value: ""
   - name: LOG_LEVEL
     description: Caddy log level (debug, info, warn, error, panic, fatal)
     value: "info"
@@ -54,12 +50,7 @@ parameters:
     description: Random expression to make sure deployments update
     from: "[a-zA-Z0-9]{32}"
     generate: expression
-  - name: COGNITO_REGION
-    description: Cognito region
-    value: "ca-central-1"
-  - name: COGNITO_DOMAIN
-    description: Cognito domain
-    value: "lza-prod-fam-user-pool-domain"
+
 objects:
   - kind: Deployment
     apiVersion: apps/v1
@@ -103,10 +94,16 @@ objects:
                   value: https://${NAME}-${ZONE}-backend.${DOMAIN}
                 - name: FRONTEND_URL
                   value: https://${URL}
-                - name: COGNITO_REGION
-                  value: ${COGNITO_REGION}
-                - name: COGNITO_DOMAIN
-                  value: ${COGNITO_DOMAIN}
+                - name: KEYCLOAK_CLIENT_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: ${NAME}-${ZONE}
+                      key: keycloak-client-id
+                - name: KEYCLOAK_ISSUER_URI
+                  valueFrom:
+                    secretKeyRef:
+                      name: ${NAME}-${ZONE}
+                      key: keycloak-issuer-uri
                 - name: RANDOM_EXPRESSION
                   value: ${RANDOM_EXPRESSION}
               imagePullPolicy: Always

@@ -23,6 +23,7 @@ import StaffContactGroupComponent from "@/components/grouping/StaffContactGroupC
 
 // @ts-ignore
 import Add16 from "@carbon/icons-vue/es/add/16";
+import { sectionKey } from "@/helpers/testKeys";
 
 //Defining the props and emitter to receive the data and emit an update
 const props = withDefaults(
@@ -256,7 +257,18 @@ const contactName = (contact: Contact) => {
 
   <hr />
   <h3>Additional contacts</h3>
-  <div class="frame-01" v-if="otherContacts.length > 0" aria-live="off">
+  <!--
+  Names the container holding the additional-contact accordions, for the same reason
+  as the locations step. Each accordion's contact block is keyed
+  `section-contact-<record index>` by StaffContactGroupComponent.
+  See docs/test-addressability.md.
+  -->
+  <div
+    class="frame-01"
+    :data-test="sectionKey('additional-contacts')"
+    v-if="otherContacts.length > 0"
+    aria-live="off"
+  >
     <cds-accordion v-for="(contact, index) in otherContacts" :key="contact.index">
       <div
         :data-scroll="`contact-${index + 1}-heading`"

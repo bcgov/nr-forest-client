@@ -1,9 +1,6 @@
 // Base libraries
 import { createApp } from "vue";
 import VueDOMPurifyHTML from "vue-dompurify-html";
-import { Amplify } from "aws-amplify";
-import { CookieStorage } from 'aws-amplify/utils';
-import { cognitoUserPoolsTokenProvider } from 'aws-amplify/auth/cognito';
 import VueTheMask from "vue-the-mask";
 
 // App Related
@@ -16,11 +13,7 @@ import type { SessionProperties } from "@/dto/CommonTypesDto";
 import ForestClientUserSession from "@/helpers/ForestClientUserSession";
 
 // Constants
-import { featureFlags, backendUrl, awsconfig } from "@/CoreConstants";
-
-// AWS Amplify and Cookie Storage
-Amplify.configure(awsconfig);
-cognitoUserPoolsTokenProvider.setKeyValueStorage(new CookieStorage());
+import { featureFlags, backendUrl } from "@/CoreConstants";
 
 // Importing Styles
 import "@/styles";

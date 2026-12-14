@@ -13,9 +13,11 @@ import java.util.Map;
 import java.util.UUID;
 import org.apache.commons.lang3.StringUtils;
 
+/** Shared constants and payloads used by the backend tests. */
 public class TestConstants {
 
-  public static final String CHES_SUCCESS_MESSAGE = """      
+  public static final String CHES_SUCCESS_MESSAGE =
+      """
       {
          "messages": [
            {
@@ -28,9 +30,10 @@ public class TestConstants {
          ],
          "txId": "00000000-0000-0000-0000-000000000000"
       }
-       """;
+      """;
 
-  public static final String CHES_TOKEN_MESSAGE = """      
+  public static final String CHES_TOKEN_MESSAGE =
+      """
       {
           "access_token": "a.b.c",
           "expires_in": 300,
@@ -38,9 +41,11 @@ public class TestConstants {
           "token_type": "Bearer",
           "not-before-policy": 0,
           "scope": ""
-      }""";
+      }\
+      """;
 
-  public static final String CHES_400_MESSAGE = """
+  public static final String CHES_400_MESSAGE =
+      """
       {
         "type": "https://httpstatuses.com/400",
         "title": "Bad Request",
@@ -49,7 +54,8 @@ public class TestConstants {
       }
       """;
 
-  public static final String CHES_422_MESSAGE = """
+  public static final String CHES_422_MESSAGE =
+      """
       {
          "type": "https://httpstatuses.com/422",
          "title": "Unprocessable Entity",
@@ -64,7 +70,8 @@ public class TestConstants {
        }
       """;
 
-  public static final String CHES_500_MESSAGE = """
+  public static final String CHES_500_MESSAGE =
+      """
       {
         "type": "https://httpstatuses.com/500",
         "title": "Internal Server Error",
@@ -73,7 +80,8 @@ public class TestConstants {
       }
       """;
 
-  public static final String BCREG_NAMELOOKUP_OK_RESPONSE = """
+  public static final String BCREG_NAMELOOKUP_OK_RESPONSE =
+      """
       [
         {
           "code": "BC0772006",
@@ -81,11 +89,13 @@ public class TestConstants {
           "status": "ACTIVE",
           "legalType": "SP"
         }
-      ]""";
+      ]\
+      """;
 
   public static final String BCREG_NAMELOOKUP_EMPTY = "[]";
 
-  public static final String ORGBOOK_INCORP_EMPTY = """
+  public static final String ORGBOOK_INCORP_EMPTY =
+      """
       {
           "facets": {
               "fields": {
@@ -121,9 +131,11 @@ public class TestConstants {
               "results": [],
               "totalResults": 0
           }
-      }""";
+      }\
+      """;
 
-  public static final String ORGBOOK_INCORP_OK = """
+  public static final String ORGBOOK_INCORP_OK =
+      """
       {
           "facets": {
               "fields": {
@@ -168,23 +180,29 @@ public class TestConstants {
               ],
               "totalResults": 1
           }
-      }""";
+      }\
+      """;
 
-  public static final String ORGBOOK_INCORP_OK_RESPONSE = """
+  public static final String ORGBOOK_INCORP_OK_RESPONSE =
+      """
       {
         "code": "BC0772006",
         "name": "U3 POWER CORP.",
         "status": "ACTIVE",
         "legalType": "SP"
-      }""";
+      }\
+      """;
 
-  public static final String BCREG_NOK = """
+  public static final String BCREG_NOK =
+      """
       {
           "errorMessage": "API backend third party service error.",
           "rootCause": "message:AA0000001 not found "
-      }""";
+      }\
+      """;
 
-  public static final String BCREG_DETAIL_OK = """
+  public static final String BCREG_DETAIL_OK =
+      """
       {
           "business": {
               "adminFreeze": false,
@@ -219,7 +237,8 @@ public class TestConstants {
       }
       """;
 
-  public static final String BCREG_RESPONSE_OK = """
+  public static final String BCREG_RESPONSE_OK =
+      """
       {
         "name": "SAMPLE COMPANY",
         "id": "AA0000001",
@@ -249,9 +268,11 @@ public class TestConstants {
             }]
           }
         ]
-      }""";
+      }\
+      """;
 
-  public static final String BCREG_RESPONSE_NOCONTACTOK = """
+  public static final String BCREG_RESPONSE_NOCONTACTOK =
+      """
       {
         "name": "SAMPLE COMPANY",
         "id": "AA0000001",
@@ -268,34 +289,43 @@ public class TestConstants {
           }
         ],
         "contacts": []
-      }""";
+      }\
+      """;
 
   public static final String BCREG_RESPONSE_NOK = "No data found for client number AA0000001";
 
-  public static final String BCREG_400 = """
+  public static final String BCREG_400 =
+      """
       {
           "errorMessage": "API security error: API key check failed.",
-          "rootCause": "fault:faultstring:Failed to resolve API Key variable request.header.x-apikey,detail:errorcode:steps.oauth.v2.FailedToResolveAPIKey"
-      }""";
+          "rootCause": "fault:faultstring:Failed to resolve API Key variable \
+      request.header.x-apikey,detail:errorcode:steps.oauth.v2.FailedToResolveAPIKey"
+      }\
+      """;
 
-  public static final String BCREG_401 = """
+  public static final String BCREG_401 =
+      """
       {
           "errorMessage": "API security error: API key check failed.",
           "rootCause": "fault:faultstring:Invalid ApiKey,detail:errorcode:oauth.v2.InvalidApiKey"
-      }""";
+      }\
+      """;
 
   public static final String BCREG_RESPONSE_401 = "Provided access token is missing or invalid";
 
-  public static final String BCREG_DOC_REQ = """
+  public static final String BCREG_DOC_REQ =
+      """
       {
         "documentAccessRequest":{
           "documents":[
             {"type":"BUSINESS_SUMMARY_FILING_HISTORY"}
           ]
         }
-      }""";
+      }\
+      """;
 
-  public static final String BCREG_DOC_REQ_RES = """
+  public static final String BCREG_DOC_REQ_RES =
+      """
       {
           "businessIdentifier": "AA0000001",
           "documents": [
@@ -305,9 +335,11 @@ public class TestConstants {
                   "id": 18315
               }
           ]
-      }""";
+      }\
+      """;
 
-  public static final String BCREG_DOC_DATA = """
+  public static final String BCREG_DOC_DATA =
+      """
       {
           "business": {
               "goodStanding": true,
@@ -384,9 +416,11 @@ public class TestConstants {
               "startDate": "2022-06-01T00:00:00",
               "title": "Registrar of Companies"
           }
-      }""";
+      }\
+      """;
 
-  public static final String BCREG_DOC_DATA_SPORG = """
+  public static final String BCREG_DOC_DATA_SPORG =
+      """
       {
          "business": {
            "alternateNames": [
@@ -471,9 +505,11 @@ public class TestConstants {
            "startDate": "2022-06-01T00:00:00",
            "title": "Registrar of Companies"
          }
-       }""";
+       }\
+      """;
 
-  public static final String SUBMISSION_LIST_CONTENT = """
+  public static final String SUBMISSION_LIST_CONTENT =
+      """
       [
         {
           "id":1,
@@ -484,9 +520,11 @@ public class TestConstants {
           "user":"Test User",
           "status":"New"
         }
-      ]""";
+      ]\
+      """;
   public static final String SUBMISSION_LIST_CONTENT_EMPTY = "[]";
-  public static final String LEGACY_OK = """
+  public static final String LEGACY_OK =
+      """
       [
           {
               "clientNumber": "00000002",
@@ -504,12 +542,13 @@ public class TestConstants {
               "ocgSupplierNmbr": null,
               "clientComment": "C v."
           }
-      ]""";
+      ]\
+      """;
   public static final String LEGACY_EMPTY = "[]";
 
   public static final String BCREG_RESPONSE_DUP =
-      "SAMPLE COMPANY already exists with the Incorporation number AA0000001 and client number 00000002";
-
+      "SAMPLE COMPANY already exists with the Incorporation number AA0000001 and client number"
+          + " 00000002";
 
   public static final ClientSubmissionDto REGISTERED_BUSINESS_SUBMISSION_DTO =
       new ClientSubmissionDto(
@@ -532,8 +571,7 @@ public class TestConstants {
               null,
               null,
               null,
-              null
-          ),
+              null),
           new ClientLocationDto(
               List.of(
                   new ClientAddressDto(
@@ -542,16 +580,15 @@ public class TestConstants {
                       null,
                       new ClientValueTextDto("US", ""),
                       new ClientValueTextDto("NV", ""),
-                      "Las Vegas", "89109",
+                      "Las Vegas",
+                      "89109",
                       null,
                       null,
                       null,
                       null,
                       null,
                       0,
-                      "Billing Address"
-                  )
-              ),
+                      "Billing Address")),
               List.of(
                   new ClientContactDto(
                       new ClientValueTextDto("LP", "LP"),
@@ -562,18 +599,9 @@ public class TestConstants {
                       null,
                       "bond_james_bond@007.com",
                       0,
-                      List.of(
-                          new ClientValueTextDto(
-                              "0",
-                              "Billing Address"
-                          )
-                      )
-                  )
-              )
-          ),
+                      List.of(new ClientValueTextDto("0", "Billing Address"))))),
           "IDIR\\ABC123",
-          "Y"
-      );
+          "Y");
 
   public static final ClientSubmissionDto UNREGISTERED_BUSINESS_SUBMISSION_DTO =
       new ClientSubmissionDto(
@@ -596,8 +624,7 @@ public class TestConstants {
               null,
               null,
               null,
-              null
-          ),
+              null),
           new ClientLocationDto(
               List.of(
                   new ClientAddressDto(
@@ -606,16 +633,15 @@ public class TestConstants {
                       null,
                       new ClientValueTextDto("US", ""),
                       new ClientValueTextDto("NV", ""),
-                      "Las Vegas", "89109",
+                      "Las Vegas",
+                      "89109",
                       null,
                       null,
                       null,
                       null,
                       null,
                       0,
-                      "Billing Address"
-                  )
-              ),
+                      "Billing Address")),
               List.of(
                   new ClientContactDto(
                       new ClientValueTextDto("LP", "LP"),
@@ -626,18 +652,9 @@ public class TestConstants {
                       null,
                       "bond_james_bond@007.com",
                       0,
-                      List.of(
-                          new ClientValueTextDto(
-                              "0",
-                              "Billing Address"
-                          )
-                      )
-                  )
-              )
-          ),
+                      List.of(new ClientValueTextDto("0", "Billing Address"))))),
           "IDIR\\ABC123",
-          "Y"
-      );
+          "Y");
 
   public static final ClientSubmissionDto UNREGISTERED_BUSINESS_SUBMISSION_MULTI_DTO =
       new ClientSubmissionDto(
@@ -660,8 +677,7 @@ public class TestConstants {
               null,
               null,
               null,
-              null
-          ),
+              null),
           new ClientLocationDto(
               List.of(
                   new ClientAddressDto(
@@ -670,16 +686,15 @@ public class TestConstants {
                       null,
                       new ClientValueTextDto("US", ""),
                       new ClientValueTextDto("NV", ""),
-                      "Las Vegas", "89109",
+                      "Las Vegas",
+                      "89109",
                       null,
                       null,
                       null,
                       null,
                       null,
                       0,
-                      "Billing Address"
-                  )
-              ),
+                      "Billing Address")),
               List.of(
                   new ClientContactDto(
                       new ClientValueTextDto("LP", "LP"),
@@ -690,13 +705,7 @@ public class TestConstants {
                       null,
                       "bond_james_bond@007.com",
                       0,
-                      List.of(
-                          new ClientValueTextDto(
-                              "0",
-                              "Billing Address"
-                          )
-                      )
-                  ),
+                      List.of(new ClientValueTextDto("0", "Billing Address"))),
                   new ClientContactDto(
                       new ClientValueTextDto("BL", "BL"),
                       "James",
@@ -706,18 +715,9 @@ public class TestConstants {
                       null,
                       "jbaxter@007.com",
                       1,
-                      List.of(
-                          new ClientValueTextDto(
-                              "0",
-                              "Billing Address"
-                          )
-                      )
-                  )
-              )
-          ),
+                      List.of(new ClientValueTextDto("0", "Billing Address"))))),
           "IDIR\\ABC123",
-          "Y"
-      );
+          "Y");
 
   public static final ClientSubmissionDto UNREGISTERED_BUSINESS_SUBMISSION_BROKEN_DTO =
       new ClientSubmissionDto(
@@ -740,8 +740,7 @@ public class TestConstants {
               null,
               null,
               null,
-              null
-          ),
+              null),
           new ClientLocationDto(
               List.of(
                   new ClientAddressDto(
@@ -750,16 +749,15 @@ public class TestConstants {
                       null,
                       new ClientValueTextDto("US", ""),
                       new ClientValueTextDto("NV", ""),
-                      "Las Vegas", "89109",
+                      "Las Vegas",
+                      "89109",
                       null,
                       null,
                       null,
                       null,
                       null,
                       0,
-                      "Billing Address"
-                  )
-              ),
+                      "Billing Address")),
               List.of(
                   new ClientContactDto(
                       new ClientValueTextDto("LP", "LP"),
@@ -770,18 +768,9 @@ public class TestConstants {
                       null,
                       "bond_james_bond@007.com",
                       0,
-                      List.of(
-                          new ClientValueTextDto(
-                              "0",
-                              "Billing Address"
-                          )
-                      )
-                  )
-              )
-          ),
+                      List.of(new ClientValueTextDto("0", "Billing Address"))))),
           "IDIR\\ABC123",
-          "Y"
-      );
+          "Y");
 
   public static final EmailRequestDto EMAIL_REQUEST =
       new EmailRequestDto(
@@ -797,20 +786,21 @@ public class TestConstants {
               "key2", 42,
               "key3", true,
               "userName", "John Doe",
-              "name", "Example Inc."
-          )
-      );
+              "name", "Example Inc."));
 
-  public static final String AUTH_RESPONSE_OK = """
+  public static final String AUTH_RESPONSE_OK =
+      """
       {
         "access_token": "a.b.c",
         "expires_in": 300,
         "refresh_token": "d.e.f",
         "token_type": "Bearer",
         "id_token": "g.h.i"
-      }""";
+      }\
+      """;
 
-  public static final String SUBMISSION_DETAILS = """
+  public static final String SUBMISSION_DETAILS =
+      """
       {
         "submissionId": 2,
         "submissionStatus": "New",
@@ -852,75 +842,86 @@ public class TestConstants {
           }
         ],
         "matchers": {}
-      }""";
+      }\
+      """;
 
-  public static final String TOKEN = "eyJhbGciOiJIUzI1NiJ9.eyJjdXN0b206aWRwX3VzZXJfaWQiOiJ1YXR0ZXN0IiwiY3VzdG9tOmlkcF9uYW1lIjoiaWRpciIsImN1c3RvbTppZHBfZGlzcGxheV9uYW1lIjoiVGVzdCwgVUFUIFdMUlM6RVgiLCJnaXZlbl9uYW1lIjoiVWF0IiwiZmFtaWx5X25hbWUiOiJUZXN0IiwiZW1haWwiOiJ1YXR0ZXN0QHRlc3QuY29tIiwiaWRwX2J1c2luZXNzX25hbWUiOiJBdXRvbWF0ZWQgVGVzdCJ9.lzTcimHRjALlD2sNDH8nPqMnAHvt2j_vt-l1IuLJYcE";
-
-  public static final String COGNITO_REFRESH = """
-      {
-          "AuthenticationResult": {
-              "AccessToken": "eyJhbGciOiJIUzI1NiJ9.eyJjdXN0b206aWRwX3VzZXJfaWQiOiJ1YXR0ZXN0IiwiY3VzdG9tOmlkcF9uYW1lIjoiaWRpciIsImN1c3RvbTppZHBfZGlzcGxheV9uYW1lIjoiVGVzdCwgVUFUIFdMUlM6RVgiLCJnaXZlbl9uYW1lIjoiVWF0IiwiZmFtaWx5X25hbWUiOiJUZXN0IiwiZW1haWwiOiJ1YXR0ZXN0QHRlc3QuY29tIiwiaWRwX2J1c2luZXNzX25hbWUiOiJBdXRvbWF0ZWQgVGVzdCJ9.lzTcimHRjALlD2sNDH8nPqMnAHvt2j_vt-l1IuLJYcE",
-              "ExpiresIn": 300,
-              "IdToken": "eyJhbGciOiJIUzI1NiJ9.eyJjdXN0b206aWRwX3VzZXJfaWQiOiJ1YXR0ZXN0IiwiY3VzdG9tOmlkcF9uYW1lIjoiaWRpciIsImN1c3RvbTppZHBfZGlzcGxheV9uYW1lIjoiVGVzdCwgVUFUIFdMUlM6RVgiLCJnaXZlbl9uYW1lIjoiVWF0IiwiZmFtaWx5X25hbWUiOiJUZXN0IiwiZW1haWwiOiJ1YXR0ZXN0QHRlc3QuY29tIiwiaWRwX2J1c2luZXNzX25hbWUiOiJBdXRvbWF0ZWQgVGVzdCJ9.lzTcimHRjALlD2sNDH8nPqMnAHvt2j_vt-l1IuLJYcE",
-              "TokenType": "Bearer"
-          },
-          "ChallengeParameters": {}
-      }""";
+  public static final String TOKEN =
+      "eyJhbGciOiJIUzI1NiJ9.eyJjdXN0b206aWRwX3VzZXJfaWQiOiJ1YXR0ZXN0IiwiY3VzdG9tOmlkcF9"
+          + "uYW1lIjoiaWRpciIsImN1c3RvbTppZHBfZGlzcGxheV9uYW1lIjoiVGVzdCwgVUFUIFdMUlM6RVgiLCJ"
+          + "naXZlbl9uYW1lIjoiVWF0IiwiZmFtaWx5X25hbWUiOiJUZXN0IiwiZW1haWwiOiJ1YXR0ZXN0QHRlc3Q"
+          + "uY29tIiwiaWRwX2J1c2luZXNzX25hbWUiOiJBdXRvbWF0ZWQgVGVzdCJ9.lzTcimHRjALlD2sNDH8nPq"
+          + "MnAHvt2j_vt-l1IuLJYcE";
 
   public static Map<String, Object> getClaims(String idpName) {
-    return getClaims(idpName,null);
+    return getClaims(idpName, null);
   }
 
-  public static Map<String, Object> getClaims(
-      String idpName,
-      String role
-  ) {
+  /**
+   * Builds Keycloak/CSS-shaped JWT claims for tests.
+   *
+   * <p>Roles are emitted in {@code client_roles}. Identity provider is emitted in {@code
+   * identity_provider}. Legacy Cognito/custom claim names are intentionally not emitted here;
+   * backward-compat parsing is covered by unit tests.
+   *
+   * <p>TODO(S1/claim-mapping.md): BCSC/FAM claim shape is based on parity assumptions. Confirm
+   * identity_provider value, user/business identifiers, and name/address claims from real token
+   * samples.
+   */
+  public static Map<String, Object> getClaims(String idpName, String role) {
 
-    Map<String, Object> idir = Map.of(
-        "custom:idp_user_id", UUID.randomUUID().toString(),
-        "custom:idp_username", "jdoe",
-        "custom:idp_name", "idir",
-        "custom:idp_display_name", "Doe, Jhon UAT:EX",
-        "cognito:groups", StringUtils.isNotBlank(role) ?  List.of(role) : List.of(),
-        "email", "jdoe@mail.ca"
-    );
+    Map<String, Object> idir =
+        Map.of(
+            "idir_user_guid", UUID.randomUUID().toString(),
+            "idir_username", "jdoe",
+            "identity_provider", "idir",
+            "display_name", "Doe, Jhon UAT:EX",
+            "client_roles", StringUtils.isNotBlank(role) ? List.of(role) : List.of(),
+            "email", "jdoe@mail.ca");
 
-    Map<String, Object> bceid = Map.of(
-        "custom:idp_user_id", UUID.randomUUID().toString(),
-        "custom:idp_username", "jdoe",
-        "custom:idp_name", "bceidbusiness",
-        "custom:idp_display_name", "Jhon Doe",
-        "email", "jdoe@mail.ca",
-        "custom:idp_business_id", UUID.randomUUID().toString(),
-        "custom:idp_business_name", "Example Inc.",
-        "given_name", "Jhon",
-        "family_name", "Doe",
-        "cognito:groups", StringUtils.isNotBlank(role) ?  List.of(role) : List.of()
-    );
+    Map<String, Object> bceid =
+        Map.of(
+            "bceid_user_guid", UUID.randomUUID().toString(),
+            "bceid_username", "jdoe",
+            "identity_provider", "bceidbusiness",
+            "display_name", "Jhon Doe",
+            "email", "jdoe@mail.ca",
+            "bceid_business_guid", UUID.randomUUID().toString(),
+            "bceid_business_name", "Example Inc.",
+            "given_name", "Jhon",
+            "family_name", "Doe",
+            "client_roles", StringUtils.isNotBlank(role) ? List.of(role) : List.of());
 
-    Map<String, Object> bcsc = Map.of(
-        "custom:idp_user_id", UUID.randomUUID().toString(),
-        "custom:idp_username", "jdoe",
-        "custom:idp_name", "idir",
-        "custom:idp_display_name", "Jhon Doe",
-        "email", "jdoe@mail.ca",
-        "address", Map.of("formatted",
-            "{\\\"street_address\\\":\\\"4000 SEYMOUR PLACE\\\",\\\"country\\\":\\\"CA\\\",\\\"locality\\\":\\\"VICTORIA\\\",\\\"region\\\":\\\"BC\\\",\\\"postal_code\\\":\\\"V8Z 1C8\\\"}"),
-        "birthdate", "1986-11-12",
-        "given_name", "Jhon",
-        "family_name", "Doe",
-        "cognito:groups", StringUtils.isNotBlank(role) ?  List.of(role) : List.of()
-    );
+    // BCSC/FAM parity fixture. Identity provider uses FAM alias to preserve normalization parity.
+    // TODO(S1/claim-mapping.md): confirm real BCSC claim keys/values from token samples.
+    Map<String, Object> bcsc =
+        Map.ofEntries(
+            Map.entry("sub", UUID.randomUUID().toString()),
+            Map.entry("identity_provider", "ca.bc.gov.flnr.fam.test"),
+            Map.entry("preferred_username", "jdoe"),
+            Map.entry("display_name", "Jhon Doe"),
+            Map.entry("email", "jdoe@mail.ca"),
+            Map.entry(
+                "address",
+                Map.of(
+                    "formatted",
+                    "{\\\"street_address\\\":\\\"4000 SEYMOUR"
+                        + " PLACE\\\",\\\"country\\\":\\\"CA\\\",\\\"locality\\\":\\\"VICTORIA\\\","
+                        + "\\\"region\\\":\\\"BC\\\",\\\"postal_code\\\":\\\"V8Z"
+                        + " 1C8\\\"}")),
+            Map.entry("birthdate", "1986-11-12"),
+            Map.entry("given_name", "Jhon"),
+            Map.entry("family_name", "Doe"),
+            Map.entry("client_roles", StringUtils.isNotBlank(role) ? List.of(role) : List.of()));
 
     return switch (idpName) {
       case "bceidbusiness" -> bceid;
       case "bcsc" -> bcsc;
       default -> idir;
     };
-
   }
 
-  public static final String OPENMAPS_SAC_DATA = """
+  public static final String OPENMAPS_SAC_DATA =
+      """
       {
         "type": "FeatureCollection",
         "crs": {
@@ -947,9 +948,11 @@ public class TestConstants {
                 }
             }
         ]
-      }""";
+      }\
+      """;
 
-  public static final String OPENMAPS_SAC_NODATA = """
+  public static final String OPENMAPS_SAC_NODATA =
+      """
       {
          "type": "FeatureCollection",
          "crs": {
@@ -959,9 +962,11 @@ public class TestConstants {
              }
          },
          "features": []
-       }""";
+       }\
+      """;
 
-  public static final String OPENMAPS_SACT_DATA = """
+  public static final String OPENMAPS_SACT_DATA =
+      """
       {
           "type": "FeatureCollection",
           "crs": {
@@ -984,14 +989,17 @@ public class TestConstants {
                       "GmlID": "Conseil_tribal___Tribal_Council.272501",
                       "OBJECTID": 272501,
                       "Numéro_du_conseil_tribal___Tribal_Council_Number": 1064,
-                      "Nom_du_conseil_tribal___Tribal_Council_Name": "ATIKAMEKW SIPI - CONSEIL DE LA NATION ATIKAMEKW",
+                      "Nom_du_conseil_tribal___Tribal_Council_Name": "ATIKAMEKW SIPI - CONSEIL DE \
+      LA NATION ATIKAMEKW",
                       "CPC_CODE": "QC"
                   }
               }
           ]
-      }""";
+      }\
+      """;
 
-  public static final String OPENMAPS_BCMAPS_DATA = """
+  public static final String OPENMAPS_BCMAPS_DATA =
+      """
        {
           "type": "FeatureCollection",
           "features": [
@@ -1011,22 +1019,32 @@ public class TestConstants {
                       "FIRST_NATION_BC_NAME": "Squamish Nation",
                       "FIRST_NATION_FEDERAL_NAME": "Squamish",
                       "FIRST_NATION_FEDERAL_ID": 555,
-                      "URL_TO_BC_WEBSITE": "http://www2.gov.bc.ca/gov/content/environment/natural-resource-stewardship/consulting-with-first-nations/first-nations-negotiations/first-nations-a-z-listing/squamish-nation",
-                      "URL_TO_FEDERAL_WEBSITE": "http://fnp-ppn.aadnc-aandc.gc.ca/fnp/Main/Search/FNMain.aspx?BAND_NUMBER=555&lang=eng",
+                      "URL_TO_BC_WEBSITE": \
+      "http://www2.gov.bc.ca/gov/content/environment/natural-resource-stewardship/\
+      consulting-with-first-nations/first-nations-negotiations/\
+      first-nations-a-z-listing/squamish-nation",
+                      "URL_TO_FEDERAL_WEBSITE": \
+      "http://fnp-ppn.aadnc-aandc.gc.ca/fnp/Main/Search/FNMain.aspx?BAND_NUMBER=555&lang=eng",
                       "URL_TO_FIRST_NATION_WEBSITE": "http://www.squamish.net/",
                       "MEMBER_ORGANIZATION_NAMES": "Independent",
                       "LANGUAGE_GROUP": "Sḵwx̱wú7mesh sníchim",
                       "BC_REGIONAL_OFFICE": "South Coast (Surrey)",
                       "MAPSHEET_NUMBER": "92G",
                       "PREFERRED_NAME": "Squamish",
-                      "ALTERNATIVE_NAME_1": "variation SKWAMISH, SKWAWAMISH; alternate CH'CH'ELXWIKW; SEYMOUR; includes FALSE CREEK (pre-1914); includes CAPILANO (variation KAPILANO - 1923; CAPITANO CREEK - circa 1917; alternate HOMULCHSEAN); includes KITSILANO (1923) (alternate SENAKW)),",
-                      "ALTERNATIVE_NAME_2": "K'IK'ELXEN, SEAICHEM (1923), CHEAKAMUS, CHEKWELP, WAIWAKUM, MISSION (traditional name USTLAWN), KOWTAIN, POQUIOSIN, POYAM, SHELTER ISLAND (alternate SXAALTXW), STAWAMUS, SKOWISHIN, YOOKWITZ; includes HOWE SOUND",
+                      "ALTERNATIVE_NAME_1": "variation SKWAMISH, SKWAWAMISH; alternate \
+      CH'CH'ELXWIKW; SEYMOUR; includes FALSE CREEK (pre-1914); includes CAPILANO (variation \
+      KAPILANO - 1923; CAPITANO CREEK - circa 1917; alternate HOMULCHSEAN); includes KITSILANO \
+      (1923) (alternate SENAKW)),",
+                      "ALTERNATIVE_NAME_2": "K'IK'ELXEN, SEAICHEM (1923), CHEAKAMUS, CHEKWELP, \
+      WAIWAKUM, MISSION (traditional name USTLAWN), KOWTAIN, POQUIOSIN, POYAM, SHELTER ISLAND \
+      (alternate SXAALTXW), STAWAMUS, SKOWISHIN, YOOKWITZ; includes HOWE SOUND",
                       "ADDRESS_LINE1": "P.O. Box 86131",
                       "ADDRESS_LINE2": "320 Seymour Boulevard",
                       "OFFICE_CITY": "NORTH VANCOUVER",
                       "OFFICE_PROVINCE": "BC",
                       "OFFICE_POSTAL_CODE": "V7L 4J5",
-                      "LOCATION_DESCRIPTION": "NEW WESTMINSTER DISTRICT ON NORTH SHORE OF BURRARD INLET AT FIRST NARROWS, N. END OF LIONS GATE BRIDGE",
+                      "LOCATION_DESCRIPTION": "NEW WESTMINSTER DISTRICT ON NORTH SHORE OF BURRARD \
+      INLET AT FIRST NARROWS, N. END OF LIONS GATE BRIDGE",
                       "SITE_NAME": "Capilano 5",
                       "SITE_NUMBER": "07969",
                       "COMMENTS": "Moved to reflect largest community",
@@ -1045,9 +1063,11 @@ public class TestConstants {
                   "name": "urn:ogc:def:crs:EPSG::3005"
               }
           }
-      }""";
+      }\
+      """;
 
-  public static final String OPENMAPS_BCMAPS_NODATA = """
+  public static final String OPENMAPS_BCMAPS_NODATA =
+      """
       {
         "type": "FeatureCollection",
         "features": [],
@@ -1056,9 +1076,11 @@ public class TestConstants {
         "numberReturned": 0,
         "timeStamp": "2024-07-05T16:10:50.847Z",
         "crs": null
-      }""";
+      }\
+      """;
 
-  public static final String STAFF_SUBMITTED_INDIVIDUAL_JSON = """
+  public static final String STAFF_SUBMITTED_INDIVIDUAL_JSON =
+      """
       {
           "businessInformation": {
               "district": "",
@@ -1127,9 +1149,11 @@ public class TestConstants {
                   }
               ]
           }
-      }""";
+      }\
+      """;
 
-  public static final String STAFF_SUBMITTED_SPORG_JSON = """
+  public static final String STAFF_SUBMITTED_SPORG_JSON =
+      """
       {
           "businessInformation": {
               "district": "",
@@ -1198,7 +1222,6 @@ public class TestConstants {
                   }
               ]
           }
-      }""";
-
-
+      }\
+      """;
 }

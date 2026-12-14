@@ -14,6 +14,7 @@ import { submissionValidation } from "@/helpers/validators/SubmissionValidators"
 // @ts-ignore
 import Delete16 from "@carbon/icons-vue/es/trash-can/16";
 import { getAddressDescription } from "@/services/ForestClientService";
+import { sectionKey } from "@/helpers/testKeys";
 
 //Define the input properties for this component
 const props = defineProps<{
@@ -23,6 +24,17 @@ const props = defineProps<{
   validations: Array<Function>;
   revalidate?: boolean;
 }>();
+
+/*
+Stable identity for the address block this component renders, on its root element.
+Built only from the `id` prop, so it never depends on the entered location name and
+does not have to be recomputed by a test. The same `id` builds the field ids below
+(`name_<id>`, `addr_<id>`, ...), so a test pairs them:
+  [data-test="section-location-0"] [data-test="field-addr_0"]
+This is the BCeID counterpart of StaffLocationGroupComponent; the two never render
+on the same page. See docs/test-addressability.md.
+*/
+const sectionTestKey = sectionKey(`location-${props.id}`);
 
 //Events we emit during component lifecycle
 const emit = defineEmits<{
@@ -242,7 +254,7 @@ const section = (index: number, purpose: string) => `section-address-${index} ${
 </script>
 
 <template>
-  <div class="frame-01">
+  <div class="frame-01" :data-test="sectionTestKey">
     <text-input-component
       :id="'name_' + id"
       label="Location or address name"

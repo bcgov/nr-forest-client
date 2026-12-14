@@ -38,7 +38,7 @@
 - [Testing Strategy](#testing-strategy)
   - [Frontend Tests (Vitest)](#frontend-tests-vitest)
   - [Backend Tests (JUnit & Testcontainers)](#backend-tests-junit--testcontainers)
-  - [End-to-End User Journey Tests (Cypress & Cucumber)](#end-to-end-user-journey-tests-cypress--cucumber)
+  - [End-to-End User Journey Tests (Playwright BDD)](#end-to-end-user-journey-tests-playwright-bdd)
 - [CI/CD & Deployment](#cicd--deployment)
 - [Documentation & Wiki](#documentation--wiki)
 - [Contributing & Conventions](#contributing--conventions)
@@ -150,7 +150,7 @@ flowchart TD
 | **Database Migrations**| Flyway | 10.x / 11.x | Versioned, reproducible SQL schema migrations |
 | **Testing: Frontend** | Vitest, Vue Test Utils | 5.x / 2.x | Fast, modern unit and component testing |
 | **Testing: Backend** | JUnit 5/6, Mockito, Testcontainers | 6.x / 5.x / 2.x | Unit and containerized integration testing |
-| **Testing: E2E** | Cypress, Cucumber Gherkin | 16.x / 28.x | BDD user journey automation and regression |
+| **Testing: E2E** | Playwright, playwright-bdd | 1.65 / 9.x | BDD user journey automation and regression |
 
 ---
 
@@ -163,7 +163,7 @@ nr-forest-client/
 ├── api/                    # Forest Client API (public API published via API Gateway)
 ├── legacy/                 # Spring Boot legacy service connecting to Oracle
 ├── processor/              # Spring Integration background processing engine
-├── cypress/                # Cypress End-to-End user journey test suite (Gherkin/BDD)
+├── e2e/                    # Playwright End-to-End user journey test suite (Gherkin/BDD)
 ├── database/               # PostgreSQL Dockerfile and configuration
 ├── .github/                # GitHub Actions CI/CD workflows and issue templates
 ├── docker-compose.yml      # Local development container orchestration
@@ -382,22 +382,27 @@ mvn clean verify -P all-tests
 > [!NOTE]
 > Running `mvn clean verify -P all-tests` executes both fast unit tests and Testcontainers integration tests. To execute only unit tests without spinning up Docker containers, run `mvn clean test`.
 
-### End-to-End User Journey Tests (Cypress & Cucumber)
+### End-to-End User Journey Tests (Playwright BDD)
 
-End-to-End tests reside in [`cypress/`](cypress/) and are authored in plain English using **Cucumber Gherkin BDD** (`.feature` files):
+End-to-End tests reside in [`e2e/`](e2e/) and are authored in plain English using **Gherkin BDD** (`.feature` files), compiled by [playwright-bdd](https://github.com/vitalets/playwright-bdd) and executed by Playwright:
 
 ```bash
-cd cypress
+cd e2e
 npm install
+npx playwright install --with-deps chromium
 
-# Run against local dev server (http://127.0.0.1:3000)
-npm run cy:open:local    # Interactive Cypress GUI (headed)
-npm run cy:run:local     # Headless test run
+cp .env.example .env                 # SSO credentials for the journeys you run
 
-# Or execute with custom configuration
-npm run cy:open -- --config baseUrl=http://localhost:3000
-npm run cy:run -- --config baseUrl=http://localhost:3000
+BASE_URL=http://localhost:3000 npm run pw:test   # Headless run against a local dev server
+BASE_URL=https://<route-host>     npm run pw:test   # Headless run against a deployed environment
+npm run pw:ui                                   # Interactive Playwright GUI (headed)
+npm run pw:report                               # Open the last HTML report
 ```
+
+Scenarios live in [`e2e/features/`](e2e/features) and step definitions in [`e2e/steps/`](e2e/steps). The full guide — the catalogue of ready-made step instructions, data tables and login annotations — is [`e2e/README.md`](e2e/README.md).
+
+> [!IMPORTANT]
+> Against a deployed Silver route the suite runs **one scenario on a fresh dataset**. The backend exposes no delete endpoint, so a submitted client stays until the environment is reset with [`scripts/pr-data-reset.sh`](scripts/pr-data-reset.sh). The route also rate limits per client IP, which is why the config keeps `workers: 1`. Details in [rate limiting](e2e/README.md#deployed-route-rate-limiting).
 
 > [!TIP]
 > **Community-Driven Test Cases**: Anyone can propose a new user test journey by opening a GitHub Issue with the **"User provided automated test-case"** template. Our [`issue-gherkin.yml`](.github/workflows/issue-gherkin.yml) GitHub Action automatically compiles the issue into an executable `.feature` scenario!
@@ -425,7 +430,7 @@ For deep-dive architecture notes, API specifications, and team frameworks, explo
   - [Docker & Infra Setup](https://github.com/bcgov/nr-forest-client/wiki/Docker)
   - [Frontend Local Setup](https://github.com/bcgov/nr-forest-client/wiki/Frontend-Setup)
   - [Backend Local Setup](https://github.com/bcgov/nr-forest-client/wiki/Backend-Setup)
-  - [Cypress BDD Guide](https://github.com/bcgov/nr-forest-client/wiki/Cypress-E2E-Testing)
+  - [Playwright BDD Guide](e2e/README.md)
 - [Team Delivery Framework](https://github.com/bcgov/nr-forest-client/wiki/Team-Info)
   - Scrum ceremonies, Story points (Fibonacci scale), Definition of Done, and the Developer Contract.
 - [Knowledge Base & Integrations](https://github.com/bcgov/nr-forest-client/wiki/KnowledgeBaseIndex)

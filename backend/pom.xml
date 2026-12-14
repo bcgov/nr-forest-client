@@ -285,6 +285,7 @@
                     <include>application*</include>
                     <include>static/**</include>
                     <include>templates/**</include>
+                    <include>META-INF/**</include>
                 </includes>
             </resource>
         </resources>

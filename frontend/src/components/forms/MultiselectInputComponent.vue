@@ -8,6 +8,7 @@ import type { CDSMultiSelect } from "@carbon/web-components";
 import { useEventBus } from "@vueuse/core";
 // Types
 import type { CodeNameType, ValidationMessageType } from "@/dto/CommonTypesDto";
+import { fieldKey } from "@/helpers/testKeys";
 
 //Define the input properties for this component
 const props = defineProps<{
@@ -254,6 +255,7 @@ watch(
           "
           :data-focus="id"
           :data-scroll="id"
+          :data-test="fieldKey(id)"
           v-shadow="4"
         >
           <cds-multi-select-item

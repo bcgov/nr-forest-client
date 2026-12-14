@@ -14,18 +14,22 @@ on:
         required: false
         type: boolean
         default: false
+      pr-number:
+        required: true
+        type: number
 
 permissions: {}
 
 jobs:
-  cypress-run:
+  playwright-run:
     name: "User flow test"
+    concurrency:
+      group: idir-account
+      cancel-in-progress: false
     permissions:
-      contents: read
-      checks: write
       pull-requests: write
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    timeout-minutes: 75
     environment: tools
     steps:
       - name: Checkout
@@ -36,73 +40,170 @@ jobs:
         with:
           node-version: 26
 
-      - name: Run Cypress End-to-End
-        uses: cypress-io/github-action@0e7f4b3b230a150d0d6fc4ab044a593e2c497601 # v7.4.11
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          working-directory: cypress
-        env:
-          CYPRESS_baseUrl: https://${{ inputs.url }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CYPRESS_editor_password: ${{ secrets.UAT_EDITOR_PASSWORD }}
-          CYPRESS_editor_username: ${{ secrets.UAT_EDITOR_USERNAME }}
-          CYPRESS_admin_password: ${{ secrets.UAT_ADMIN_PASSWORD }}
-          CYPRESS_admin_username: ${{ secrets.UAT_ADMIN_USERNAME }}
-          CYPRESS_viewer_password: ${{ secrets.UAT_VIEWER_PASSWORD }}
-          CYPRESS_viewer_username: ${{ secrets.UAT_VIEWER_USERNAME }}
-          CYPRESS_bceid_password: ${{ secrets.UAT_BCEID_PASSWORD }}
-          CYPRESS_bceid_username: ${{ secrets.UAT_BCEID_USERNAME }}
-          CYPRESS_bcsc_password: ${{ secrets.UAT_BCSC_PASSWORD }}
-          CYPRESS_bcsc_username: ${{ secrets.UAT_BCSC_USERNAME }}
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('e2e/package-lock.json') }}
+          restore-keys: |
+            ms-playwright-${{ runner.os }}-${{ runner.arch }}-
 
-      - name: Publish Cypress Results
-        uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6
-        if: always()
-        with:
-          report_paths: cypress/result.xml
-          commit: ${{ github.event.pull_request.head.sha }}
-          summary: Cypress Test Results
-          detailed_summary: true
-          job_name: User Journeys
+      - name: Install e2e dependencies
+        working-directory: e2e
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
-      - name: Check for Cypress Screenshots and Videos
-        id: check_artifacts
-        if: always()
+      - name: Install Playwright Chromium
+        working-directory: e2e
+        run: npx playwright install --with-deps chromium
+
+      # No cluster credentials needed: the backend root /health aggregates
+      # LegacyApiHealthIndicator, which probes the in-cluster legacy /health — so one
+      # anonymous HTTP poll proves backend AND legacy are up. (The previous oc
+      # rollout gate used the `tools` environment token, whose service account has
+      # no get on deployments in d2723f-dev, failing every run in ~13s.)
+      # Requiring two consecutive UPs also covers the indicator's first-call UNKNOWN
+      # warm-up, where a stale cached result could otherwise report UP too early.
+      - name: Wait for backend and legacy (health chain)
         run: |
-          if [ -d "cypress/cypress/screenshots" ] && [ "$(ls -A cypress/cypress/screenshots)" ]; then
-            echo "Screenshots folder is not empty, uploading artifacts."            
-            echo "screenshots=true" >> "$GITHUB_OUTPUT"
+          URL="${{ inputs.url }}"
+          SUFFIX=".${URL#*.}"
+          HEALTH="https://nr-forest-client-${{ inputs.pr-number }}-backend${SUFFIX}/health"
+          echo "Waiting for ${HEALTH} (backend + Oracle legacy chain)"
+          ups=0
+          for i in $(seq 1 60); do
+            # Fetch the body into a variable, then read the value with bash's own
+            # regex. Do NOT write this as `curl | grep -o | head -1 | cut`: this
+            # step runs under `bash -e -o pipefail`, so when the route serves its
+            # HTML "Application is not available" 503 (no ready endpoints - e.g.
+            # the backend CrashLoopBackOff this env actually does on boot), grep
+            # matches nothing and exits 1, the assignment itself fails, and the
+            # step dies before a single "attempt N" line is printed.
+            # `grep -m 1` is not a fix either: -m limits LINES, not matches, and
+            # Actuator returns one single line containing several "status" fields
+            # (aggregate + components), which concatenate into a value that never
+            # equals UP. [[ =~ ]] is leftmost-match with one capture.
+            body=$(curl -s -m 10 -w '\n%{http_code}' "${HEALTH}" 2>/dev/null || true)
+            if [[ "${body}" == *$'\n'* ]]; then
+              code=${body##*$'\n'}
+              body=${body%$'\n'*}
+            else
+              code=""
+            fi
+            if [[ "${body}" =~ \"status\"[[:space:]]*:[[:space:]]*\"([A-Z_]+)\" ]]; then
+              status=${BASH_REMATCH[1]}
+            else
+              status=""
+            fi
+            if [ "${status}" = "UP" ]; then
+              ups=$((ups + 1))
+              if [ "${ups}" -ge 2 ]; then
+                echo "Backend + legacy healthy (2 consecutive UPs, attempt $i)"
+                exit 0
+              fi
+            else
+              ups=0
+              echo "attempt $i: status=${status:-none} (HTTP ${code:-none})"
+            fi
+            sleep 5
+          done
+          echo "::error::Backend/legacy health did not reach UP twice in a row (last: ${status:-none}, url: ${HEALTH})"
+          exit 1
 
-          else
-            echo "Screenshots folder is empty or does not exist."
-            echo "screenshots=false" >> "$GITHUB_OUTPUT"
-          fi
+      - name: Reporter unit tests
+        working-directory: e2e
+        run: npm run test:reporters
 
-          if [ -d "cypress/cypress/videos" ] && [ "$(ls -A cypress/cypress/videos)" ]; then
-            echo "Videos folder is not empty, uploading artifacts."            
-            echo "videos=true" >> "$GITHUB_OUTPUT"
+      - name: Wait for app readiness
+        run: |
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "https://${{ inputs.url }}/landing" || true)
+            if [ "$code" = "200" ]; then echo "App ready after attempt $i"; exit 0; fi
+            echo "attempt $i: HTTP $code"; sleep 5
+          done
+          echo "::error::App not returning 200 after 30 attempts (last: HTTP ${code:-none}, url: https://${{ inputs.url }}/landing)"
+          exit 1
 
-          else
-            echo "Videos folder is empty or does not exist."
-            echo "videos=false" >> "$GITHUB_OUTPUT"
+      - name: Verify test credentials configured
+        env:
+          E2E_IDIR_USERNAME: ${{ secrets.E2E_IDIR_USERNAME }}
+          E2E_IDIR_PASSWORD: ${{ secrets.E2E_IDIR_PASSWORD }}
+          E2E_IDIR_TOTP_SECRET: ${{ secrets.E2E_IDIR_TOTP_SECRET }}
+          E2E_BCEID_USERNAME: ${{ secrets.E2E_BCEID_USERNAME }}
+          E2E_BCEID_PASSWORD: ${{ secrets.E2E_BCEID_PASSWORD }}
+          E2E_BCSC_USERNAME: ${{ secrets.E2E_BCSC_USERNAME }}
+          E2E_BCSC_PASSWORD: ${{ secrets.E2E_BCSC_PASSWORD }}
+          E2E_ADMIN_USERNAME: ${{ secrets.E2E_ADMIN_USERNAME }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          E2E_ADMIN_TOTP_SECRET: ${{ secrets.E2E_ADMIN_TOTP_SECRET }}
+          E2E_VIEWER_USERNAME: ${{ secrets.E2E_VIEWER_USERNAME }}
+          E2E_VIEWER_PASSWORD: ${{ secrets.E2E_VIEWER_PASSWORD }}
+          E2E_VIEWER_TOTP_SECRET: ${{ secrets.E2E_VIEWER_TOTP_SECRET }}
+        run: |
+          set -euo pipefail
+
+          # Only the credentials the suite can actually consume are required. The
+          # @loginAsAdmin / @loginAsViewer scenarios no longer exist, and those secrets
+          # were never provisioned; playwright.config.ts skips a kind whose credentials
+          # are absent, so the optional kinds stay passed through in env: but are not gated.
+          for credential in E2E_IDIR_USERNAME E2E_IDIR_PASSWORD E2E_IDIR_TOTP_SECRET E2E_BCEID_USERNAME E2E_BCEID_PASSWORD E2E_BCSC_USERNAME E2E_BCSC_PASSWORD; do
+            if [ -n "${!credential:-}" ]; then
+              echo "${credential}: present"
+            else
+              echo "${credential}: missing"
+              exit 1
+            fi
+          done
+
+      - name: Run Playwright tests
+        working-directory: e2e
+        env:
+          BASE_URL: https://${{ inputs.url }}
+          CI: "true"
+          PW_MIN_LOAD_INTERVAL_MS: "1000"
+          PLAYWRIGHT_NO_COPY_PROMPT: "1"
+          E2E_IDIR_USERNAME: ${{ secrets.E2E_IDIR_USERNAME }}
+          E2E_IDIR_PASSWORD: ${{ secrets.E2E_IDIR_PASSWORD }}
+          E2E_IDIR_TOTP_SECRET: ${{ secrets.E2E_IDIR_TOTP_SECRET }}
+          E2E_BCEID_USERNAME: ${{ secrets.E2E_BCEID_USERNAME }}
+          E2E_BCEID_PASSWORD: ${{ secrets.E2E_BCEID_PASSWORD }}
+          E2E_BCSC_USERNAME: ${{ secrets.E2E_BCSC_USERNAME }}
+          E2E_BCSC_PASSWORD: ${{ secrets.E2E_BCSC_PASSWORD }}
+          E2E_ADMIN_USERNAME: ${{ secrets.E2E_ADMIN_USERNAME }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          E2E_ADMIN_TOTP_SECRET: ${{ secrets.E2E_ADMIN_TOTP_SECRET }}
+          E2E_VIEWER_USERNAME: ${{ secrets.E2E_VIEWER_USERNAME }}
+          E2E_VIEWER_PASSWORD: ${{ secrets.E2E_VIEWER_PASSWORD }}
+          E2E_VIEWER_TOTP_SECRET: ${{ secrets.E2E_VIEWER_TOTP_SECRET }}
+        run: npm run pw:test
+
+      - name: Append quality summary
+        if: always()
+        working-directory: e2e
+        run: |
+          if [ -f reports/quality/summary.md ]; then
+            cat reports/quality/summary.md >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        name: Upload Cypress Screenshots
-        if: always() && steps.check_artifacts.outputs.screenshots == 'true'
+        name: Upload Playwright report
+        if: always()
         with:
-          name: cypress-screenshots
-          path: cypress/cypress/screenshots
-          if-no-files-found: error
+          name: playwright-report
+          path: |
+            e2e/playwright-report
+            e2e/reports/playwright/timeline.html
+            e2e/reports/playwright/junit.xml
           retention-days: 7
+          if-no-files-found: ignore
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        name: Upload Cypress Videos
-        if: always() && steps.check_artifacts.outputs.videos == 'true'
+        name: Upload Playwright test results
+        if: always()
         with:
-          name: cypress-videos
-          path: cypress/cypress/videos
-          if-no-files-found: error
+          name: playwright-test-results
+          path: e2e/test-results
           retention-days: 7
+          if-no-files-found: ignore
 
   postman-api:
     name: "API Smoke Test"

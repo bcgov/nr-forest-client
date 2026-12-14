@@ -191,3 +191,13 @@ reports-merge/
 
 # wiremock stubs transformed for tests
 stub-tests/
+
+# Compiled output that lands next to sources when a type check runs without
+# noEmit: tsconfig.app.json sets composite: true and noEmit is unset, so a bare
+# `vue-tsc -p tsconfig.app.json` writes .js/.d.ts into src/ instead of a build
+# dir. Vitest then imports the stale .js in preference to the .ts and reports
+# bogus failures. Only src/shims-vue.d.ts is tracked (gitignore does not affect
+# already-tracked files); use `git add -f` if a real source .js is ever needed.
+src/**/*.js
+src/**/*.d.ts
+!src/shims-vue.d.ts

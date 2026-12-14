@@ -20,11 +20,10 @@ jobs:
           VITE_NODE_ENV: test
           VITE_COVERAGE: true
           VITE_PORT: 3000
-          VITE_AWS_COGNITO_REGION: 'ca-central-1'
-          VITE_AWS_COGNITO_POOL_ID: ${{ secrets.COGNITO_USER_POOL }}
-          VITE_AWS_COGNITO_CLIENT_ID: ${{ secrets.COGNITO_CLIENT_ID }}
-          VITE_AWS_COGNITO_DOMAIN: ${{ secrets.COGNITO_DOMAIN }}
-          VITE_AWS_COGNITO_ENVIRONMENT: dev
+          VITE_ZONE: TEST
+          VITE_MOCK_AUTH: true
+          VITE_KEYCLOAK_URL: https://test.loginproxy.gov.bc.ca/auth/realms/standard
+          VITE_KEYCLOAK_CLIENT_ID: client-forest-client-management-6732
           VITE_LOGOUT_BCSC_URL: http://localhost:3000
           VITE_LOGOUT_BCEIDBUSINESS_URL: http://localhost:3000
           VITE_LOGOUT_IDIR_URL: http://localhost:3000

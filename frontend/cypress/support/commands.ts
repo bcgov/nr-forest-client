@@ -80,70 +80,86 @@ Cypress.Commands.add(
     cy.get(".landing-button").should("be.visible");
 
     const userId = generateRandomHex(32);
+    const defaultRoles =
+      provider === "idir"
+        ? ["CLIENT_VIEWER", "CLIENT_EDITOR", "CLIENT_ADMIN", "CLIENT_SUSPEND"]
+        : ["USER"];
 
-    const roles = provider === "idir" ? ["CLIENT_VIEWER", "CLIENT_EDITOR", "CLIENT_ADMIN", "CLIENT_SUSPEND"] : ["USER"];
+    // Normalize legacy extra payloads: tests may pass cognito:groups.
+    const extraPayload = extra && typeof extra === "object" ? extra : {};
+    const roles =
+      (Array.isArray(extraPayload["cognito:groups"]) &&
+        extraPayload["cognito:groups"]) ||
+      defaultRoles;
 
-    const jwtBody = {
+    const profile: Record<string, unknown> = {
       "custom:idp_display_name": name,
       "custom:idp_name": provider,
       "custom:idp_user_id": userId,
+      "custom:idp_username": userId,
       email,
-      firstName: "UAT",
-      lastName: "Test",
+      given_name: extraPayload.given_name ?? "UAT",
+      family_name: extraPayload.family_name ?? "Test",
       "cognito:groups": roles,
-      ...extra,
+      sub: `${provider}\\${userId}`,
+      ...extraPayload,
     };
 
-    const accessToken = {
-      "sub": generateRandomUUID(),
-      "iss": `https://cognito-idp.${Cypress.expose('AWS_COGNITO_REGION')}.amazonaws.com/${Cypress.expose('AWS_COGNITO_REGION')}_${Cypress.expose('VITE_AWS_COGNITO_POOL_ID')}`,
-      "version": 2,
-      "client_id": Cypress.expose('VITE_AWS_COGNITO_CLIENT_ID'),
-      "origin_jti": generateRandomUUID(),
-      "token_use": "access",
-      "scope": "openid",
-      "auth_time": 1708985572,
-      "exp": 2908989880,
-      "iat": 2908989581,
-      "jti": generateRandomUUID(),
-      "username": userId
+    const authority =
+      Cypress.expose("VITE_KEYCLOAK_URL") ||
+      "https://dev.loginproxy.gov.bc.ca/auth/realms/standard";
+    const clientId =
+      Cypress.expose("VITE_KEYCLOAK_CLIENT_ID") ||
+      "client-forest-client-management-6732";
+
+    const user = {
+      id_token: "mock-id-token",
+      session_state: "mock-session-state",
+      access_token: "mock-access-token",
+      refresh_token: "",
+      token_type: "Bearer",
+      scope: "openid profile email",
+      profile,
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
     };
 
-    const baseCookieName = `CognitoIdentityServiceProvider.${Cypress.expose('AWS_COGNITO_CLIENT_ID')}`;
-    const baseUserCookieName = `${baseCookieName}.${userId}`;
-    const mockIdToken = createMockJwt(jwtBody);
-    const cognitoResponse = {
-      "AccessToken": createMockJwt(accessToken),
-      "ExpiresIn": 300,
-      "IdToken": mockIdToken,
-      "TokenType": "Bearer"
-    };
+    // Seed oidc-client-ts WebStorageStateStore (sessionStorage, prefix nr-fc:oidc:).
+    const oidcUserKey = `nr-fc:oidc:user:${authority}:${clientId}`;
+    cy.addToSessionStorage(oidcUserKey, user);
 
+    // Also seed mock-auth key for VITE_MOCK_AUTH flows.
+    cy.addToSessionStorage("nr-fc:mock-user", user);
 
+    // Legacy Cognito intercept kept as no-op compatibility for older tests that
+    // may still wait on @cognitoPull.
     cy.intercept(
-      "POST", 
-      `https://cognito-idp.${Cypress.expose('AWS_COGNITO_REGION')}.amazonaws.com/`,
-      { statusCode: 200, body: cognitoResponse, }
+      "POST",
+      "https://cognito-idp.*.amazonaws.com/",
+      { statusCode: 200, body: {} },
     ).as("cognitoPull");
 
-    cy.addCookie(`${baseCookieName}.LastAuthUser`,userId);    
-    cy.addCookie(`${baseUserCookieName}.idToken`, mockIdToken);
-    
     cy.reload();
   }
 );
 
 Cypress.Commands.add("hasLoggedIn", () => {
-  cy.getAllCookies().then((cookies) => {
-    cy.log(JSON.stringify(cookies));
-  });
-  return cy.getAllCookies().then((cookies) => {
-    return cookies.length > 0;
+  return cy.window().then((win) => {
+    const hasMock = !!win.sessionStorage.getItem("nr-fc:mock-user");
+    const hasOidcUser = Object.keys(win.sessionStorage).some((key) =>
+      key.startsWith("nr-fc:oidc:user:"),
+    );
+    return hasMock || hasOidcUser;
   });
 });
 
 Cypress.Commands.add("logout", () => {
   cy.get("[data-id=logout-btn]").should("be.visible");
+  cy.window().then((win) => {
+    win.sessionStorage.removeItem("nr-fc:mock-user");
+    Object.keys(win.sessionStorage)
+      .filter((key) => key.startsWith("nr-fc:oidc:"))
+      .forEach((key) => win.sessionStorage.removeItem(key));
+  });
   cy.expireCookie("idToken");
   cy.reload();
   cy.wait(1000);

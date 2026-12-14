@@ -22,6 +22,11 @@ export default defineConfig({
     },
   },
   expose: {
+    // Keycloak / OIDC (S3c): Cypress login seeds oidc-client-ts session storage.
+    VITE_KEYCLOAK_URL: process.env.VITE_KEYCLOAK_URL,
+    VITE_KEYCLOAK_CLIENT_ID: process.env.VITE_KEYCLOAK_CLIENT_ID,
+    // Legacy Cognito envs kept for transitional compatibility; remove when no
+    // Cypress command or stub depends on them.
     AWS_COGNITO_REGION: process.env.VITE_AWS_COGNITO_REGION,
     AWS_COGNITO_CLIENT_ID: process.env.VITE_AWS_COGNITO_CLIENT_ID,
     VITE_AWS_COGNITO_POOL_ID: process.env.VITE_AWS_COGNITO_POOL_ID,

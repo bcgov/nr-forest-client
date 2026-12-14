@@ -40,9 +40,6 @@ parameters:
   - name: BCREGISTRY_URI
     description: Bc Registry API address
     value: https://api.connect.gov.bc.ca
-  - name: COGNITO_REGION
-    description: Cognito region to be used
-    value: 'ca-central-1'
   - name: FRONTEND_URL
     description: Frontend URL
     required: true
@@ -154,18 +151,16 @@ objects:
                     secretKeyRef:
                       name: ${NAME}-${ZONE}
                       key: address-complete-key
-                - name: COGNITO_USER_POOL
+                - name: KEYCLOAK_CLIENT_ID
                   valueFrom:
                     secretKeyRef:
                       name: ${NAME}-${ZONE}
-                      key: cognito-user-pool
-                - name: COGNITO_ENVIRONMENT
+                      key: keycloak-client-id
+                - name: KEYCLOAK_ISSUER_URI
                   valueFrom:
                     secretKeyRef:
                       name: ${NAME}-${ZONE}
-                      key: cognito-environment
-                - name: COGNITO_REGION
-                  value: ${COGNITO_REGION}
+                      key: keycloak-issuer-uri
                 - name: PROCESSOR_SERVICE_ACCOUNT_NAME
                   valueFrom:
                       secretKeyRef:

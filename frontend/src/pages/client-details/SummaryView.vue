@@ -490,7 +490,7 @@ const clientIdentificationMask = "U".repeat(40);
     data-text="Client information"
     v-shadow="2"
     id="bcRegistryDownNotification"
-    v-if="bcRegistryError || (error?.response?.status ?? false)"
+    v-if="bcRegistryError"
     low-contrast="true"
     open="true"
     kind="error"
@@ -538,7 +538,9 @@ const clientIdentificationMask = "U".repeat(40);
       label="BC Registries standing"
       id="goodStanding"
       v-if="
-        safeClientRegistrationNumber && bcRegisteredTypes.includes(originalClient.clientTypeCode)
+        !bcRegistryError &&
+        safeClientRegistrationNumber &&
+        bcRegisteredTypes.includes(originalClient.clientTypeCode)
       "
     >
       <div class="internal-grouping-01">

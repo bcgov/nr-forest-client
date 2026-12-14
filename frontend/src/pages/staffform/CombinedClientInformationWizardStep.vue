@@ -7,6 +7,7 @@ import { useFocus } from "@/composables/useFocus";
 import type { FormDataDto } from "@/dto/ApplyClientNumberDto";
 import { getValidations } from "@/helpers/validators/StaffFormValidations";
 import { submissionValidation } from "@/helpers/validators/SubmissionValidators";
+import { sectionKey } from "@/helpers/testKeys";
 
 // Defining the props and emiter to receive the data and emit an update
 const props = defineProps<{
@@ -65,7 +66,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="frame-01">
+  <div class="frame-01" :data-test="sectionKey('client-information-combined')">
     <text-input-component
       id="businessName"
       label="Business name"

@@ -72,6 +72,15 @@ COPY pom.xml mvnw ./
 COPY src ./src
 COPY .mvn/ ./.mvn
 
+# AOT build-time placeholders only (non-production). Spring Boot process-aot resolves
+# application placeholders during context refresh; these values satisfy that phase in the
+# build stage. They are NOT inherited by the final runtime stage (separate FROM below) and
+# runtime deployments must still provide the real values.
+ENV KEYCLOAK_ISSUER_URI=https://aot-placeholder.invalid/realms/standard \
+    KEYCLOAK_CLIENT_ID=aot-placeholder \
+    FRONTEND_URL=http://localhost:3000 \
+    PROCESSOR_SERVICE_ACCOUNT_SECRET=aot-placeholder
+
 # Build
 RUN ./mvnw -Pnative package -DskipTests -Dskip.unit.tests=true
 

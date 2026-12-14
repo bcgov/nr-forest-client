@@ -35,6 +35,7 @@ import { submissionValidation } from "@/helpers/validators/SubmissionValidators"
 import Information16 from "@carbon/icons-vue/es/information/16";
 import Check16 from "@carbon/icons-vue/es/checkmark--filled/20";
 import Warning20 from "@carbon/icons-vue/es/warning--filled/20";
+import { sectionKey } from "@/helpers/testKeys";
 
 // Defining the props and emiter to reveice the data and emit an update
 const props = defineProps<{
@@ -88,6 +89,17 @@ const showDetailsLoading = ref<boolean>(false);
 const detailsData = ref(null);
 const soleProprietorOwner = ref<string>("");
 const bcRegistryError = ref<boolean>(false);
+
+/**
+ * True for failures that mean BC Registries is unreachable rather than that the
+ * search simply did not match. The autocomplete request has no outage handling
+ * of its own, so the notification's v-if reads its status directly.
+ *
+ * 404/409 and other client errors are excluded on purpose: they mean the
+ * service answered, so showing "BC Registries is down" would be misleading.
+ */
+const isRegistryOutage = (status?: number): boolean =>
+  status === 408 || (status ?? 0) >= 500;
 const showOnError = ref<boolean>(false);
 
 const showFields = computed(() => {
@@ -385,7 +397,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="frame-01">
+  <div class="frame-01" :data-test="sectionKey('client-information-bc-registered')">
     <data-fetcher
       v-model:url="autoCompleteUrl"
       :min-length="3"
@@ -417,7 +429,7 @@ onMounted(() => {
           data-text="Client information"
           v-shadow="2"
           id="bcRegistryDownNotification"
-          v-if="bcRegistryError || (error?.response?.status ?? false)"
+          v-if="bcRegistryError || isRegistryOutage(error?.response?.status)"
           low-contrast="true"
           open="true"
           kind="error"

@@ -43,8 +43,21 @@ parameters:
   - name: ADDRESS_COMPLETE_KEY
     description: Canada Post API key
     required: true
+  - name: KEYCLOAK_CLIENT_ID
+    description: CSS SSO client id
+    required: true
+  - name: KEYCLOAK_ISSUER_URI
+    description: CSS SSO realm issuer URI
+    required: true
   - name: VITE_KEYCLOAK_CLIENT_ID
-    value: ""
+    description: CSS SSO client id exposed to the frontend
+    required: true
+  - name: VITE_KEYCLOAK_URL
+    description: CSS SSO realm issuer URL exposed to the frontend
+    required: true
+  - name: VITE_ZONE
+    description: Deployment zone exposed to the frontend
+    required: true
   - name: IDX_PVC_SIZE
     description: Volume space available for data, e.g. 512Mi, 2Gi.
     displayName: Database Volume Capacity
@@ -56,16 +69,19 @@ parameters:
     required: true
     value: 256Mi
   - name: COGNITO_CLIENT_ID
-    required: true
+    description: Deprecated - kept for backend transition during SSO migration
+    value: ""
   - name: COGNITO_DOMAIN
+    description: Deprecated - kept for backend transition during SSO migration
     value: 'lza-prod-fam-user-pool-domain'
   - name: COGNITO_ENVIRONMENT
-    required: true
+    description: Deprecated - kept for backend transition during SSO migration
+    value: ""
   - name: COGNITO_USER_POOL
-    description: Cognito user pool id
-    required: true
+    description: Deprecated - kept for backend transition during SSO migration
+    value: ""
   - name: COGNITO_REGION
-    description: Cognito region information
+    description: Deprecated - kept for backend transition during SSO migration
     value: 'ca-central-1'
   - name: CHES_MAIL_COPY
     description: Email address to copy all CHES emails to
@@ -110,9 +126,11 @@ objects:
       ches-client-secret: ${CHES_CLIENT_SECRET}
       bcregistry-key: ${BCREGISTRY_KEY}
       bcregistry-account: ${BCREGISTRY_ACCOUNT}
-      address-complete-key: ${ADDRESS_COMPLETE_KEY}      
+      address-complete-key: ${ADDRESS_COMPLETE_KEY}
+      keycloak-client-id: ${KEYCLOAK_CLIENT_ID}
+      keycloak-issuer-uri: ${KEYCLOAK_ISSUER_URI}
       cognito-user-pool: ${COGNITO_USER_POOL}
-      cognito-environment: ${COGNITO_ENVIRONMENT}      
+      cognito-environment: ${COGNITO_ENVIRONMENT}
       ches-mail-copy: ${CHES_MAIL_COPY}
       processor-service-account-secret: ${PROCESSOR_SERVICE_ACCOUNT_SECRET}
       processor-service-account-name: processor-service-account
@@ -157,11 +175,9 @@ objects:
         window.localStorage.setItem('VITE_FRONTEND_URL', 'https://${URL_FRONTEND}');
         window.localStorage.setItem('VITE_NODE_ENV', '${VITE_NODE_ENV}');
         window.localStorage.setItem('VITE_GREEN_DOMAIN', '${GREEN_DOMAIN}');
-        window.localStorage.setItem('VITE_AWS_COGNITO_CLIENT_ID','${COGNITO_CLIENT_ID}');
-        window.localStorage.setItem('VITE_AWS_COGNITO_DOMAIN','${COGNITO_DOMAIN}');
-        window.localStorage.setItem('VITE_AWS_COGNITO_ENVIRONMENT','${COGNITO_ENVIRONMENT}');
-        window.localStorage.setItem('VITE_AWS_COGNITO_POOL_ID','${COGNITO_USER_POOL}');
-        window.localStorage.setItem('VITE_AWS_COGNITO_REGION','${COGNITO_REGION}');
+        window.localStorage.setItem('VITE_ZONE', '${VITE_ZONE}');
+        window.localStorage.setItem('VITE_KEYCLOAK_URL', '${VITE_KEYCLOAK_URL}');
+        window.localStorage.setItem('VITE_KEYCLOAK_CLIENT_ID', '${VITE_KEYCLOAK_CLIENT_ID}');
         window.localStorage.setItem('VITE_LOGOUT_BCSC_URL','${LANDING_URL}');
         window.localStorage.setItem('VITE_LOGOUT_BCEIDBUSINESS_URL','${LANDING_URL}');
         window.localStorage.setItem('VITE_LOGOUT_IDIR_URL','https://${URL_FRONTEND}');

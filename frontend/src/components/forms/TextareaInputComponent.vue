@@ -6,6 +6,7 @@ import "@carbon/web-components/es/components/textarea/index";
 import { useEventBus } from "@vueuse/core";
 // Types
 import { isEmpty, type ValidationMessageType } from "@/dto/CommonTypesDto";
+import { fieldKey } from "@/helpers/testKeys";
 
 //Define the input properties for this component
 const props = withDefaults(
@@ -172,6 +173,7 @@ const ariaInvalidString = computed(() => (error.value ? "true" : "false"));
         :data-focus="id"
         :data-scroll="id"
         :data-id="'input-' + id"
+        :data-test="fieldKey(id)"
         v-shadow="4"
       >
         <slot></slot>

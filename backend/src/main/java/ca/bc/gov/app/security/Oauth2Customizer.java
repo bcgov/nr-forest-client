@@ -1,6 +1,7 @@
 package ca.bc.gov.app.security;
 
 import ca.bc.gov.app.converters.GrantedAuthoritiesConverter;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.config.web.server.ServerHttpSecurity.OAuth2ResourceServerSpec;
@@ -21,20 +22,23 @@ import reactor.core.publisher.Mono;
 @Component
 public class Oauth2Customizer {
 
+  private final String expectedClientId;
+
+  public Oauth2Customizer(
+      @Value("${spring.security.oauth2.resourceserver.jwt.client-id:}") String expectedClientId) {
+    this.expectedClientId = expectedClientId;
+  }
+
   /**
    * This method customizes the OAuth2ResourceServerSpec by setting the JWT authentication
    * converter. The JWT authentication converter is set to the result of the
    * grantedAuthoritiesExtractor method.
    *
-   * @param oAuth2ResourceServerSpec The OAuth2ResourceServerSpec to be customized.
+   * @param resourceServerSpec The OAuth2ResourceServerSpec to be customized.
    */
-  public void customize(OAuth2ResourceServerSpec oAuth2ResourceServerSpec) {
-    oAuth2ResourceServerSpec.jwt(jwt ->
-        jwt
-            .jwtAuthenticationConverter(
-                grantedAuthoritiesExtractor()
-            )
-    );
+  public void customize(OAuth2ResourceServerSpec resourceServerSpec) {
+    resourceServerSpec.jwt(
+        jwt -> jwt.jwtAuthenticationConverter(grantedAuthoritiesExtractor()));
   }
 
   /**
@@ -47,7 +51,8 @@ public class Oauth2Customizer {
    */
   private Converter<Jwt, Mono<AbstractAuthenticationToken>> grantedAuthoritiesExtractor() {
     JwtAuthenticationConverter jwtAuthenticationConverter = new JwtAuthenticationConverter();
-    jwtAuthenticationConverter.setJwtGrantedAuthoritiesConverter(new GrantedAuthoritiesConverter());
+    jwtAuthenticationConverter.setJwtGrantedAuthoritiesConverter(
+        new GrantedAuthoritiesConverter(expectedClientId));
     return new ReactiveJwtAuthenticationConverterAdapter(jwtAuthenticationConverter);
   }
 }
