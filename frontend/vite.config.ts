@@ -127,6 +127,7 @@ export default defineConfig(async ({ command, mode }) => {
           ? [
               "./src/**/*.{vue,js,jsx,ts,tsx}",
               "./cypress/**/*.{vue,js,jsx,ts,tsx}",
+              "./tests/components/**/*.{vue,js,jsx,ts,tsx}",
             ]
           : undefined,
     },
