@@ -126,7 +126,7 @@ export default defineConfig(async ({ command, mode }) => {
         process.env.VITE_MODE === "test"
           ? [
               "./src/**/*.{vue,js,jsx,ts,tsx}",
-              "./cypress/**/*.{vue,js,jsx,ts,tsx}",
+              "./cypress/{e2e,support}/**/*.{vue,js,jsx,ts,tsx}",
               "./tests/components/**/*.{vue,js,jsx,ts,tsx}",
             ]
           : undefined,
