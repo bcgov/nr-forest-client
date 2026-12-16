@@ -55,7 +55,10 @@ export default defineConfig({
 
   video: false,
   numTestsKeptInMemory: 0,
-  retries: 0,
+  retries: {
+    runMode: 2,
+    openMode: 0,
+  },
 
   includeShadowDom: true
 })

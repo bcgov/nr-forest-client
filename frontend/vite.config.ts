@@ -124,7 +124,10 @@ export default defineConfig(async ({ command, mode }) => {
       exclude: ["@carbon/web-components"],
       entries:
         process.env.VITE_MODE === "test"
-          ? ["./src/**/*.{vue,js,jsx,ts,tsx}"]
+          ? [
+              "./src/**/*.{vue,js,jsx,ts,tsx}",
+              "./cypress/**/*.{vue,js,jsx,ts,tsx}",
+            ]
           : undefined,
     },
     build: {
