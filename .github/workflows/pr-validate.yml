@@ -12,14 +12,28 @@ permissions:
   contents: read
 
 jobs:
+  vars:
+    name: Variables
+    runs-on: ubuntu-26.04
+    outputs:
+      url: ${{ steps.calculate.outputs.url }}
+    steps:
+      - name: Calculate the deployment number
+        id: calculate
+        run: echo "url=$((${{ github.event.number }} % 50))" >> $GITHUB_OUTPUT
+
   validate:
     name: Validate PR
+    needs: [vars]
     runs-on: ubuntu-26.04
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: write
     steps:
       - uses: bcgov/actions/pr-validate@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
+        with:
+          markdown: |
+            Any successful deployments (not always required) will be available [here](https://${{ github.event.repository.name }}-${{ needs.vars.outputs.url }}-frontend.apps.silver.devops.gov.bc.ca/)
 
   # ==========================================================================
   # WARNING: This job acts as the required merge gate for this workflow.
