@@ -35,7 +35,7 @@ jobs:
         uses: bcgov/actions-openshift/cert-keeper@3005fc32a76ba3751ea3ab29e3fb731cafbeb40e # v1.0.0
         with:
           hostname: forestclient.nrs.gov.bc.ca
-          route_name: nr-forest-client-prod-frontend
+          route_name: nr-forest-client-prod-frontend-vanity
           target_service: nr-forest-client-prod-frontend
           tls_certificate: ${{ secrets.TLS_CERTIFICATE }}
           tls_private_key: ${{ secrets.TLS_PRIVATE_KEY }}
