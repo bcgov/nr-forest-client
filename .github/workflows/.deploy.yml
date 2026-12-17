@@ -36,6 +36,11 @@ on:
         description: Oracle username
         required: false
         type: string
+      route-host:
+        description: Frontend Route hostname; defaults to url when omitted
+        default: ""
+        required: false
+        type: string
       target:
         description: Deployment target; usually PR number, test or prod
         default: ${{ github.event.number }}
@@ -129,6 +134,7 @@ jobs:
             verification_path: health
           - name: frontend
             parameters: -p URL=${{ inputs.url }}
+              -p ROUTE_HOST=${{ inputs.route-host || inputs.url }}
               -p CONFIG_MAP="${{ inputs.configmap-frontend }}"
               -p COGNITO_DOMAIN="${{ vars.COGNITO_DOMAIN }}"
     steps:
