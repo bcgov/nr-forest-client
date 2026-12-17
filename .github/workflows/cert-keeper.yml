@@ -49,9 +49,9 @@ jobs:
           route_name: nr-forest-client-prod-frontend-vanity
           target_service: nr-forest-client-prod-frontend
           annotations: |
-            haproxy.router.openshift.io/rate-limit-connections: "true"
-            haproxy.router.openshift.io/rate-limit-connections.rate-http: "150"
-            haproxy.router.openshift.io/rate-limit-connections.rate-tcp: "75"
+            haproxy.router.openshift.io/rate-limit-connections=true
+            haproxy.router.openshift.io/rate-limit-connections.rate-http=150
+            haproxy.router.openshift.io/rate-limit-connections.rate-tcp=75
           tls_certificate: ${{ secrets.TLS_CERTIFICATE }}
           tls_private_key: ${{ secrets.TLS_PRIVATE_KEY }}
           tls_ca_certificate: ${{ secrets.TLS_CA_CERTIFICATE }}
