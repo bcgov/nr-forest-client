@@ -47,6 +47,9 @@ parameters:
   - name: URL
     description: Frontend URL
     required: true
+  - name: ROUTE_HOST
+    description: Frontend Route hostname
+    required: true
   - name: CONFIG_MAP
     description: Configuration map for params.js
     required: true
@@ -177,7 +180,7 @@ objects:
         haproxy.router.openshift.io/rate-limit-connections.rate-http: "150"
         haproxy.router.openshift.io/rate-limit-connections.rate-tcp: "75"
     spec:
-      host: ${URL}
+      host: ${ROUTE_HOST}
       port:
         targetPort: 3000-tcp
       to:

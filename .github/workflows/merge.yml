@@ -78,6 +78,7 @@ jobs:
       environment: prod
       target: prod
       url: forestclient.nrs.gov.bc.ca
+      route-host: nr-forest-client-prod-frontend.apps.silver.devops.gov.bc.ca
       deploy-api: ${{ needs.vars.outputs.api-triggered == 'true' }}
       configmap-backend: |-
         features:
