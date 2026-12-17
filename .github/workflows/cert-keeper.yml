@@ -45,9 +45,15 @@ jobs:
           oc_server: ${{ secrets.OC_SERVER }}
           oc_token: ${{ secrets.OC_TOKEN }}
 
+      - name: Checkout CODEOWNERS
+        if: failure() && inputs.dry_run == 'false'
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/CODEOWNERS
+
       - name: Notify on failure
         if: failure() && inputs.dry_run == 'false'
         uses: bcgov/actions/workflow-notifier@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
         with:
           title: "Cert Keeper failed"
-          notify_codeowners: "true"
+          notify_codeowners: "always"
