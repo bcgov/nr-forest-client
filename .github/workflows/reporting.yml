@@ -33,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: ZAP Scan
-        uses: bcgov/actions/scan-url@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
+        uses: bcgov/actions/scan-url@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
         with:
           url: https://forestclient-test.apps.silver.devops.gov.bc.ca
 
@@ -46,7 +46,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: ZAP Scan
-        uses: bcgov/actions/scan-url@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
+        uses: bcgov/actions/scan-url@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
         with:
           url: https://nr-forest-client-test-backend.apps.silver.devops.gov.bc.ca
 

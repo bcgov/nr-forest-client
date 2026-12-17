@@ -17,7 +17,7 @@ jobs:
     steps:
       - id: backend
         name: Backend Coverage
-        uses: bcgov/actions/test-and-analyse@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
+        uses: bcgov/actions/test-and-analyse@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
         with:
           language: java
           java_version: "21"
@@ -42,7 +42,7 @@ jobs:
 
       - id: legacy
         name: Legacy Coverage
-        uses: bcgov/actions/test-and-analyse@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
+        uses: bcgov/actions/test-and-analyse@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
         with:
           language: java
           java_version: "21"
@@ -69,7 +69,7 @@ jobs:
 
       - id: processor
         name: Processor Coverage
-        uses: bcgov/actions/test-and-analyse@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
+        uses: bcgov/actions/test-and-analyse@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
         with:
           language: java
           java_version: "21"
@@ -94,7 +94,7 @@ jobs:
 
       - id: api
         name: API Coverage
-        uses: bcgov/actions/test-and-analyse@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
+        uses: bcgov/actions/test-and-analyse@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
         with:
           language: java
           java_version: "21"
