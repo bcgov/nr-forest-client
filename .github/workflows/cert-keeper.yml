@@ -31,17 +31,6 @@ jobs:
       contents: read
       issues: write
     steps:
-      - name: Require pre-supplied TLS secrets
-        env:
-          TLS_CERTIFICATE: ${{ secrets.TLS_CERTIFICATE }}
-          TLS_PRIVATE_KEY: ${{ secrets.TLS_PRIVATE_KEY }}
-          TLS_CA_CERTIFICATE: ${{ secrets.TLS_CA_CERTIFICATE }}
-        run: |
-          if [ -z "$TLS_CERTIFICATE" ] || [ -z "$TLS_PRIVATE_KEY" ] || [ -z "$TLS_CA_CERTIFICATE" ]; then
-            echo "::error::TLS_CERTIFICATE, TLS_PRIVATE_KEY, and TLS_CA_CERTIFICATE must all be set in prod environment secrets."
-            exit 1
-          fi
-
       - name: Install certificate on vanity Route
         uses: bcgov/actions-openshift/cert-keeper@3005fc32a76ba3751ea3ab29e3fb731cafbeb40e # v1.0.0
         with:
