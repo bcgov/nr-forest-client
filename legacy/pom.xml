@@ -38,7 +38,6 @@
     <timestamp>${maven.build.timestamp}</timestamp>
     <maven.build.timestamp.format>yyyy-MM-dd HH:mm:ss</maven.build.timestamp.format>
     <mapstruct.version>1.6.3</mapstruct.version>
-    <oracle-driver.version>23.26.2.0.0</oracle-driver.version>
   </properties>
 
   <dependencies>

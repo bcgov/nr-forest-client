@@ -1,4 +1,4 @@
-name: Merge
+name: Merge (TEST)
 
 on:
   push:
@@ -28,7 +28,7 @@ jobs:
           fetch-depth: 2
       - name: API Diff Triggers
         id: triggers
-        uses: bcgov/actions/diff-triggers@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
+        uses: bcgov/actions/diff-triggers@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
         with:
           triggers: |
             api/
@@ -68,90 +68,3 @@ jobs:
       pages: write
       security-events: write
     uses: ./.github/workflows/reporting.yml
-
-  deploy-prod:
-    name: Deploy (PROD)
-    needs: [deploy-test, vars]
-    secrets: inherit
-    uses: ./.github/workflows/.deploy.yml
-    with:
-      environment: prod
-      target: prod
-      url: forestclient.nrs.gov.bc.ca
-      deploy-api: ${{ needs.vars.outputs.api-triggered == 'true' }}
-      configmap-backend: |-
-        features:
-          staff:
-            match: false
-        info:
-          app:
-            component: backend
-      configmap-frontend: |-
-        window.localStorage.setItem(\"VITE_FEATURE_FLAGS\",'{}');
-        window.localStorage.setItem(\"VITE_LOGOUT_BCSC_URL\",'https://www2.gov.bc.ca/gov/content/industry/natural-resource-use/client-number');
-        window.localStorage.setItem(\"VITE_LOGOUT_BCEIDBUSINESS_URL\",'https://www2.gov.bc.ca/gov/content/industry/natural-resource-use/client-number');
-        window.localStorage.setItem(\"VITE_LOGOUT_IDIR_URL\",'https://forestclient.nrs.gov.bc.ca/');
-
-  images-prod:
-    name: Promote images to PROD
-    needs: [deploy-prod]
-    permissions:
-      packages: write
-    runs-on: ubuntu-26.04
-    strategy:
-      matrix:
-        component: [backend, frontend, legacy, database, processor]
-    steps:
-      - uses: shrink/actions-docker-registry-tag@e6aaef25c595b6e0edd18bf4c7dbfea3abd43299 # v5
-        with:
-          registry: ghcr.io
-          repository: ${{ github.repository }}/${{ matrix.component }}
-          target: test
-          tags: prod
-
-  images-api-prod:
-    name: Promote API image to PROD
-    if: needs.vars.outputs.api-triggered == 'true'
-    needs: [deploy-prod, vars]
-    permissions:
-      packages: write
-    runs-on: ubuntu-26.04
-    steps:
-      - uses: shrink/actions-docker-registry-tag@e6aaef25c595b6e0edd18bf4c7dbfea3abd43299 # v5
-        with:
-          registry: ghcr.io
-          repository: ${{ github.repository }}/api
-          target: test
-          tags: prod
-
-  release:
-    name: Release
-    needs: [deploy-prod]
-    permissions:
-      contents: write
-    runs-on: ubuntu-26.04
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Conventional Changelog Update
-        uses: TriPSs/conventional-changelog-action@ee43def3241429afddab215ba89090cbf64fb45c # v6
-        id: changelog
-        continue-on-error: true
-        with:
-          github-token: ${{ github.token }}
-          output-file: "CHANGELOG.md"
-          skip-version-file: "true"
-          skip-commit: "true"
-          git-push: "true"
-
-      - name: Create Release
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
-        if: steps.changelog.outputs.tag != ''
-        continue-on-error: true
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          token: ${{ github.token }}
-          tag_name: ${{ steps.changelog.outputs.tag }}
-          name: ${{ steps.changelog.outputs.tag }}
-          body: ${{ steps.changelog.outputs.clean_changelog }}
