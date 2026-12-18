@@ -77,7 +77,7 @@ jobs:
   # ==========================================================================
   results:
     name: Analysis Results
-    needs: [tests-java, tests-frontend] # Restore trivy when/if fixed
+    needs: [tests-java, tests-frontend, trivy]
     if: always()
     permissions:
       contents: read
