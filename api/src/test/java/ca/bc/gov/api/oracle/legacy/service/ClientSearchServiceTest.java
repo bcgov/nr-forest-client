@@ -23,6 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
 import org.springframework.data.relational.core.query.Criteria;
 import org.springframework.data.relational.core.query.Query;
+import org.springframework.r2dbc.core.DatabaseClient;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
@@ -37,11 +38,14 @@ class ClientSearchServiceTest {
   @Mock
   private ForestClientRepository forestClientRepository;
 
+  @Mock
+  private DatabaseClient databaseClient;
+
   private ClientSearchService service;
 
   @BeforeEach
   void setUp() {
-    service = new ClientSearchService(template, forestClientRepository);
+    service = new ClientSearchService(template, forestClientRepository, databaseClient);
   }
 
   @Test

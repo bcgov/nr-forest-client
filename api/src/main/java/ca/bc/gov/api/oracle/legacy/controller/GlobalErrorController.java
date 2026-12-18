@@ -61,12 +61,6 @@ public class GlobalErrorController extends AbstractErrorWebExceptionHandler {
     String errorMessage = exception.getMessage();
     HttpStatusCode errorStatus = HttpStatus.INTERNAL_SERVER_ERROR;
 
-    log.error(
-        "An error was generated during request for {} {}",
-        request.method(),
-        request.requestPath(),
-        exception);
-
     if (exception instanceof ResponseStatusException responseStatusException) {
       errorMessage = responseStatusException.getReason();
       errorStatus = responseStatusException.getStatusCode();
@@ -75,10 +69,19 @@ public class GlobalErrorController extends AbstractErrorWebExceptionHandler {
     errorMessage =
         BooleanUtils.toString(StringUtils.isBlank(errorMessage), StringUtils.EMPTY, errorMessage);
 
-    log.error("{} - {}", errorStatus, errorMessage);
-
     return ServerResponse.status(errorStatus)
         .contentType(MediaType.APPLICATION_JSON)
         .body(BodyInserters.fromValue(errorMessage));
+  }
+
+  @Override
+  protected void logError(ServerRequest request, ServerResponse response, Throwable throwable) {
+    log.error(
+        "Error handling request {} {} status={} exception={}",
+        request.method(),
+        request.requestPath(),
+        response.statusCode(),
+        throwable.getClass().getName(),
+        throwable);
   }
 }
