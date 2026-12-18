@@ -2,9 +2,9 @@
 
 This document freezes the public contract and Oracle SQL shape for the read-only
 endpoint `GET /api/clients/search/autocomplete` in the Forest Client public API.
-It is a specification only; it does not change application behaviour.
+It describes the implemented endpoint.
 
-Related implementation scope: GitHub issue 2716 (parent epic 2715).
+Contract: GitHub issue 2716. Implementation: GitHub issue 2717. Parent epic: 2715.
 
 ## Endpoint
 
@@ -17,11 +17,12 @@ Related implementation scope: GitHub issue 2716 (parent epic 2715).
 
 | Name | Type | Required | Default | Rules |
 | --- | --- | --- | --- | --- |
-| `value` | string | yes | none | Trimmed before validation and matching. Blank after trim returns `400 Bad Request`. `%` and `_` are literal characters (not SQL LIKE wildcards). |
+| `value` | string | yes | none | Trimmed before validation and matching. Blank after trim returns `400 Bad Request`. Limited to 100 Unicode code points and 10 words after trimming and whitespace splitting; over either limit returns `400 Bad Request`. `%`, `_`, and `\` are literal characters (not LIKE wildcards or escape characters). Only ASCII whitespace separates words (space, tab, carriage return, line feed, form feed, vertical tab). A non-breaking space is part of a word. |
 | `page` | integer | no | `0` | Zero-based. Negative value returns `400 Bad Request`. An out-of-range page returns `200 OK` with an empty array and the true total count. |
 | `size` | integer | no | `10` | Must be `1..100` inclusive. Any value outside `1..100` returns `400 Bad Request`. |
 
-Validation: missing/blank `value` (after trim), negative `page`, `size` outside
+Validation: a missing `value` parameter, a blank `value` (after trim), an
+over-length or over-word-count `value`, negative `page`, `size` outside
 `1..100`, or non-integer format returns `400 Bad Request`.
 
 ## Response
@@ -46,7 +47,8 @@ Validation: missing/blank `value` (after trim), negative `page`, `size` outside
 | `clientTypeCode` | string | Client type (`A`, `B`, `C`, `F`, `G`, `I`, `L`, `P`, `R`, `S`, `T`, `U`). |
 | `acronym` | string | Client acronym; omitted when null. |
 
-The internal match score is computed for ordering only and is not returned.
+The internal match score and prefix tier are computed for ordering only and are
+not returned.
 
 ### Edge cases
 
@@ -54,9 +56,12 @@ The internal match score is computed for ordering only and is not returned.
 | --- | --- | --- | --- |
 | No matches | `200 OK` | `[]` | `0` |
 | Out-of-range `page` | `200 OK` | `[]` | True total for the predicate |
-| Blank `value` | `400 Bad Request` | Error response | not required |
-| Negative `page` | `400 Bad Request` | Error response | not required |
-| `size` outside `1..100` | `400 Bad Request` | Error response | not required |
+| Missing `value` parameter | `400 Bad Request` | Reason message. The body never includes the submitted value. | not required |
+| Blank `value` | `400 Bad Request` | Reason message. The body never includes the submitted value. | not required |
+| `value` longer than 100 characters | `400 Bad Request` | Reason message. The body never includes the submitted value. | not required |
+| `value` with more than 10 words | `400 Bad Request` | Reason message. The body never includes the submitted value. | not required |
+| Negative `page` | `400 Bad Request` | Reason message. The body never includes the submitted value. | not required |
+| `size` outside `1..100` | `400 Bad Request` | Reason message. The body never includes the submitted value. | not required |
 
 `X-Total-Count` uses a count-first pattern: the total comes from the count query
 before the body is streamed, so the header is present for empty and non-empty results.
@@ -75,8 +80,8 @@ statuses are returned (no status filter).
 
 The trimmed `value` is split by whitespace. Every typed word must match at least
 one searchable field by prefix (field starts with word) or contains (field contains
-word). A row is returned only when every word qualifies. Prefix matches rank ahead
-of contains matches.
+word). A row is returned only when every word qualifies. The prefix tier decides
+prefix-first ordering and the weights decide order within a tier.
 
 ### Fuzzy scoring (two or more words only)
 
@@ -118,7 +123,9 @@ expression.
 Composed name: `LEGAL_FIRST_NAME`, `LEGAL_MIDDLE_NAME`, `CLIENT_NAME` joined by
 single spaces, with NULL parts skipped and repeated spaces collapsed (for example
 with `REGEXP_REPLACE`). The composed-name comparison is case-insensitive and uses
-the same LIKE escaping as other contains checks.
+the same LIKE escaping as other contains checks. The composed-name phrase is the
+trimmed value with whitespace runs collapsed to one space, upper-cased, and
+LIKE-escaped.
 
 Aggregation (as implemented by the SQL): for each word, the direct contribution is
 the sum of every matching direct condition. The row score is the sum over words,
@@ -137,10 +144,13 @@ Additive-scoring guarantees:
 
 Results are ordered by:
 
-1. internal score descending;
-2. `CLIENT_NAME` ascending;
-3. `LEGAL_FIRST_NAME` ascending;
-4. `CLIENT_NUMBER` ascending.
+1. `prefix_tier` descending (tier 1 before tier 0). Tier 1 means every typed word
+   matches by prefix in at least one of the five searchable fields; tier 0 is
+   everything else. The tier is applied before the score.
+2. internal score descending;
+3. `CLIENT_NAME` ascending;
+4. `LEGAL_FIRST_NAME` ascending;
+5. `CLIENT_NUMBER` ascending.
 
 ## SQL shape
 
@@ -151,8 +161,9 @@ input is concatenated into SQL text.
 
 For N words, bind a unique parameter set per word (`:w1_prefix`, `:w1_contains`,
 `:w1_upper`, ..., `:wN_*`) and repeat the fixed predicate fragment per word.
-For two+ word queries also bind `:phrase_contains` (escaped upper-case whole
-trimmed value wrapped with `%` on both sides).
+For every data query also bind `:phrase_contains` (escaped upper-case whole
+trimmed value wrapped with `%` on both sides). It only affects the result when
+`:word_count >= 2`.
 
 ### Predicate fragment (per word)
 
@@ -181,13 +192,13 @@ trimmed value wrapped with `%` on both sides).
 Bind values per word: `:w1_prefix` = escaped upper-case word + `%`;
 `:w1_contains` = `%` + escaped upper-case word + `%`; `:w1_upper` = upper-case word.
 `:word_count` = total word count. `:phrase_contains` = `%` + escaped upper-case
-whole trimmed value + `%` (used only for the two+ word composed-name bonus).
+whole trimmed value (whitespace runs collapsed to one space) + `%`.
 The application escapes `%`, `_`, and `\` before adding LIKE wildcards.
 
 ### Count query
 
 ```sql
-SELECT COUNT(*) AS total_count
+SELECT COUNT(*) AS TOTAL_COUNT
 FROM THE.FOREST_CLIENT
 WHERE ( /* per-word predicate for :w1 */ )
   AND ( /* per-word predicate for :w2 */ )
@@ -265,13 +276,29 @@ FROM (
           ELSE 0
         END
       )
-    ) AS match_score
+    ) AS match_score,
+    CASE
+      WHEN (
+        UPPER(c.CLIENT_NUMBER) LIKE :w1_prefix ESCAPE '\'
+        OR UPPER(c.CLIENT_ACRONYM) LIKE :w1_prefix ESCAPE '\'
+        OR UPPER(c.CLIENT_NAME) LIKE :w1_prefix ESCAPE '\'
+        OR UPPER(c.LEGAL_FIRST_NAME) LIKE :w1_prefix ESCAPE '\'
+        OR UPPER(c.LEGAL_MIDDLE_NAME) LIKE :w1_prefix ESCAPE '\'
+      )
+      AND (
+        /* same prefix-only term for :w2 */
+      )
+      /* AND same prefix-only term for each additional word */
+      THEN 1
+      ELSE 0
+    END AS prefix_tier
   FROM THE.FOREST_CLIENT c
   WHERE ( /* per-word predicate for :w1 */ )
     AND ( /* per-word predicate for :w2 */ )
     -- Repeat AND (per-word predicate) for each additional word.
 )
 ORDER BY
+  prefix_tier DESC,
   match_score DESC,
   CLIENT_NAME ASC,
   LEGAL_FIRST_NAME ASC,
@@ -281,8 +308,10 @@ OFFSET :offset ROWS FETCH NEXT :size ROWS ONLY;
 
 Notes:
 
-- `match_score` is not in the outer projection (internal only).
+- `match_score` and `prefix_tier` are not in the outer projection (internal only).
 - Count and data queries use the same per-word predicate.
+- The data query binds `:phrase_contains` for every request; it only affects the
+  result when `:word_count >= 2`.
 - Pagination uses Oracle `OFFSET :offset ROWS FETCH NEXT :size ROWS ONLY`.
 - `:offset` is computed by the application as `page * size` after validation.
 
@@ -293,8 +322,14 @@ Notes:
   API Testcontainers setup).
 - `UTL_MATCH.JARO_WINKLER_SIMILARITY` is documented in the Oracle Database 19c
   PL/SQL packages reference and is present in the 23.3 test image.
-- The API's existing search queries already call this function. Production runs the
-  same Oracle version as the legacy service.
+- The API's existing search queries already call this function. Production runs
+  Oracle Database 19c. The generated statements were checked read-only on a 19c
+  test database on 2026-12-18.
+
+## Logging
+
+The search value is never logged. Error responses log the HTTP method, path,
+status, and exception class. The query string is not logged.
 
 ## Compatibility
 
