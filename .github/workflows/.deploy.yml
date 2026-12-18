@@ -41,6 +41,11 @@ on:
         default: ""
         required: false
         type: string
+      tag:
+        description: Container tag; defaults to PR number from bcgov/action-get-pr
+        default: ""
+        required: false
+        type: string
       target:
         description: Deployment target; usually PR number, test or prod
         default: ${{ github.event.number }}
@@ -59,11 +64,12 @@ jobs:
     name: Variables
     runs-on: ubuntu-26.04
     outputs:
-      tag: ${{ steps.pr.outputs.pr }}
+      tag: ${{ inputs.tag || steps.pr.outputs.pr }}
     steps:
-      # Get PR number for squash merges to main
+      # Get PR number for squash merges to main when no tag input is provided
       - name: PR Number
         id: pr
+        if: inputs.tag == ''
         uses: bcgov/action-get-pr@28b0adf8e4d40720d41f9c87356ce24b0a4bd6af # v0.3.1
 
   init:
