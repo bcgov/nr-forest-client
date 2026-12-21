@@ -5,9 +5,14 @@ import static org.springframework.data.relational.core.query.Criteria.where;
 import ca.bc.gov.api.oracle.legacy.dto.ClientPublicViewDto;
 import ca.bc.gov.api.oracle.legacy.dto.SearchNumberScoreProjection;
 import ca.bc.gov.api.oracle.legacy.entity.ForestClientEntity;
+import ca.bc.gov.api.oracle.legacy.exception.InvalidSearchParameterException;
+import ca.bc.gov.api.oracle.legacy.repository.ClientAutocompleteSql;
 import ca.bc.gov.api.oracle.legacy.repository.ForestClientRepository;
 import ca.bc.gov.api.oracle.legacy.util.ClientMapper;
+import io.r2dbc.spi.Row;
+import io.r2dbc.spi.RowMetadata;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -17,6 +22,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
 import org.springframework.data.relational.core.query.Criteria;
 import org.springframework.data.relational.core.query.Query;
+import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import reactor.core.publisher.Flux;
@@ -30,6 +36,7 @@ public class ClientSearchService {
 
   private final R2dbcEntityTemplate template;
   private final ForestClientRepository forestClientRepository;
+  private final DatabaseClient databaseClient;
 
   /**
    * Creates search criteria based on a list of client ids.
@@ -161,5 +168,82 @@ public class ClientSearchService {
     } catch (NumberFormatException nfe) {
       return clientNumber;
     }
+  }
+
+  /**
+   * Counts clients matching the autocomplete search words.
+   *
+   * @param words the normalized search words
+   * @return the total number of matching clients
+   */
+  public Mono<Long> countAutocomplete(List<String> words) {
+    List<String> tokens = words == null ? List.of() : words.stream()
+        .filter(word -> !word.isBlank())
+        .toList();
+    if (tokens.isEmpty()) {
+      return Mono.just(0L);
+    }
+    DatabaseClient.GenericExecuteSpec spec =
+        databaseClient.sql(ClientAutocompleteSql.countSql(tokens.size()));
+    spec = bindWordParams(spec, tokens);
+    return spec
+        .map((row, metadata) -> {
+          Object value = row.get("TOTAL_COUNT");
+          if (!(value instanceof Number number)) {
+            throw new IllegalStateException("Count query returned an invalid total");
+          }
+          return number.longValue();
+        })
+        .one()
+        .switchIfEmpty(Mono.error(new IllegalStateException("Count query returned no row")));
+  }
+
+  /**
+   * Searches clients for autocomplete using relevance ranking and pagination.
+   *
+   * @param words the normalized search words
+   * @param page the zero-based page number
+   * @param size the maximum number of results per page
+   * @return a stream of matching public client views
+   */
+  public Flux<ClientPublicViewDto> searchAutocomplete(List<String> words, int page, int size) {
+    if (page < 0) {
+      throw new InvalidSearchParameterException("Page must be zero or greater");
+    }
+    if (size < 1 || size > 100) {
+      throw new InvalidSearchParameterException("Size must be between 1 and 100");
+    }
+    List<String> tokens = words == null ? List.of() : words.stream()
+        .filter(word -> !word.isBlank())
+        .toList();
+    if (tokens.isEmpty()) {
+      return Flux.empty();
+    }
+    DatabaseClient.GenericExecuteSpec spec =
+        databaseClient.sql(ClientAutocompleteSql.dataSql(tokens.size()));
+    spec = bindWordParams(spec, tokens);
+    spec = spec.bind("phrase_contains", ClientAutocompleteSql.phrase(tokens));
+    spec = spec.bind("offset", (long) page * size).bind("size", size);
+    return spec.map(this::mapAutocompleteRow).all();
+  }
+
+  private DatabaseClient.GenericExecuteSpec bindWordParams(
+      DatabaseClient.GenericExecuteSpec spec, List<String> words) {
+    for (Map.Entry<String, Object> entry : ClientAutocompleteSql.wordBindings(words).entrySet()) {
+      spec = spec.bind(entry.getKey(), entry.getValue());
+    }
+    return spec;
+  }
+
+  private ClientPublicViewDto mapAutocompleteRow(Row row, RowMetadata metadata) {
+    return ClientPublicViewDto.builder()
+        .clientNumber(row.get("CLIENT_NUMBER", String.class))
+        .clientName(row.get("CLIENT_NAME", String.class))
+        .legalFirstName(row.get("LEGAL_FIRST_NAME", String.class))
+        .legalMiddleName(row.get("LEGAL_MIDDLE_NAME", String.class))
+        .clientStatusCode(row.get("CLIENT_STATUS_CODE", String.class))
+        .clientTypeCode(row.get("CLIENT_TYPE_CODE", String.class))
+        .acronym(row.get("CLIENT_ACRONYM", String.class))
+        .build();
   }
 }

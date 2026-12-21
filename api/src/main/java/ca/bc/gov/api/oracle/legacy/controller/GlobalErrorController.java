@@ -32,6 +32,8 @@ import reactor.core.publisher.Mono;
 @Order(-2)
 public class GlobalErrorController extends AbstractErrorWebExceptionHandler {
 
+  private static final String AUTOCOMPLETE_PATH = "/api/clients/search/autocomplete";
+
   /**
    * Creates the global error controller.
    *
@@ -61,12 +63,6 @@ public class GlobalErrorController extends AbstractErrorWebExceptionHandler {
     String errorMessage = exception.getMessage();
     HttpStatusCode errorStatus = HttpStatus.INTERNAL_SERVER_ERROR;
 
-    log.error(
-        "An error was generated during request for {} {}",
-        request.method(),
-        request.requestPath(),
-        exception);
-
     if (exception instanceof ResponseStatusException responseStatusException) {
       errorMessage = responseStatusException.getReason();
       errorStatus = responseStatusException.getStatusCode();
@@ -75,10 +71,32 @@ public class GlobalErrorController extends AbstractErrorWebExceptionHandler {
     errorMessage =
         BooleanUtils.toString(StringUtils.isBlank(errorMessage), StringUtils.EMPTY, errorMessage);
 
-    log.error("{} - {}", errorStatus, errorMessage);
-
     return ServerResponse.status(errorStatus)
         .contentType(MediaType.APPLICATION_JSON)
         .body(BodyInserters.fromValue(errorMessage));
+  }
+
+  @Override
+  protected void logError(ServerRequest request, ServerResponse response, Throwable throwable) {
+    boolean autocomplete = request.requestPath().pathWithinApplication().value()
+        .endsWith(AUTOCOMPLETE_PATH);
+    if (autocomplete) {
+      // Never attach the throwable here: WebFlux can suppress a checkpoint
+      // carrying the full request URI, including the ?value= search term.
+      log.error(
+          "Error handling request {} {} status={} exception={}",
+          request.method(),
+          request.requestPath(),
+          response.statusCode(),
+          throwable.getClass().getName());
+      return;
+    }
+    log.error(
+        "Error handling request {} {} status={} exception={}",
+        request.method(),
+        request.requestPath(),
+        response.statusCode(),
+        throwable.getClass().getName(),
+        throwable);
   }
 }
