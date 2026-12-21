@@ -17,6 +17,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -149,6 +151,73 @@ class ClientSearchAutocompleteControllerTest {
     List<List<String>> captured = runAndCaptureWords("  a   b  ", "a b");
 
     assertThat(captured.get(0)).isEqualTo(captured.get(1));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {",", ".", ";", ":", "!", "?", "\"", "\u201C", "\u201D"})
+  @DisplayName("Splits words on every separator mark")
+  void shouldSplitOnEachSeparatorMark(String mark) {
+    List<List<String>> captured = runAndCaptureWords("ab" + mark + "cd");
+
+    assertThat(captured.get(0)).containsExactly("ab", "cd");
+  }
+
+  @Test
+  @DisplayName("Splits repeated separator marks into two words")
+  void shouldSplitRepeatedSeparatorMarks() {
+    List<List<String>> captured = runAndCaptureWords("Smith,,John");
+
+    assertThat(captured.get(0)).containsExactly("Smith", "John");
+  }
+
+  @Test
+  @DisplayName("Yields no words and an empty page for a separators-only value")
+  void shouldYieldNoWordsForSeparatorsOnlyValue() {
+    List<List<String>> captured = runAndCaptureWords("., !");
+
+    assertThat(captured.get(0)).isEmpty();
+
+    MockServerHttpResponse response = new MockServerHttpResponse();
+    when(clientSearchService.countAutocomplete(anyList())).thenReturn(Mono.just(0L));
+
+    StepVerifier.create(controller.autocompleteClients("., !", 0, 10, response))
+        .verifyComplete();
+
+    assertThat(response.getHeaders().getFirst("X-Total-Count")).isEqualTo("0");
+    verify(clientSearchService, never()).searchAutocomplete(anyList(), anyInt(), anyInt());
+  }
+
+  @Test
+  @DisplayName("Keeps apostrophes, hyphens, and slashes inside one word")
+  void shouldKeepApostropheAndHyphenInsideWord() {
+    List<List<String>> captured = runAndCaptureWords("O'BRIEN", "O\u2019BRIEN", "SMITH-JOHN", "AB/CD");
+
+    assertThat(captured.get(0)).containsExactly("O'BRIEN");
+    assertThat(captured.get(1)).containsExactly("O\u2019BRIEN");
+    assertThat(captured.get(2)).containsExactly("SMITH-JOHN");
+    assertThat(captured.get(3)).containsExactly("AB/CD");
+  }
+
+  @Test
+  @DisplayName("Counts ten separator-separated words and rejects eleven")
+  void shouldCountWordsSeparatedByMarks() {
+    List<List<String>> captured = runAndCaptureWords("a,b.c;d:e!f?g\"h\u201Ci\u201Dj");
+
+    assertThat(captured.get(0)).hasSize(10);
+
+    assertRejected("a,b.c;d:e!f?g\"h\u201Ci\u201Dj,k", 0, 10,
+        "Search value must have 10 words or fewer");
+  }
+
+  @Test
+  @DisplayName("Counts separator marks toward the code-point limit on the trimmed value")
+  void shouldCountSeparatorMarksTowardCodePointLimit() {
+    List<List<String>> captured = runAndCaptureWords(" " + "a".repeat(95) + ",,,,,");
+
+    assertThat(captured.get(0)).containsExactly("a".repeat(95));
+
+    assertRejected("a".repeat(95) + ",,,,,,", 0, 10,
+        "Search value must be 100 characters or fewer");
   }
 
   @Test

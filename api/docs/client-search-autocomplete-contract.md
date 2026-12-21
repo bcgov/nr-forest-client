@@ -17,7 +17,7 @@ Contract: GitHub issue 2716. Implementation: GitHub issue 2717. Parent epic: 271
 
 | Name | Type | Required | Default | Rules |
 | --- | --- | --- | --- | --- |
-| `value` | string | yes | none | Trimmed before validation and matching. Blank after trim returns `400 Bad Request`. Limited to 100 Unicode code points and 10 words after trimming and whitespace splitting; over either limit returns `400 Bad Request`. `%`, `_`, and `\` are literal characters (not LIKE wildcards or escape characters). Only ASCII whitespace separates words (space, tab, carriage return, line feed, form feed, vertical tab). A non-breaking space is part of a word. |
+| `value` | string | yes | none | Trimmed before validation and matching. Blank after trim returns `400 Bad Request`. Limited to 100 Unicode code points and 10 words after trimming and tokenization; over either limit returns `400 Bad Request`. `%`, `_`, and `\` are literal characters (not LIKE wildcards or escape characters). ASCII whitespace (space, tab, carriage return, line feed, form feed, vertical tab) and the punctuation separator marks — comma, period, semicolon, colon, exclamation mark, question mark, straight double quote, and curly double quotes U+201C/U+201D — separate words; the limits count on the trimmed value. Apostrophe, right single quotation mark (U+2019), hyphen, underscore, backslash, percent, and slash stay part of a word. A non-breaking space is part of a word. |
 | `page` | integer | no | `0` | Zero-based. Negative value returns `400 Bad Request`. An out-of-range page returns `200 OK` with an empty array and the true total count. |
 | `size` | integer | no | `10` | Must be `1..100` inclusive. Any value outside `1..100` returns `400 Bad Request`. |
 
@@ -78,10 +78,22 @@ statuses are returned (no status filter).
 
 ### Per-word rule
 
-The trimmed `value` is split by whitespace. Every typed word must match at least
-one searchable field by prefix (field starts with word) or contains (field contains
-word). A row is returned only when every word qualifies. The prefix tier decides
-prefix-first ordering and the weights decide order within a tier.
+The trimmed `value` is split by ASCII whitespace and by the separator marks:
+comma, period, semicolon, colon, exclamation mark, question mark, straight double
+quote, and the curly double quotes U+201C and U+201D. Each mark is replaced by a
+space before the whitespace split, so tokens never contain a separator; a value
+made only of separators and whitespace yields no words and an empty result. The
+apostrophe and the right single quotation mark (U+2019) are not separators, so
+`O'BRIEN` keeps its apostrophe, and the hyphen stays inside hyphenated names.
+Every typed word must match at least one searchable field by prefix (field starts
+with word) or contains (field contains word). A row is returned only when every
+word qualifies. The prefix tier decides prefix-first ordering and the weights
+decide order within a tier.
+
+For example, `Smith, John` is matched per word: `SMITH` on the client name and
+`JOHN` on the first name. The composed-name bonus still requires the typed phrase
+to appear in the composed name in first-middle-surname order, so `Smith, John`
+matches a client stored as `JOHN SMITH` per word without earning the bonus.
 
 ### Fuzzy scoring (two or more words only)
 
@@ -103,13 +115,15 @@ one allowed rule.
 ### Frozen v1 score expression
 
 The score is internal and not returned. The table below is the frozen v1
-expression.
+expression, revised after FTA feedback (issue 2726): the client-name prefix
+weight was raised above the client-acronym prefix weight so a client whose name
+starts with the typed word outranks one whose acronym merely starts with it.
 
 | Condition | Value |
 | --- | --- |
 | Prefix on `CLIENT_NUMBER` | 1000 |
-| Prefix on `CLIENT_ACRONYM` | 900 |
-| Prefix on `CLIENT_NAME` | 800 |
+| Prefix on `CLIENT_ACRONYM` | 800 |
+| Prefix on `CLIENT_NAME` | 900 |
 | Prefix on `LEGAL_FIRST_NAME` | 700 |
 | Prefix on `LEGAL_MIDDLE_NAME` | 600 |
 | Contains on `CLIENT_NUMBER` | 500 |
@@ -123,9 +137,8 @@ expression.
 Composed name: `LEGAL_FIRST_NAME`, `LEGAL_MIDDLE_NAME`, `CLIENT_NAME` joined by
 single spaces, with NULL parts skipped and repeated spaces collapsed (for example
 with `REGEXP_REPLACE`). The composed-name comparison is case-insensitive and uses
-the same LIKE escaping as other contains checks. The composed-name phrase is the
-trimmed value with whitespace runs collapsed to one space, upper-cased, and
-LIKE-escaped.
+the same LIKE escaping as other contains checks. The composed-name phrase is built
+from the separator-split words joined by one space, upper-cased, and LIKE-escaped.
 
 Aggregation (as implemented by the SQL): for each word, the direct contribution is
 the sum of every matching direct condition. The row score is the sum over words,
@@ -192,7 +205,7 @@ trimmed value wrapped with `%` on both sides). It only affects the result when
 Bind values per word: `:w1_prefix` = escaped upper-case word + `%`;
 `:w1_contains` = `%` + escaped upper-case word + `%`; `:w1_upper` = upper-case word.
 `:word_count` = total word count. `:phrase_contains` = `%` + escaped upper-case
-whole trimmed value (whitespace runs collapsed to one space) + `%`.
+separator-split words joined by one space + `%`.
 The application escapes `%`, `_`, and `\` before adding LIKE wildcards.
 
 ### Count query
@@ -229,8 +242,8 @@ FROM (
     (
       (
         CASE WHEN UPPER(c.CLIENT_NUMBER) LIKE :w1_prefix ESCAPE '\' THEN 1000 ELSE 0 END
-        + CASE WHEN UPPER(c.CLIENT_ACRONYM) LIKE :w1_prefix ESCAPE '\' THEN 900 ELSE 0 END
-        + CASE WHEN UPPER(c.CLIENT_NAME) LIKE :w1_prefix ESCAPE '\' THEN 800 ELSE 0 END
+        + CASE WHEN UPPER(c.CLIENT_ACRONYM) LIKE :w1_prefix ESCAPE '\' THEN 800 ELSE 0 END
+        + CASE WHEN UPPER(c.CLIENT_NAME) LIKE :w1_prefix ESCAPE '\' THEN 900 ELSE 0 END
         + CASE WHEN UPPER(c.LEGAL_FIRST_NAME) LIKE :w1_prefix ESCAPE '\' THEN 700 ELSE 0 END
         + CASE WHEN UPPER(c.LEGAL_MIDDLE_NAME) LIKE :w1_prefix ESCAPE '\' THEN 600 ELSE 0 END
         + CASE WHEN UPPER(c.CLIENT_NUMBER) LIKE :w1_contains ESCAPE '\' THEN 500 ELSE 0 END
