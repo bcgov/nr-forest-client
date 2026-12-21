@@ -6,6 +6,7 @@ import ca.bc.gov.api.oracle.legacy.AbstractTestContainerIntegrationTest;
 import ca.bc.gov.api.oracle.legacy.dto.ClientPublicViewDto;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -76,6 +77,8 @@ class ClientSearchAutocompleteControllerIntegrationTest
         Arguments.of("Search value must not be blank", "\t", null, null),
         Arguments.of("Search value must be 100 characters or fewer", "a".repeat(101),
             null, null),
+        Arguments.of("Search value must be 100 characters or fewer",
+            " " + "a".repeat(101) + " ", null, null),
         Arguments.of("Search value must have 10 words or fewer",
             "a b c d e f g h i j k", null, null),
         Arguments.of("Page must be zero or greater", "john", -1, null),
@@ -146,7 +149,7 @@ class ClientSearchAutocompleteControllerIntegrationTest
         .expectBody(String.class).returnResult().getResponseBody())
         .isEqualTo("[]");
 
-    assertThat(autocomplete(" " + "a".repeat(95) + " ", 0, 10).expectStatus().isOk())
+    assertThat(autocomplete(" " + "a".repeat(100) + " ", 0, 10).expectStatus().isOk())
         .isNotNull();
   }
 
@@ -346,7 +349,7 @@ class ClientSearchAutocompleteControllerIntegrationTest
             + ".headers['X-Total-Count']").exists();
   }
 
-  private List<String> captureLogs(Runnable request) {
+  private List<ILoggingEvent> captureLogEvents(Runnable request) {
     Logger packageLogger =
         (Logger) LoggerFactory.getLogger("ca.bc.gov.api.oracle.legacy");
     ListAppender<ILoggingEvent> appender = new ListAppender<>();
@@ -358,35 +361,40 @@ class ClientSearchAutocompleteControllerIntegrationTest
       packageLogger.detachAppender(appender);
       appender.stop();
     }
-    return appender.list.stream()
-        .map(event -> {
-          String message = event.getFormattedMessage();
-          if (event.getThrowableProxy() != null
-              && event.getThrowableProxy().getMessage() != null) {
-            return message + " " + event.getThrowableProxy().getMessage();
-          }
-          return message;
-        })
-        .toList();
+    List<ILoggingEvent> events = List.copyOf(appender.list);
+    // Regression guard for metadata-only error logging: an ERROR event from
+    // this endpoint must never carry a throwable.
+    assertThat(events)
+        .filteredOn(event -> Level.ERROR.equals(event.getLevel()))
+        .allSatisfy(event -> assertThat(event.getThrowableProxy()).isNull());
+    return events;
+  }
+
+  private List<String> formattedMessages(List<ILoggingEvent> events) {
+    return events.stream().map(ILoggingEvent::getFormattedMessage).toList();
   }
 
   @Test
-  @DisplayName("Never logs the search value for a successful request")
-  void shouldNotLogSearchValueOnSuccess() {
-    List<String> messages = captureLogs(
-        () -> autocomplete("CANARYPGZZ1", 0, 10).expectStatus().isOk());
+  @DisplayName("Never logs the search value for a successful request with results")
+  void shouldNotLogSearchValueOnSuccessWithResults() {
+    // JAMES matches fixture 00000271 and V2 base-data rows, so the assertion
+    // pins a non-empty response rather than an exact result set.
+    List<ILoggingEvent> events = captureLogEvents(() ->
+        assertThat(autocompleteNumbers("JAMES", 0, 10)).isNotEmpty());
 
-    assertThat(messages).noneMatch(message -> message.contains("CANARYPGZZ1"));
+    List<String> messages = formattedMessages(events);
+    assertThat(messages).noneMatch(message -> message.contains("JAMES"));
     assertThat(messages).noneMatch(message -> message.contains("?value="));
   }
 
   @Test
   @DisplayName("Logs method, path, status, and exception class without the value")
   void shouldLogRequestMetadataWithoutValue() {
-    List<String> messages = captureLogs(
+    List<ILoggingEvent> events = captureLogEvents(
         () -> autocomplete("CANARYPGZZ2" + "x".repeat(100), 0, 10)
             .expectStatus().isBadRequest());
 
+    List<String> messages = formattedMessages(events);
     assertThat(messages).anyMatch(message ->
         message.contains("GET")
             && message.contains(PATH)

@@ -117,9 +117,14 @@ class ClientSearchAutocompleteControllerTest {
   @Test
   @DisplayName("Checks the length limit after trimming")
   void shouldTrimValueBeforeLimits() {
-    List<List<String>> captured = runAndCaptureWords(" " + "a".repeat(95) + " ");
+    // 102 code points before trimming: accepted only when the length limit is
+    // checked after trimming, while 103 before trimming stays rejected.
+    List<List<String>> captured = runAndCaptureWords(" " + "a".repeat(100) + " ");
 
-    assertThat(captured.get(0)).containsExactly("a".repeat(95));
+    assertThat(captured.get(0)).containsExactly("a".repeat(100));
+
+    assertRejected(" " + "a".repeat(101) + " ", 0, 10,
+        "Search value must be 100 characters or fewer");
   }
 
   @Test
