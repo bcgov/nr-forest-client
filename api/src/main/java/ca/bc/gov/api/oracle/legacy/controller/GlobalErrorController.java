@@ -81,7 +81,6 @@ public class GlobalErrorController extends AbstractErrorWebExceptionHandler {
         request.method(),
         request.requestPath(),
         response.statusCode(),
-        throwable.getClass().getName(),
-        throwable);
+        throwable.getClass().getName());
   }
 }
