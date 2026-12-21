@@ -175,14 +175,21 @@ public class ClientSearchController {
   @GetMapping("/autocomplete")
   @Operation(
       summary = "Search for clients by autocomplete value",
-      description = "Search for clients using a typed autocomplete value. "
-          + "Each word must match a searchable client field by prefix or contains. "
-          + "Two-or-more-word queries also allow fuzzy matching on first name and client name.",
+      description = """
+          Autocomplete search for clients using a typed value. The value is trimmed and
+          leading, trailing, and repeated whitespace is ignored. Every typed word must
+          match a searchable client field by prefix or contains; two-or-more-word queries
+          also allow fuzzy matching on first name and client name. Clients of all statuses
+          are returned; no status filter exists. The response is a JSON array of the
+          public client view; an empty result returns 200 OK with an empty array. The
+          internal relevance score and prefix tier are used for ordering only and are not
+          returned.""",
       tags = {"Client Search API"},
       responses = {
           @ApiResponse(
               responseCode = "200",
-              description = "Successfully retrieved clients",
+              description = "A JSON array of matching public client views; "
+                  + "an empty result returns an empty array",
               content = @Content(
                   mediaType = MediaType.APPLICATION_JSON_VALUE,
                   array = @ArraySchema(
@@ -193,23 +200,32 @@ public class ClientSearchController {
               headers = {
                   @Header(
                       name = ApplicationConstants.X_TOTAL_COUNT,
-                      description = "Total number of records found")
+                      description = "Total number of matching clients across all pages")
               }),
           @ApiResponse(
               responseCode = "400",
-              description = "Invalid search parameters, including value length and word limits")
+              description = "Invalid search parameters: a blank, over-length, or "
+                  + "over-word-count value, a negative page, or a size outside 1..100")
       })
   public Flux<ClientPublicViewDto> autocompleteClients(
       @Parameter(
-          description = "The autocomplete search value (max 100 characters, 10 words)",
+          description = """
+              The autocomplete search value. It is trimmed, and leading, trailing, and
+              repeated whitespace is ignored. A value over 100 code points or over 10 words
+              returns 400 Bad Request. The characters %, _, and \\ are treated as literal
+              characters, not as LIKE wildcards.""",
           example = "joh")
       @RequestParam(value = "value")
       String value,
-      @Parameter(description = "The zero-based page number, defaults to 0", example = "0")
+      @Parameter(
+          description = "The zero-based page number, defaults to 0. An out-of-range page "
+              + "returns an empty array with the true total in X-Total-Count",
+          example = "0")
       @RequestParam(value = "page", required = false, defaultValue = "0")
       Integer page,
       @Parameter(
-          description = "The amount of data to be returned per page, defaults to 10",
+          description = "The amount of data to be returned per page, 1..100, defaults to 10. "
+              + "A value outside 1..100 returns 400 Bad Request",
           example = "10")
       @RequestParam(value = "size", required = false, defaultValue = "10")
       Integer size,
