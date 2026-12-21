@@ -93,6 +93,20 @@ class ClientSearchAutocompleteMatchingIntegrationTest
   }
 
   @Test
+  @DisplayName("Matches a comma-separated value per word and by trailing prefix")
+  void shouldMatchValueWithPunctuationSeparators() {
+    // "Smith, John" tokenizes as SMITH and JOHN: SMITH prefixes the client name and
+    // JOHN prefixes the first name on both John Smith fixtures; the composed-name
+    // bonus needs the typed phrase in first-middle-surname order, so neither row
+    // earns it and the client number breaks the tie.
+    assertThat(autocompleteNumbers("Smith, John"))
+        .containsExactly("00000271", "00000272");
+
+    assertThat(autocompleteNumbers("Smith,"))
+        .containsExactly("00000271", "00000272");
+  }
+
+  @Test
   @DisplayName("Matches case-insensitively with identical bodies")
   void shouldMatchCaseInsensitively() {
     assertThat(autocompleteNumbers("eunmfxt"))
@@ -251,10 +265,10 @@ class ClientSearchAutocompleteMatchingIntegrationTest
   }
 
   @Test
-  @DisplayName("Ranks the acronym prefix above the client-name prefix")
-  void shouldRankAcronymPrefixAboveNamePrefix() {
+  @DisplayName("Ranks the client-name prefix above the acronym prefix")
+  void shouldRankNamePrefixAboveAcronymPrefix() {
     assertThat(autocompleteNumbers("ZZORDER1"))
-        .containsExactly("00000341", "00000342");
+        .containsExactly("00000342", "00000341");
   }
 
   @Test
