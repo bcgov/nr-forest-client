@@ -32,6 +32,8 @@ import reactor.core.publisher.Mono;
 @Order(-2)
 public class GlobalErrorController extends AbstractErrorWebExceptionHandler {
 
+  private static final String AUTOCOMPLETE_PATH = "/api/clients/search/autocomplete";
+
   /**
    * Creates the global error controller.
    *
@@ -76,11 +78,25 @@ public class GlobalErrorController extends AbstractErrorWebExceptionHandler {
 
   @Override
   protected void logError(ServerRequest request, ServerResponse response, Throwable throwable) {
+    boolean autocomplete = request.requestPath().pathWithinApplication().value()
+        .endsWith(AUTOCOMPLETE_PATH);
+    if (autocomplete) {
+      // Never attach the throwable here: WebFlux can suppress a checkpoint
+      // carrying the full request URI, including the ?value= search term.
+      log.error(
+          "Error handling request {} {} status={} exception={}",
+          request.method(),
+          request.requestPath(),
+          response.statusCode(),
+          throwable.getClass().getName());
+      return;
+    }
     log.error(
         "Error handling request {} {} status={} exception={}",
         request.method(),
         request.requestPath(),
         response.statusCode(),
-        throwable.getClass().getName());
+        throwable.getClass().getName(),
+        throwable);
   }
 }
