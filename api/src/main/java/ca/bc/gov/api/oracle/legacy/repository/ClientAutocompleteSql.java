@@ -8,6 +8,12 @@ import java.util.Map;
 /** Builds parameterized SQL and bindings for client autocomplete search. */
 public final class ClientAutocompleteSql {
 
+  private static final String WORD_PREDICATE_PREFIX_TAIL = "_prefix ESCAPE '\\'\n";
+
+  private static final String WORD_PREDICATE_CONTAINS_TAIL = "_contains ESCAPE '\\'\n";
+
+  private static final String TIER_PREDICATE_PREFIX_TAIL = "_prefix ESCAPE '\\' OR ";
+
   private ClientAutocompleteSql() {
   }
 
@@ -118,24 +124,24 @@ public final class ClientAutocompleteSql {
       }
       int n = i + 1;
       predicate.append("(\n")
-          .append("  UPPER(CLIENT_NUMBER) LIKE :w").append(n).append("_prefix ESCAPE '\\'\n")
+          .append("  UPPER(CLIENT_NUMBER) LIKE :w").append(n).append(WORD_PREDICATE_PREFIX_TAIL)
           .append("  OR UPPER(CLIENT_ACRONYM) LIKE :w").append(n)
-          .append("_prefix ESCAPE '\\'\n")
-          .append("  OR UPPER(CLIENT_NAME) LIKE :w").append(n).append("_prefix ESCAPE '\\'\n")
+          .append(WORD_PREDICATE_PREFIX_TAIL)
+          .append("  OR UPPER(CLIENT_NAME) LIKE :w").append(n).append(WORD_PREDICATE_PREFIX_TAIL)
           .append("  OR UPPER(LEGAL_FIRST_NAME) LIKE :w").append(n)
-          .append("_prefix ESCAPE '\\'\n")
+          .append(WORD_PREDICATE_PREFIX_TAIL)
           .append("  OR UPPER(LEGAL_MIDDLE_NAME) LIKE :w").append(n)
-          .append("_prefix ESCAPE '\\'\n")
+          .append(WORD_PREDICATE_PREFIX_TAIL)
           .append("  OR UPPER(CLIENT_NUMBER) LIKE :w").append(n)
-          .append("_contains ESCAPE '\\'\n")
+          .append(WORD_PREDICATE_CONTAINS_TAIL)
           .append("  OR UPPER(CLIENT_ACRONYM) LIKE :w").append(n)
-          .append("_contains ESCAPE '\\'\n")
+          .append(WORD_PREDICATE_CONTAINS_TAIL)
           .append("  OR UPPER(CLIENT_NAME) LIKE :w").append(n)
-          .append("_contains ESCAPE '\\'\n")
+          .append(WORD_PREDICATE_CONTAINS_TAIL)
           .append("  OR UPPER(LEGAL_FIRST_NAME) LIKE :w").append(n)
-          .append("_contains ESCAPE '\\'\n")
+          .append(WORD_PREDICATE_CONTAINS_TAIL)
           .append("  OR UPPER(LEGAL_MIDDLE_NAME) LIKE :w").append(n)
-          .append("_contains ESCAPE '\\'\n")
+          .append(WORD_PREDICATE_CONTAINS_TAIL)
           .append("  OR (\n")
           .append("    :word_count >= 2\n")
           .append("    AND (\n")
@@ -239,11 +245,11 @@ public final class ClientAutocompleteSql {
       }
       int n = i + 1;
       tier.append("(")
-          .append("UPPER(c.CLIENT_NUMBER) LIKE :w").append(n).append("_prefix ESCAPE '\\' OR ")
-          .append("UPPER(c.CLIENT_ACRONYM) LIKE :w").append(n).append("_prefix ESCAPE '\\' OR ")
-          .append("UPPER(c.CLIENT_NAME) LIKE :w").append(n).append("_prefix ESCAPE '\\' OR ")
+          .append("UPPER(c.CLIENT_NUMBER) LIKE :w").append(n).append(TIER_PREDICATE_PREFIX_TAIL)
+          .append("UPPER(c.CLIENT_ACRONYM) LIKE :w").append(n).append(TIER_PREDICATE_PREFIX_TAIL)
+          .append("UPPER(c.CLIENT_NAME) LIKE :w").append(n).append(TIER_PREDICATE_PREFIX_TAIL)
           .append("UPPER(c.LEGAL_FIRST_NAME) LIKE :w").append(n)
-          .append("_prefix ESCAPE '\\' OR ")
+          .append(TIER_PREDICATE_PREFIX_TAIL)
           .append("UPPER(c.LEGAL_MIDDLE_NAME) LIKE :w").append(n)
           .append("_prefix ESCAPE '\\'")
           .append(")");
