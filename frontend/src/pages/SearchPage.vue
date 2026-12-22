@@ -1,20 +1,24 @@
 <script setup lang="ts">
-import ForestClientUserSession from "@/helpers/ForestClientUserSession";
-import { ref, unref, computed, watch, onMounted } from "vue";
+import ForestClientUserSession from '@/helpers/ForestClientUserSession'
+import { ref, unref, computed, watch, onMounted } from 'vue'
 
 // Carbon
-import "@carbon/web-components/es/components/data-table/index";
-import "@carbon/web-components/es/components/button/index";
-import "@carbon/web-components/es/components/pagination/index";
-import "@carbon/web-components/es/components/select/index";
-import "@carbon/web-components/es/components/tag/index";
+import '@carbon/web-components/es/components/data-table/index'
+import '@carbon/web-components/es/components/button/index'
+import '@carbon/web-components/es/components/pagination/index'
+import '@carbon/web-components/es/components/select/index'
+import '@carbon/web-components/es/components/tag/index'
 
-import AdvancedSearch from "@/pages/search/AdvancedSearch.vue";
+import AdvancedSearch from '@/pages/search/AdvancedSearch.vue'
 
-import { useFetchTo, usePost } from "@/composables/useFetch";
-import { useEventBus } from "@vueuse/core";
+import { useFetchTo, usePost } from '@/composables/useFetch'
+import { useEventBus } from '@vueuse/core'
 
-import type { ClientSearchParameters, ClientSearchResult, CodeNameValue } from "@/dto/CommonTypesDto";
+import type {
+  ClientSearchParameters,
+  ClientSearchResult,
+  CodeNameValue,
+} from '@/dto/CommonTypesDto'
 import {
   adminEmail,
   getObfuscatedEmailLink,
@@ -25,190 +29,196 @@ import {
   searchResultToText,
   isNumeric,
   extractKeywords,
-} from "@/services/ForestClientService";
+} from '@/services/ForestClientService'
 
-import summit from "@carbon/pictograms/es/summit";
-import userSearch from "@carbon/pictograms/es/user--search";
-import useSvg from "@/composables/useSvg";
+import summit from '@carbon/pictograms/es/summit'
+import userSearch from '@carbon/pictograms/es/user--search'
+import useSvg from '@/composables/useSvg'
 
-// @ts-ignore
-import Search16 from "@carbon/icons-vue/es/search/16";
-import FilterEdit16 from "@carbon/icons-vue/es/filter--edit/16";
+// @ts-expect-error No type declarations for this Carbon ES module
+import Search16 from '@carbon/icons-vue/es/search/16'
+import FilterEdit16 from '@carbon/icons-vue/es/filter--edit/16'
 import {
   isAscii,
   isMaxSizeMsg,
   isMinSizeMsg,
   optional,
-} from "@/helpers/validators/GlobalValidators";
-import { useRouter } from "vue-router";
+} from '@/helpers/validators/GlobalValidators'
+import { useRouter } from 'vue-router'
 
-const revalidateBus = useEventBus<string[] | undefined>("revalidate-bus");
+const revalidateBus = useEventBus<string[] | undefined>('revalidate-bus')
 
-const summitSvg = useSvg(summit);
-const userSearchSvg = useSvg(userSearch);
+const summitSvg = useSvg(summit)
+const userSearchSvg = useSvg(userSearch)
 
-const userhasAuthority = ["CLIENT_VIEWER", "CLIENT_EDITOR", "CLIENT_ADMIN", "CLIENT_SUSPEND"].some(authority => ForestClientUserSession.authorities.includes(authority));
+const userhasAuthority = ['CLIENT_VIEWER', 'CLIENT_EDITOR', 'CLIENT_ADMIN', 'CLIENT_SUSPEND'].some(
+  (authority) => ForestClientUserSession.authorities.includes(authority),
+)
 
-const networkErrorMsg = ref("");
+const networkErrorMsg = ref('')
 
 // Table data
-const tableData = ref<ClientSearchResult[]>();
-const pageNumber = ref(1);
-const totalItems = ref(0);
-const pageSize = ref(100);
+const tableData = ref<ClientSearchResult[]>()
+const pageNumber = ref(1)
+const totalItems = ref(0)
+const pageSize = ref(100)
 
-const rawSearchKeyword = ref("");
+const rawSearchKeyword = ref('')
 
-const searchKeyword = computed(() => rawSearchKeyword.value.trim());
-const lastSearchKeyword = ref("");
+const searchKeyword = computed(() => rawSearchKeyword.value.trim())
+const lastSearchKeyword = ref('')
 
 // empty is valid
-const valid = ref(true);
+const valid = ref(true)
 
-const basicSearchUri = "/api/clients/search";
+const basicSearchUri = '/api/clients/search'
 
-const advancedSearchUri = "/api/clients/advanced-search";
+const advancedSearchUri = '/api/clients/advanced-search'
 
 const predictiveSearchUri = computed(
   () => `${basicSearchUri}?size=5&keyword=${encodeURIComponent(searchKeyword.value)}`,
-);
+)
 
-const advancedFilters = ref<ClientSearchParameters>({});
+const advancedFilters = ref<ClientSearchParameters>({})
 
 const commonFetchParams = computed(() => ({
   page: pageNumber.value - 1,
   size: pageSize.value,
-}));
+}))
 
 const basicFetchParams = computed(() => ({
   ...commonFetchParams.value,
   keyword: searchKeyword.value,
-}));
-
-const advancedFetchParams = computed(() => ({
-  ...commonFetchParams.value,
-  ...advancedFilters.value,
-}));
+}))
 
 const commonFetchConfig = {
   skip: true,
   paramsSerializer: (params: Record<string, any>) => new URLSearchParams(params).toString(),
-};
+}
 
 const basicFetchConfig = computed(() => ({
   ...commonFetchConfig,
   params: basicFetchParams.value,
-}));
+}))
 
 // For POST, page and size must be in the URL, not in the body
 const advancedSearchQuery = computed(() => {
   const params = new URLSearchParams({
     page: String(pageNumber.value - 1),
     size: String(pageSize.value),
-  });
-  return `${advancedSearchUri}?${params.toString()}`;
-});
+  })
+  return `${advancedSearchUri}?${params.toString()}`
+})
 
 const advancedFetchConfig = computed(() => ({
   ...commonFetchConfig,
   skip: true,
-}));
+}))
 
-const searchType = ref<"basic" | "advanced">("basic");
+const searchType = ref<'basic' | 'advanced'>('basic')
 
 // Make fetch logic reactive to searchType
 function toCsvFilters(filters) {
-  const csvFields = ["clientIdType", "clientType", "clientStatus"];
-  const result = { ...filters };
+  const csvFields = ['clientIdType', 'clientType', 'clientStatus']
+  const result = { ...filters }
   for (const key of csvFields) {
     if (Array.isArray(result[key])) {
-      result[key] = result[key].join(",");
+      result[key] = result[key].join(',')
     }
   }
-  return result;
+  return result
 }
 
 const fetchHandlers = computed(() => {
-  if (searchType.value === "advanced") {
+  if (searchType.value === 'advanced') {
     // Use POST, with page/size in URL, filters in body (CSV for specific fields)
-    return usePost(advancedSearchQuery.value, toCsvFilters(advancedFilters.value), advancedFetchConfig.value);
+    return usePost(
+      advancedSearchQuery.value,
+      toCsvFilters(advancedFilters.value),
+      advancedFetchConfig.value,
+    )
   } else {
-    return useFetchTo(basicSearchUri, tableData, basicFetchConfig.value);
+    return useFetchTo(basicSearchUri, tableData, basicFetchConfig.value)
   }
-});
+})
 
-const searchResponse = computed(() => unref(fetchHandlers.value.response));
+const searchResponse = computed(() => unref(fetchHandlers.value.response))
 const fetchSearch = async () => {
-  const handler = fetchHandlers.value;
-  await handler.fetch();
+  const handler = fetchHandlers.value
+  await handler.fetch()
   // For advanced search (POST), update tableData manually
-  if (searchType.value === "advanced" && handler.response && handler.response.value && handler.response.value.data) {
-    tableData.value = handler.response.value.data;
+  if (
+    searchType.value === 'advanced' &&
+    handler.response &&
+    handler.response.value &&
+    handler.response.value.data
+  ) {
+    tableData.value = handler.response.value.data
   }
-};
-const loadingSearch = computed(() => unref(fetchHandlers.value.loading));
-const searchError = computed(() => unref(fetchHandlers.value.error));
+}
+const loadingSearch = computed(() => unref(fetchHandlers.value.loading))
+const searchError = computed(() => unref(fetchHandlers.value.error))
 
-const noExactMatch = ref<boolean|null>(null);
+const noExactMatch = ref<boolean | null>(null)
 
 const search = (skipResetPage = false) => {
-  revalidateBus.emit();
+  revalidateBus.emit()
 
   if (!valid.value) {
-    return;
+    return
   }
 
   // resets any error message
-  networkErrorMsg.value = "";
+  networkErrorMsg.value = ''
 
   if (!skipResetPage) {
-    pageNumber.value = 1;
-    noExactMatch.value = null;
+    pageNumber.value = 1
+    noExactMatch.value = null
   }
 
-  lastSearchKeyword.value = searchKeyword.value;
-  fetchSearch();
-};
+  lastSearchKeyword.value = searchKeyword.value
+  fetchSearch()
+}
 
 const searchBasic = () => {
-  searchType.value = "basic";
+  searchType.value = 'basic'
 
   // Clears advanced filters
-  advancedFilters.value = {};
+  advancedFilters.value = {}
 
   // Clears the current typed userId (even if not selected)
-  advancedTypedUserId.value = "";
+  advancedTypedUserId.value = ''
 
-  search();
-};
+  search()
+}
 
 const searchAdvanced = () => {
-  searchType.value = "advanced";
-  rawSearchKeyword.value = "";
-  search();
-};
+  searchType.value = 'advanced'
+  rawSearchKeyword.value = ''
+  search()
+}
 
-const advancedModalActive = ref(false);
+const advancedModalActive = ref(false)
 
-const advancedTypedUserId = ref("");
+const advancedTypedUserId = ref('')
 
 const resultsIncludeExactMatch = () => {
-  const searchWordsList = extractKeywords(lastSearchKeyword.value);
+  const searchWordsList = extractKeywords(lastSearchKeyword.value)
   const searchFieldsList: (keyof ClientSearchResult)[] = [
-    "clientNumber",
-    "clientAcronym",
-    "clientFullName",
-  ];
+    'clientNumber',
+    'clientAcronym',
+    'clientFullName',
+  ]
 
   // Search row by row in the returned results
   const foundExactMatch = (tableData.value ?? []).find((row) => {
     for (const field of searchFieldsList) {
-      const fieldValue = row[field];
+      const fieldValue = row[field]
       if (fieldValue === null) {
-        continue;
+        continue
       }
-      if (typeof fieldValue === "string") {
-        const fieldWordsList = extractKeywords(fieldValue);
+      if (typeof fieldValue === 'string') {
+        const fieldWordsList = extractKeywords(fieldValue)
 
         /*
         Checking all the words from the search terms are included in the current field value.
@@ -224,30 +234,31 @@ const resultsIncludeExactMatch = () => {
                 ? isNumeric(fieldWord) && Number(searchWord) === Number(fieldWord)
                 : fieldWord === searchWord, // like an `includes`
           ),
-        );
+        )
 
         if (isExactMatch) {
-          return true;
+          return true
         }
-      } else if (typeof fieldValue === "number") {
+      } else if (typeof fieldValue === 'number') {
         if (lastSearchKeyword.value === String(fieldValue)) {
-          return true;
+          return true
         }
       }
     }
-    return false;
-  });
-  return !!foundExactMatch;
-};
+    return false
+  })
+  return !!foundExactMatch
+}
 
 watch(searchResponse, () => {
-  const headers = searchResponse.value && searchResponse.value.headers ? searchResponse.value.headers : {};
-  const totalCount = Number.parseInt(headers["x-total-count"] || "0");
-  totalItems.value = totalCount;
+  const headers =
+    searchResponse.value && searchResponse.value.headers ? searchResponse.value.headers : {}
+  const totalCount = Number.parseInt(headers['x-total-count'] || '0')
+  totalItems.value = totalCount
 
   // Skip the check for exact matches if this is not a basic search
-  if (searchType.value !== "basic") {
-    return;
+  if (searchType.value !== 'basic') {
+    return
   }
 
   /*
@@ -266,24 +277,24 @@ watch(searchResponse, () => {
   matter - there IS an exact match, it's just not in the current page.
   */
   if (totalCount > 0 && (noExactMatch.value === null || noExactMatch.value === true)) {
-    noExactMatch.value = !resultsIncludeExactMatch();
+    noExactMatch.value = !resultsIncludeExactMatch()
   }
-});
+})
 
 watch(searchError, (err) => {
   if (err && err.message) {
-    networkErrorMsg.value = err.message;
+    networkErrorMsg.value = err.message
   }
-});
+})
 
 const paginate = (event: any) => {
-  const hasPageChanged = event.detail.page !== pageNumber.value;
-  pageNumber.value = event.detail.page;
-  pageSize.value = event.detail.pageSize;
+  const hasPageChanged = event.detail.page !== pageNumber.value
+  pageNumber.value = event.detail.page
+  pageSize.value = event.detail.pageSize
   if (hasPageChanged) {
-    search(true);
+    search(true)
   }
-};
+}
 
 /**
  * Converts a client search result to a code/name/value representation.
@@ -292,48 +303,48 @@ const paginate = (event: any) => {
 const searchResultToCodeNameValue = (
   searchResult: ClientSearchResult,
 ): CodeNameValue<ClientSearchResult> => {
-  const { clientNumber, clientFullName } = searchResult;
+  const { clientNumber, clientFullName } = searchResult
   const result = {
     code: clientNumber,
     name: clientFullName,
     value: searchResult,
-  };
-  return result;
-};
+  }
+  return result
+}
 
 const searchResultToCodeNameValueList = (list: ClientSearchResult[]) =>
-  list?.map(searchResultToCodeNameValue);
+  list?.map(searchResultToCodeNameValue)
 
-const router = useRouter();
+const router = useRouter()
 
 const openClientDetails = (clientCode: string) => {
   if (clientCode) {
-    const url = `/clients/details/${clientCode}`;
-    router.push(url);
+    const url = `/clients/details/${clientCode}`
+    router.push(url)
   }
-};
+}
 
-const inputAriaLabel = "Search terms";
+const inputAriaLabel = 'Search terms'
 
-const lowerCaseInputLabel = inputAriaLabel.toLowerCase();
+const lowerCaseInputLabel = inputAriaLabel.toLowerCase()
 
-const validationsOnChange = [isAscii(lowerCaseInputLabel), isMaxSizeMsg(lowerCaseInputLabel, 50)];
+const validationsOnChange = [isAscii(lowerCaseInputLabel), isMaxSizeMsg(lowerCaseInputLabel, 50)]
 
-const validations = [optional(isMinSizeMsg(lowerCaseInputLabel, 3)), ...validationsOnChange];
+const validations = [optional(isMinSizeMsg(lowerCaseInputLabel, 3)), ...validationsOnChange]
 
-const skeletonReference = ref(null);
+const skeletonReference = ref(null)
 
 const disableSkelleton = () => {
   if (skeletonReference.value) {
-    skeletonReference.value.showHeader = false;
-    skeletonReference.value.showToolbar = false;
+    skeletonReference.value.showHeader = false
+    skeletonReference.value.showToolbar = false
   }
-};
+}
 // This is to make the skelleton data-table to hide some elements
 onMounted(() => {
-  disableSkelleton();
-  watch(skeletonReference, disableSkelleton);
-});
+  disableSkelleton()
+  watch(skeletonReference, disableSkelleton)
+})
 </script>
 
 <template>
@@ -352,14 +363,16 @@ onMounted(() => {
               hide-close-button="true"
               open="true"
               kind="error"
-              title="Something went wrong:">    
+              title="Something went wrong:"
+            >
               <div>
-                We're working to fix a problem with our network. Please try searching later.
-                If this error persists, please email <span v-dompurify-html="getObfuscatedEmailLink(adminEmail)"></span> for help.
+                We're working to fix a problem with our network. Please try searching later. If this
+                error persists, please email
+                <span v-dompurify-html="getObfuscatedEmailLink(adminEmail)"></span> for help.
               </div>
             </cds-actionable-notification>
-          </div>   
-        </div>      
+          </div>
+        </div>
       </div>
     </div>
 
@@ -408,7 +421,11 @@ onMounted(() => {
             </div>
           </AutoCompleteInputComponent>
         </data-fetcher>
-        <cds-button kind="tertiary" @click.prevent="advancedModalActive = true" id="open-advanced-search-button">
+        <cds-button
+          kind="tertiary"
+          @click.prevent="advancedModalActive = true"
+          id="open-advanced-search-button"
+        >
           <FilterEdit16 slot="icon" />
         </cds-button>
         <cds-button kind="primary" @click.prevent="searchBasic()" id="search-button">
@@ -425,14 +442,14 @@ onMounted(() => {
       v-if="noExactMatch"
       low-contrast="true"
       open="true"
-      kind="info">
+      kind="info"
+    >
       <div class="cds--inline-notification-content">
         We couldn’t find an exact match. Check these records for what you need.
       </div>
     </cds-inline-notification>
 
     <div id="datatable" v-if="userhasAuthority">
-
       <cds-table id="search-table" use-zebra-styles v-if="!loadingSearch">
         <cds-table-head>
           <cds-table-header-row>
@@ -448,11 +465,21 @@ onMounted(() => {
         <cds-table-body>
           <cds-table-row class="link-container" v-for="row in tableData" :key="row.clientNumber">
             <cds-table-cell />
-            <cds-table-cell><span>{{ row.clientNumber }}</span></cds-table-cell>
-            <cds-table-cell><span>{{ row.clientAcronym || "-" }}</span></cds-table-cell>
-            <cds-table-cell><span>{{ toUpperCase(row.clientFullName) }}</span></cds-table-cell>
-            <cds-table-cell><span>{{ row.clientType }}</span></cds-table-cell>
-            <cds-table-cell><span>{{ toTitleCase(row.city) }}</span></cds-table-cell>
+            <cds-table-cell
+              ><span>{{ row.clientNumber }}</span></cds-table-cell
+            >
+            <cds-table-cell
+              ><span>{{ row.clientAcronym || '-' }}</span></cds-table-cell
+            >
+            <cds-table-cell
+              ><span>{{ toUpperCase(row.clientFullName) }}</span></cds-table-cell
+            >
+            <cds-table-cell
+              ><span>{{ row.clientType }}</span></cds-table-cell
+            >
+            <cds-table-cell
+              ><span>{{ toTitleCase(row.city) }}</span></cds-table-cell
+            >
             <cds-table-cell>
               <div>
                 <cds-tag :type="getTagColorByClientStatus(row.clientStatus)" title="">
@@ -490,7 +517,8 @@ onMounted(() => {
       v-if="tableData && totalItems == 0 && userhasAuthority && !loadingSearch"
     >
       <user-search-svg alt="User search pictogram" class="standard-svg" />
-      <p class="heading-02">No results for
+      <p class="heading-02">
+        No results for
         <template v-if="searchType === 'basic'">“{{ lastSearchKeyword }}”</template>
         <template v-else>your advanced search</template>
       </p>
@@ -528,7 +556,7 @@ onMounted(() => {
       title="You are not authorized to access this page"
     >
       <div>
-      Please email <span v-dompurify-html="getObfuscatedEmailLink(adminEmail)"></span> for help
+        Please email <span v-dompurify-html="getObfuscatedEmailLink(adminEmail)"></span> for help
       </div>
     </cds-actionable-notification>
   </div>

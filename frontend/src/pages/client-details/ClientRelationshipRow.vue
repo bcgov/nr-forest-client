@@ -1,11 +1,6 @@
 <script setup lang="ts">
-import { computed, inject, ref } from "vue";
-import type {
-  ClientDetails,
-  IndexedRelatedClient,
-  SaveEvent,
-  UserRole,
-} from "@/dto/CommonTypesDto";
+import { computed, inject, ref } from 'vue'
+import type { ClientDetails, IndexedRelatedClient, SaveEvent, UserRole } from '@/dto/CommonTypesDto'
 import {
   booleanToYesNo,
   createRemovePatch,
@@ -13,104 +8,103 @@ import {
   formatRelatedClient,
   includesAnyOf,
   toUpperCase,
-} from "@/services/ForestClientService";
-import Edit16 from "@carbon/icons-vue/es/edit/16";
-import TrashCan16 from "@carbon/icons-vue/es/trash-can/16";
+} from '@/services/ForestClientService'
+import Edit16 from '@carbon/icons-vue/es/edit/16'
+import TrashCan16 from '@carbon/icons-vue/es/trash-can/16'
 
-import ClientRelationshipForm from "@/pages/client-details/ClientRelationshipForm.vue";
+import ClientRelationshipForm from '@/pages/client-details/ClientRelationshipForm.vue'
 import {
   CLIENT_RELATIONSHIPS_EDIT_COLUMN_COUNT,
   type OperateRelatedClient,
   type OperationOptions,
   type SaveableComponent,
-} from "./shared";
-import { useMediaQuery } from "@vueuse/core";
+} from './shared'
 
 const props = defineProps<{
-  row: IndexedRelatedClient;
-  clientData: ClientDetails;
-  locationIndex: string;
-  validations: Array<Function>;
-  userRoles: UserRole[];
-  isPrinting: boolean;
-}>();
+  row: IndexedRelatedClient
+  clientData: ClientDetails
+  locationIndex: string
+  validations: Array<(...args: any[]) => any>
+  userRoles: UserRole[]
+  isPrinting: boolean
+}>()
 
-const operateRelatedClient = inject<OperateRelatedClient>("operateRelatedClient");
+const operateRelatedClient = inject<OperateRelatedClient>('operateRelatedClient')
 
 const save = (payload: SaveEvent<IndexedRelatedClient>) => {
   operateRelatedClient(payload, {
     saveableComponent: thisSaveableComponent,
-  });
-};
+  })
+}
 
 const canEdit = computed(() =>
-  includesAnyOf(props.userRoles, ["CLIENT_ADMIN", "CLIENT_SUSPEND", "CLIENT_EDITOR"]),
-);
+  includesAnyOf(props.userRoles, ['CLIENT_ADMIN', 'CLIENT_SUSPEND', 'CLIENT_EDITOR']),
+)
 
-const showActionsColumn = computed(() => canEdit.value && !props.isPrinting);
+const showActionsColumn = computed(() => canEdit.value && !props.isPrinting)
 
-const formRef = ref<InstanceType<typeof ClientRelationshipForm> | null>(null);
+const formRef = ref<InstanceType<typeof ClientRelationshipForm> | null>(null)
 
-const isEditing = ref(false);
+const isEditing = ref(false)
 
 const edit = () => {
-  isEditing.value = true;
-};
+  isEditing.value = true
+}
 
 const cancel = () => {
-  isEditing.value = false;
-};
+  isEditing.value = false
+}
 
 const lockEditing = () => {
-  isEditing.value = false;
-};
+  isEditing.value = false
+}
 
-const localSaving = ref(false);
+const localSaving = ref(false)
 
 const setSaving = (value: boolean) => {
   if (formRef.value) {
-    formRef.value.setSaving(value);
+    formRef.value.setSaving(value)
   }
-  localSaving.value = value;
-};
+  localSaving.value = value
+}
 
-const thisSaveableComponent: SaveableComponent = { setSaving, lockEditing };
+const thisSaveableComponent: SaveableComponent = { setSaving, lockEditing }
 
-const displayDeleteModal = ref(false);
+const displayDeleteModal = ref(false)
 
 const handleDelete = () => {
-  displayDeleteModal.value = true;
-};
+  displayDeleteModal.value = true
+}
 
 const deleteRelatedClient = (
   relatedClient: IndexedRelatedClient,
   rawOptions?: OperationOptions,
 ) => {
-  const { id } = relatedClient;
-  const patch = createRemovePatch(`/relatedClients/${id}`);
+  const { id } = relatedClient
+  const patch = createRemovePatch(`/relatedClients/${id}`)
   operateRelatedClient(
     {
       action: {
-        infinitive: "delete",
-        pastParticiple: "deleted",
+        infinitive: 'delete',
+        pastParticiple: 'deleted',
       },
       patch,
       updatedData: relatedClient,
-      operationType: "delete",
+      operationType: 'delete',
     },
     {
       ...rawOptions,
       preserveRawPatch: true,
     },
-  );
-};
+  )
+}
 
 const confirmDeleteRelatedClient = () => {
   deleteRelatedClient(props.row, {
     saveableComponent: thisSaveableComponent,
-  });
-  displayDeleteModal.value = false;
-};
+  })
+  displayDeleteModal.value = false
+}
 </script>
 
 <template>
@@ -127,8 +121,7 @@ const confirmDeleteRelatedClient = () => {
               :href="`/clients/details/${selectedClient.client.code}`"
               target="_blank"
               rel="noopener"
-              >{{ selectedClient.client.code }}</a
-            >,
+              >{{ selectedClient.client.code }}</a>,
           </template>
           {{ toUpperCase(selectedClient.client.name) }}
           <template v-if="!row.isMainParticipant">
@@ -158,8 +151,7 @@ const confirmDeleteRelatedClient = () => {
               :href="`/clients/details/${selectedClient.client.code}`"
               target="_blank"
               rel="noopener"
-              >{{ selectedClient.client.code }}</a
-            >,
+              >{{ selectedClient.client.code }}</a>,
           </template>
           {{ toUpperCase(selectedClient.client.name) }}
           <template v-if="row.isMainParticipant">
@@ -175,10 +167,10 @@ const confirmDeleteRelatedClient = () => {
         </span>
       </cds-table-cell>
       <cds-table-cell>
-        <span>{{ row.percentageOwnership ? `${row.percentageOwnership}%` : "-" }}</span>
+        <span>{{ row.percentageOwnership ? `${row.percentageOwnership}%` : '-' }}</span>
       </cds-table-cell>
       <cds-table-cell>
-        <span>{{ booleanToYesNo(row.hasSigningAuthority) || "-" }}</span>
+        <span>{{ booleanToYesNo(row.hasSigningAuthority) || '-' }}</span>
       </cds-table-cell>
       <cds-table-cell id="actions-column" v-if="showActionsColumn" class="no-padding">
         <div class="gap-0_5-rem">

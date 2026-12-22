@@ -1,71 +1,67 @@
 <script setup lang="ts">
-import { reactive, watch, ref, computed } from "vue";
+import { reactive, watch, ref, computed } from 'vue'
 // Carbon
-import "@carbon/web-components/es/components/button/index";
+import '@carbon/web-components/es/components/button/index'
 // Importing composables
-import { useFocus } from "@/composables/useFocus";
 // Importing types
-import type { CodeDescrType, CodeNameType } from "@/dto/CommonTypesDto";
-import type { Contact } from "@/dto/ApplyClientNumberDto";
+import type { CodeDescrType, CodeNameType } from '@/dto/CommonTypesDto'
+import type { Contact } from '@/dto/ApplyClientNumberDto'
 // Importing validatons
-import { getValidations } from "@/helpers/validators/StaffFormValidations";
-import { submissionValidation } from "@/helpers/validators/SubmissionValidators";
-// @ts-ignore
-import Delete16 from "@carbon/icons-vue/es/trash-can/16";
-import { formatLocation, getContactDescription } from "@/services/ForestClientService";
+import { getValidations } from '@/helpers/validators/StaffFormValidations'
+import { submissionValidation } from '@/helpers/validators/SubmissionValidators'
+// @ts-expect-error No type declarations for this Carbon ES module
+import Delete16 from '@carbon/icons-vue/es/trash-can/16'
+import { formatLocation, getContactDescription } from '@/services/ForestClientService'
 
 //Define the input properties for this component
 const props = defineProps<{
-  id: number;
-  modelValue: Contact;
-  enabled?: boolean;
-  roleList: Array<CodeNameType>;
-  addressList: Array<CodeNameType>;
-  validations: Array<Function>;
-  revalidate?: boolean;
-  readOnlyName?: boolean;
-  singleInputForName?: boolean;
-  requiredLabel?: boolean;
-  hideDeleteButton?: boolean;
-  showLocationCode?: boolean;
-}>();
+  id: number
+  modelValue: Contact
+  enabled?: boolean
+  roleList: Array<CodeNameType>
+  addressList: Array<CodeNameType>
+  validations: Array<(...args: any[]) => any>
+  revalidate?: boolean
+  readOnlyName?: boolean
+  singleInputForName?: boolean
+  requiredLabel?: boolean
+  hideDeleteButton?: boolean
+  showLocationCode?: boolean
+}>()
 
 //Events we emit during component lifecycle
 const emit = defineEmits<{
-  (e: "valid", value: boolean): void;
-  (e: "update:model-value", value: Contact | undefined): void;
-  (e: "remove", id: number): void;
-}>();
+  (e: 'valid', value: boolean): void
+  (e: 'update:model-value', value: Contact | undefined): void
+  (e: 'remove', id: number): void
+}>()
 
-const { safeSetFocusedComponent } = useFocus();
-const noValidation = (value: string) => "";
+const noValidation = (_value: string) => ''
 
 //We set it as a separated ref due to props not being updatable
-const selectedValue = reactive<Contact>(props.modelValue);
+const selectedValue = reactive<Contact>(props.modelValue)
 const validateData =
-  props.validations.length === 0
-    ? noValidation
-    : props.validations[0]("Name", props.id + "");
-const error = ref<string | undefined>("");
+  props.validations.length === 0 ? noValidation : props.validations[0]('Name', props.id + '')
+const error = ref<string | undefined>('')
 
 const uniquenessValidation = () => {
   const fullName = props.singleInputForName
     ? selectedValue.fullName
-    : `${selectedValue.firstName} ${selectedValue.lastName}`;
-  error.value = validateData(fullName);
-};
+    : `${selectedValue.firstName} ${selectedValue.lastName}`
+  error.value = validateData(fullName)
+}
 
 //Watch for changes on the input
 watch([selectedValue], () => {
-  uniquenessValidation();
-  emit("update:model-value", selectedValue);
-});
+  uniquenessValidation()
+  emit('update:model-value', selectedValue)
+})
 
 watch(
   () => props.revalidate,
   () => uniquenessValidation(),
-  { immediate: true }
-);
+  { immediate: true },
+)
 
 //Validations
 const validation = reactive<Record<string, boolean>>({
@@ -78,17 +74,16 @@ const validation = reactive<Record<string, boolean>>({
   faxNumber: true,
   email: true,
   locationNames: false,
-});
+})
 
 const checkValid = () =>
   Object.values(validation).reduce(
-    (accumulator: boolean, currentValue: boolean) =>
-      accumulator && currentValue,
-    true
-  );
+    (accumulator: boolean, currentValue: boolean) => accumulator && currentValue,
+    true,
+  )
 
-watch([validation], () => emit("valid", checkValid()));
-emit("valid", false);
+watch([validation], () => emit('valid', checkValid()))
+emit('valid', false)
 
 //Data conversion
 
@@ -96,27 +91,25 @@ const nameTypeToCodeDescr = (value: CodeNameType | undefined): CodeDescrType => 
   if (value) {
     const address = props.showLocationCode
       ? props.addressList.find((address) => address.code === value.code)
-      : value;
+      : value
     return {
       value: address.code,
       text: address.name,
-    };
+    }
   }
-  return { value: "", text: "" };
-};
+  return { value: '', text: '' }
+}
 
-const nameTypesToCodeDescr = (
-  values: CodeNameType[] | undefined
-): CodeDescrType[] => {
-  if (values) return values.map(nameTypeToCodeDescr);
-  return [];
-};
+const nameTypesToCodeDescr = (values: CodeNameType[] | undefined): CodeDescrType[] => {
+  if (values) return values.map(nameTypeToCodeDescr)
+  return []
+}
 
 const updateContactType = (value: CodeNameType | undefined) => {
   if (value) {
-    selectedValue.contactType = { value: value.code, text: value.name };
+    selectedValue.contactType = { value: value.code, text: value.name }
   }
-};
+}
 
 // If props.showLocationCode, location descriptions will include the code (code - name).
 const addressTitleList = computed<CodeNameType[]>(() =>
@@ -124,17 +117,17 @@ const addressTitleList = computed<CodeNameType[]>(() =>
     code: address.code,
     name: props.showLocationCode ? formatLocation(address.code, address.name) : address.name,
   })),
-);
+)
 
 const localFormatLocation = (location: CodeDescrType) => {
   if (!location) {
-    return undefined;
+    return undefined
   }
   if (props.showLocationCode) {
-    return formatLocation(location.value, location.text);
+    return formatLocation(location.value, location.text)
   }
-  return location.text;
-};
+  return location.text
+}
 </script>
 
 <template>
@@ -182,7 +175,7 @@ const localFormatLocation = (location: CodeDescrType) => {
           v-model="selectedValue.firstName"
           :validations="[
             ...getValidations('location.contacts.*.firstName'),
-            submissionValidation(`location.contacts[${id}].firstName`)
+            submissionValidation(`location.contacts[${id}].firstName`),
           ]"
           :enabled="true"
           required
@@ -200,7 +193,7 @@ const localFormatLocation = (location: CodeDescrType) => {
           v-model="selectedValue.lastName"
           :validations="[
             ...getValidations('location.contacts.*.lastName'),
-            submissionValidation(`location.contacts[${id}].lastName`)
+            submissionValidation(`location.contacts[${id}].lastName`),
           ]"
           :enabled="true"
           required
@@ -220,7 +213,7 @@ const localFormatLocation = (location: CodeDescrType) => {
       :model-value="roleList"
       :validations="[
         ...getValidations('location.contacts.*.contactType.text'),
-        submissionValidation(`location.contacts[${id}].contactType`)
+        submissionValidation(`location.contacts[${id}].contactType`),
       ]"
       required
       required-label
@@ -238,7 +231,7 @@ const localFormatLocation = (location: CodeDescrType) => {
       :selectedValues="selectedValue.locationNames?.map(localFormatLocation)"
       :validations="[
         ...getValidations('location.contacts.*.locationNames'),
-        submissionValidation(`location.contacts[${id}].locationNames`)
+        submissionValidation(`location.contacts[${id}].locationNames`),
       ]"
       required
       required-label
@@ -255,7 +248,7 @@ const localFormatLocation = (location: CodeDescrType) => {
       v-model="selectedValue.email"
       :validations="[
         ...getValidations('location.contacts.*.email'),
-        submissionValidation(`location.contacts[${id}].email`)
+        submissionValidation(`location.contacts[${id}].email`),
       ]"
       :enabled="true"
       @empty="validation.email = true"
@@ -274,7 +267,7 @@ const localFormatLocation = (location: CodeDescrType) => {
         :enabled="true"
         :validations="[
           ...getValidations('location.contacts.*.phoneNumber'),
-          submissionValidation(`location.contacts[${id}].phoneNumber`)
+          submissionValidation(`location.contacts[${id}].phoneNumber`),
         ]"
         @empty="validation.phoneNumber = true"
         @error="validation.phoneNumber = !$event"
@@ -291,7 +284,7 @@ const localFormatLocation = (location: CodeDescrType) => {
         :enabled="true"
         :validations="[
           ...getValidations('location.contacts.*.secondaryPhoneNumber'),
-          submissionValidation(`location.contacts[${id}].secondaryPhoneNumber`)
+          submissionValidation(`location.contacts[${id}].secondaryPhoneNumber`),
         ]"
         @empty="validation.secondaryPhoneNumber = true"
         @error="validation.secondaryPhoneNumber = !$event"
@@ -308,7 +301,7 @@ const localFormatLocation = (location: CodeDescrType) => {
         :enabled="true"
         :validations="[
           ...getValidations('location.contacts.*.faxNumber'),
-          submissionValidation(`location.contacts[${id}].faxNumber`)
+          submissionValidation(`location.contacts[${id}].faxNumber`),
         ]"
         @empty="validation.faxNumber = true"
         @error="validation.faxNumber = !$event"
@@ -330,5 +323,4 @@ const localFormatLocation = (location: CodeDescrType) => {
       </cds-button>
     </div>
   </div>
-
 </template>

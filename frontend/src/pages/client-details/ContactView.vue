@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from "vue";
-import * as jsonpatch from "fast-json-patch";
-import Edit16 from "@carbon/icons-vue/es/edit/16";
-import Save16 from "@carbon/icons-vue/es/save/16";
-import Close16 from "@carbon/icons-vue/es/close/16";
-import Trash16 from "@carbon/icons-vue/es/trash-can/16";
-import Check16 from "@carbon/icons-vue/es/checkmark/16";
+import { computed, nextTick, ref, watch } from 'vue'
+import * as jsonpatch from 'fast-json-patch'
+import Edit16 from '@carbon/icons-vue/es/edit/16'
+import Save16 from '@carbon/icons-vue/es/save/16'
+import Close16 from '@carbon/icons-vue/es/close/16'
+import Trash16 from '@carbon/icons-vue/es/trash-can/16'
+import Check16 from '@carbon/icons-vue/es/checkmark/16'
 import type {
   ActionWords,
   ClientContact,
@@ -13,7 +13,7 @@ import type {
   CodeNameType,
   SaveEvent,
   UserRole,
-} from "@/dto/CommonTypesDto";
+} from '@/dto/CommonTypesDto'
 import {
   contactToCreateFormat,
   contactToEditFormat,
@@ -21,40 +21,40 @@ import {
   includesAnyOf,
   keepScrollBottomPosition as keepScrollBottomPositionFn,
   preserveUnchangedData,
-} from "@/services/ForestClientService";
-import type { Contact } from "@/dto/ApplyClientNumberDto";
-import { useFetchTo } from "@/composables/useFetch";
-import type { SaveableComponent } from "./shared";
+} from '@/services/ForestClientService'
+import type { Contact } from '@/dto/ApplyClientNumberDto'
+import { useFetchTo } from '@/composables/useFetch'
+import type { SaveableComponent } from './shared'
 
 const props = defineProps<{
-  data: ClientContact;
-  index: number;
-  associatedLocationsString: string;
-  allLocations: ClientLocation[];
-  userRoles: UserRole[];
-  validations: Array<Function>;
-  isReloading: boolean;
-  keepScrollBottomPosition?: boolean;
-  createMode?: boolean;
-}>();
+  data: ClientContact
+  index: number
+  associatedLocationsString: string
+  allLocations: ClientLocation[]
+  userRoles: UserRole[]
+  validations: Array<(...args: any[]) => any>
+  isReloading: boolean
+  keepScrollBottomPosition?: boolean
+  createMode?: boolean
+}>()
 
 const emit = defineEmits<{
-  (e: "save", payload: SaveEvent<ClientContact>): void;
-  (e: "delete", contact: ClientContact): void;
-  (e: "canceled"): void;
-  (e: "updateContactName", value: string): void;
-}>();
+  (e: 'save', payload: SaveEvent<ClientContact>): void
+  (e: 'delete', contact: ClientContact): void
+  (e: 'canceled'): void
+  (e: 'updateContactName', value: string): void
+}>()
 
-const businessPhone = computed(() => formatPhoneNumber(props.data.businessPhone));
-const secondaryPhone = computed(() => formatPhoneNumber(props.data.secondaryPhone));
-const faxNumber = computed(() => formatPhoneNumber(props.data.faxNumber));
+const businessPhone = computed(() => formatPhoneNumber(props.data.businessPhone))
+const secondaryPhone = computed(() => formatPhoneNumber(props.data.secondaryPhone))
+const faxNumber = computed(() => formatPhoneNumber(props.data.faxNumber))
 
-let originalData: ClientContact;
-let originalContactData: Contact;
-const formContactData = ref<Contact>();
+let originalData: ClientContact
+let originalContactData: Contact
+const formContactData = ref<Contact>()
 
-const roleList = ref([]);
-useFetchTo("/api/codes/contact-types?page=0&size=250", roleList);
+const roleList = ref([])
+useFetchTo('/api/codes/contact-types?page=0&size=250', roleList)
 
 const addressList = computed(() =>
   props.allLocations.map(
@@ -64,128 +64,128 @@ const addressList = computed(() =>
         name: location.clientLocnName,
       }) as CodeNameType,
   ),
-);
+)
 
-const revalidate = ref(false);
+const revalidate = ref(false)
 
-const isEditing = ref(!!props.createMode);
-const hasAnyChange = ref(false);
+const isEditing = ref(!!props.createMode)
+const hasAnyChange = ref(false)
 
-let previousValue: Contact;
+let previousValue: Contact
 
 const resetFormData = () => {
-  originalData = JSON.parse(JSON.stringify(props.data));
+  originalData = JSON.parse(JSON.stringify(props.data))
 
   // As required by the StaffContactGroupComponent
-  const createFormData = contactToCreateFormat(props.data, props.allLocations);
+  const createFormData = contactToCreateFormat(props.data, props.allLocations)
 
-  const stringifiedData = JSON.stringify(createFormData);
+  const stringifiedData = JSON.stringify(createFormData)
 
-  originalContactData = JSON.parse(stringifiedData);
-  formContactData.value = JSON.parse(stringifiedData);
-  previousValue = JSON.parse(JSON.stringify(formContactData.value));
+  originalContactData = JSON.parse(stringifiedData)
+  formContactData.value = JSON.parse(stringifiedData)
+  previousValue = JSON.parse(JSON.stringify(formContactData.value))
 
-  hasAnyChange.value = false;
-};
+  hasAnyChange.value = false
+}
 
-resetFormData();
+resetFormData()
 
 watch(
   formContactData,
   () => {
     if (isEditing.value) {
-      const updatedData = preserveUnchangedData(formContactData.value, originalContactData);
-      hasAnyChange.value = JSON.stringify(updatedData) !== JSON.stringify(originalContactData);
+      const updatedData = preserveUnchangedData(formContactData.value, originalContactData)
+      hasAnyChange.value = JSON.stringify(updatedData) !== JSON.stringify(originalContactData)
 
       if (formContactData.value.fullName !== previousValue.fullName) {
-        emit("updateContactName", formContactData.value.fullName);
+        emit('updateContactName', formContactData.value.fullName)
       }
 
-      previousValue = JSON.parse(JSON.stringify(formContactData.value));
+      previousValue = JSON.parse(JSON.stringify(formContactData.value))
     }
   },
   { deep: true },
-);
+)
 
-const saving = ref(false);
+const saving = ref(false)
 
 const edit = () => {
-  resetFormData();
-  isEditing.value = true;
-  saving.value = false;
-};
+  resetFormData()
+  isEditing.value = true
+  saving.value = false
+}
 
 const cancel = () => {
-  lockEditing();
-  emit("canceled");
-};
+  lockEditing()
+  emit('canceled')
+}
 
 const lockEditing = () => {
-  isEditing.value = false;
+  isEditing.value = false
   if (props.keepScrollBottomPosition) {
-    keepScrollBottomPositionFn(nextTick());
+    keepScrollBottomPositionFn(nextTick())
   }
-};
+}
 
 const setSaving = (value: boolean) => {
-  saving.value = value;
-};
+  saving.value = value
+}
 
 defineExpose<SaveableComponent>({
   lockEditing,
   setSaving,
-});
+})
 
 const save = (
   rawUpdatedContact: ClientContact,
   action: ActionWords = {
-    infinitive: "update",
-    pastParticiple: "updated",
+    infinitive: 'update',
+    pastParticiple: 'updated',
   },
 ) => {
-  const updatedContact = preserveUnchangedData(rawUpdatedContact, originalData);
-  const patch = props.createMode ? null : jsonpatch.compare(originalData, updatedContact);
+  const updatedContact = preserveUnchangedData(rawUpdatedContact, originalData)
+  const patch = props.createMode ? null : jsonpatch.compare(originalData, updatedContact)
 
-  const operationType = props.createMode ? "insert" : "update";
+  const operationType = props.createMode ? 'insert' : 'update'
 
-  emit("save", {
+  emit('save', {
     patch,
     updatedData: updatedContact,
     action,
     operationType,
-  });
-};
+  })
+}
 
 const saveForm = () => {
-  const contact = contactToEditFormat(formContactData.value, props.data);
+  const contact = contactToEditFormat(formContactData.value, props.data)
   const action = props.createMode
     ? {
-        infinitive: "create",
-        pastParticiple: "created",
+        infinitive: 'create',
+        pastParticiple: 'created',
       }
     : {
-        infinitive: "update",
-        pastParticiple: "updated",
-      };
-  save(contact, action);
-};
+        infinitive: 'update',
+        pastParticiple: 'updated',
+      }
+  save(contact, action)
+}
 
-const displayDeleteModal = ref(false);
+const displayDeleteModal = ref(false)
 
 const handleDelete = () => {
-  displayDeleteModal.value = true;
-};
+  displayDeleteModal.value = true
+}
 
 const deleteContact = () => {
-  emit("delete", props.data);
-  displayDeleteModal.value = false;
-};
+  emit('delete', props.data)
+  displayDeleteModal.value = false
+}
 
 const canEdit = computed(() =>
-  includesAnyOf(props.userRoles, ["CLIENT_ADMIN", "CLIENT_SUSPEND", "CLIENT_EDITOR"]),
-);
+  includesAnyOf(props.userRoles, ['CLIENT_ADMIN', 'CLIENT_SUSPEND', 'CLIENT_EDITOR']),
+)
 
-const valid = ref(false);
+const valid = ref(false)
 </script>
 
 <template>

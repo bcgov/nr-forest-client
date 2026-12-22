@@ -1,28 +1,29 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue';
+import { onMounted, onUnmounted } from 'vue'
 // Carbon
-import '@carbon/web-components/es/components/loading/index.js';
+// eslint-disable-next-line import/extensions -- Carbon web component requires .js extension
+import '@carbon/web-components/es/components/loading/index.js'
 // Composables
 import { useEventBus } from '@vueuse/core'
 
 defineProps<{
-  isVisible: boolean;
-  message: string;
-  showLoading: boolean;
-}>();
+  isVisible: boolean
+  message: string
+  showLoading: boolean
+}>()
 
-const overlayBus = useEventBus<boolean>('overlay-event');
+const overlayBus = useEventBus<boolean>('overlay-event')
 
 const handleKeydown = (event: KeyboardEvent) => {
   if (event.key === 'Escape') {
-    overlayBus.emit({ isVisible: false, message: "", showLoading: false });
+    overlayBus.emit({ isVisible: false, message: '', showLoading: false })
   }
-};
+}
 
 //when ESC key is pressed, set the isVisible to false
-onMounted(() => window.addEventListener('keydown', handleKeydown));
+onMounted(() => window.addEventListener('keydown', handleKeydown))
 
-onUnmounted(() => window.removeEventListener('keydown', handleKeydown));
+onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 </script>
 
 <template>
@@ -52,7 +53,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown));
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;  
+  justify-content: center;
   padding: 20px;
 }
 

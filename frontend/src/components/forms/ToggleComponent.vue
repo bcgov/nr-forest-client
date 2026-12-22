@@ -1,21 +1,21 @@
 <script setup lang="ts">
 // Carbon
-import "@carbon/web-components/es/components/toggle/index";
+import '@carbon/web-components/es/components/toggle/index'
 
-const props = withDefaults(
+withDefaults(
   defineProps<{
-    id: string;
-    label: string;
-    labelOn?: string;
-    labelOff?: string;
+    id: string
+    label: string
+    labelOn?: string
+    labelOff?: string
   }>(),
   {
-    labelOn: "On",
-    labelOff: "Off",
+    labelOn: 'On',
+    labelOff: 'Off',
   },
-);
+)
 
-const model = defineModel<boolean>({ required: true });
+const model = defineModel<boolean>({ required: true })
 </script>
 
 <template>

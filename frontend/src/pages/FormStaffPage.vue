@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { ref, reactive, computed, watch, toRef } from "vue";
+import { ref, reactive, computed, watch, toRef } from 'vue'
 // Carbon
-import "@carbon/web-components/es/components/ui-shell/index";
-import "@carbon/web-components/es/components/breadcrumb/index";
-import "@carbon/web-components/es/components/tooltip/index";
+import '@carbon/web-components/es/components/ui-shell/index'
+import '@carbon/web-components/es/components/breadcrumb/index'
+import '@carbon/web-components/es/components/tooltip/index'
 // Composables
-import { useRouter } from "vue-router";
-import { useEventBus } from "@vueuse/core";
-import { useFetchTo, usePost } from "@/composables/useFetch";
-import { useFocus } from "@/composables/useFocus";
-import { isSmallScreen, isTouchScreen } from "@/composables/useScreenSize";
+import { useRouter } from 'vue-router'
+import { useEventBus } from '@vueuse/core'
+import { useFetchTo, usePost } from '@/composables/useFetch'
+import { useFocus } from '@/composables/useFocus'
+import { isSmallScreen, isTouchScreen } from '@/composables/useScreenSize'
 import {
   BusinessTypeEnum,
   ClientTypeEnum,
@@ -19,7 +19,7 @@ import {
   type FuzzyMatcherEvent,
   type FuzzyMatchResult,
   type UserRole,
-} from "@/dto/CommonTypesDto";
+} from '@/dto/CommonTypesDto'
 import {
   emptyContact,
   newFormDataDto,
@@ -28,473 +28,454 @@ import {
   type FormDataDto,
   defaultLocation,
   defaultContactType,
-} from "@/dto/ApplyClientNumberDto";
-import {
-  getEnumKeyByEnumValue,
-  convertFieldNameToSentence,
-} from "@/services/ForestClientService";
+} from '@/dto/ApplyClientNumberDto'
+import { getEnumKeyByEnumValue, convertFieldNameToSentence } from '@/services/ForestClientService'
 // Imported global validations
-import { getValidations } from "@/helpers/validators/StaffFormValidations";
+import { getValidations } from '@/helpers/validators/StaffFormValidations'
 import {
   submissionValidation,
   resetSubmissionValidators,
-} from "@/helpers/validators/SubmissionValidators";
+} from '@/helpers/validators/SubmissionValidators'
 
 // Imported Pages
-import IndividualClientInformationWizardStep from "@/pages/staffform/IndividualClientInformationWizardStep.vue";
-import FirstNationClientInformationWizardStep from "@/pages/staffform/FirstNationClientInformationWizardStep.vue";
-import CombinedClientInformationWizardStep from "@/pages/staffform/CombinedClientInformationWizardStep.vue";
-import BcRegisteredClientInformationWizardStep from "@/pages/staffform/BcRegisteredClientInformationWizardStep.vue";
-import LocationsWizardStep from "@/pages/staffform/LocationsWizardStep.vue";
-import ContactsWizardStep from "@/pages/staffform/ContactsWizardStep.vue";
-import ReviewWizardStep from "@/pages/staffform/ReviewWizardStep.vue";
+import IndividualClientInformationWizardStep from '@/pages/staffform/IndividualClientInformationWizardStep.vue'
+import FirstNationClientInformationWizardStep from '@/pages/staffform/FirstNationClientInformationWizardStep.vue'
+import CombinedClientInformationWizardStep from '@/pages/staffform/CombinedClientInformationWizardStep.vue'
+import BcRegisteredClientInformationWizardStep from '@/pages/staffform/BcRegisteredClientInformationWizardStep.vue'
+import LocationsWizardStep from '@/pages/staffform/LocationsWizardStep.vue'
+import ContactsWizardStep from '@/pages/staffform/ContactsWizardStep.vue'
+import ReviewWizardStep from '@/pages/staffform/ReviewWizardStep.vue'
 
 // Session
-import ForestClientUserSession from "@/helpers/ForestClientUserSession";
+import ForestClientUserSession from '@/helpers/ForestClientUserSession'
 
-// @ts-ignore
-import ArrowRight16 from "@carbon/icons-vue/es/arrow--right/16";
-import Check16 from "@carbon/icons-vue/es/checkmark/16";
+// @ts-expect-error No type declarations for this Carbon ES module
+import ArrowRight16 from '@carbon/icons-vue/es/arrow--right/16'
+import Check16 from '@carbon/icons-vue/es/checkmark/16'
 
-const userRoles = ForestClientUserSession.authorities as UserRole[];
+const userRoles = ForestClientUserSession.authorities as UserRole[]
 
-const isAdminInd = computed(() => userRoles.includes("CLIENT_ADMIN"));
+const isAdminInd = computed(() => userRoles.includes('CLIENT_ADMIN'))
 
 const clientTypesList = computed(() => {
   const list: CodeNameType[] = [
-    { code: "I", name: "Individual" },
-    { code: "BCR", name: "BC registered business" },
-    { code: "R", name: "First Nation" },
-    { code: "G", name: "Government" },
-    { code: "F", name: "Ministry of Forests" }
-  ];
+    { code: 'I', name: 'Individual' },
+    { code: 'BCR', name: 'BC registered business' },
+    { code: 'R', name: 'First Nation' },
+    { code: 'G', name: 'Government' },
+    { code: 'F', name: 'Ministry of Forests' },
+  ]
 
   if (isAdminInd.value) {
-    list.push({ code: "U", name: "Unregistered company" });
+    list.push({ code: 'U', name: 'Unregistered company' })
   }
 
-  return list;
-});
+  return list
+})
 
-const notificationBus = useEventBus<ValidationMessageType | undefined>(
-  "error-notification"
-);
-const errorBus = useEventBus<ValidationMessageType[]>(
-  "submission-error-notification"
-);
-const overlayBus = useEventBus<boolean>("overlay-event");
-const fuzzyBus = useEventBus<FuzzyMatcherEvent>("fuzzy-error-notification");
-const revalidateBus = useEventBus<string[] | undefined>("revalidate-bus");
+const notificationBus = useEventBus<ValidationMessageType | undefined>('error-notification')
+const errorBus = useEventBus<ValidationMessageType[]>('submission-error-notification')
+const overlayBus = useEventBus<boolean>('overlay-event')
+const fuzzyBus = useEventBus<FuzzyMatcherEvent>('fuzzy-error-notification')
+const revalidateBus = useEventBus<string[] | undefined>('revalidate-bus')
 
 // Route related
-const router = useRouter();
+const router = useRouter()
 
-const { setScrollPoint } = useFocus();
+const { setScrollPoint } = useFocus()
 
-const formData = reactive<FormDataDto>({ ...newFormDataDto() });
+const formData = reactive<FormDataDto>({ ...newFormDataDto() })
 
 // Tab system
 const progressData = reactive([
   {
-    title: "Client information",
-    subtitle: "Step 1",
-    kind: "current",
+    title: 'Client information',
+    subtitle: 'Step 1',
+    kind: 'current',
     disabled: false,
     valid: false,
     step: 0,
   },
   {
-    title: "Locations",
-    subtitle: "Step 2",
-    kind: "incomplete",
+    title: 'Locations',
+    subtitle: 'Step 2',
+    kind: 'incomplete',
     disabled: true,
     valid: false,
     step: 1,
   },
   {
-    title: "Contacts",
-    subtitle: "Step 3",
-    kind: "incomplete",
+    title: 'Contacts',
+    subtitle: 'Step 3',
+    kind: 'incomplete',
     disabled: true,
     valid: false,
     step: 2,
   },
   {
-    title: "Review",
-    subtitle: "Step 4",
-    kind: "incomplete",
+    title: 'Review',
+    subtitle: 'Step 4',
+    kind: 'incomplete',
     disabled: true,
     valid: false,
     step: 3,
   },
-]);
-const currentTab = ref(0);
+])
+const currentTab = ref(0)
 
-const isLast = computed(() => currentTab.value === progressData.length - 1);
-const isFirst = computed(() => currentTab.value === 0);
+const isLast = computed(() => currentTab.value === progressData.length - 1)
+const isFirst = computed(() => currentTab.value === 0)
 
-const checkStepValidity = (stepNumber: number): boolean =>
-  progressData[stepNumber].valid;
+const checkStepValidity = (stepNumber: number): boolean => progressData[stepNumber].valid
 
 const validateStep = (valid: boolean) => {
-  progressData[currentTab.value].valid = valid;
+  progressData[currentTab.value].valid = valid
   if (valid) {
-    const nextStep = progressData.find(
-      (step: any) => step.step === currentTab.value + 1
-    );
-    if (nextStep) nextStep.disabled = false;
+    const nextStep = progressData.find((step: any) => step.step === currentTab.value + 1)
+    if (nextStep) nextStep.disabled = false
   }
-};
+}
 
 const onCancel = () => {
-  router.push("/");
-};
+  router.push('/')
+}
 
-const matchError = ref(false);
-const isExactMatch = ref(false);
+const matchError = ref(false)
+const isExactMatch = ref(false)
 
 watch(formData, () => {
-  reviewStatement.value = false;
+  reviewStatement.value = false
 
   if (matchError.value) {
-    fuzzyBus.emit(undefined);
-    resetSubmissionValidators();
-    revalidateBus.emit();
-    matchError.value = false;
+    fuzzyBus.emit(undefined)
+    resetSubmissionValidators()
+    revalidateBus.emit()
+    matchError.value = false
   }
-});
+})
 
-const reviewStatement = ref(false);
+const reviewStatement = ref(false)
 
 watch(reviewStatement, (reviewed) => {
-  validateStep(reviewed);
-});
+  validateStep(reviewed)
+})
 
 const lookForMatches = (onEmpty: () => void) => {
-  overlayBus.emit({ isVisible: true, message: "", showLoading: true });
+  overlayBus.emit({ isVisible: true, message: '', showLoading: true })
 
-  fuzzyBus.emit(undefined);
-  errorBus.emit([]);
-  notificationBus.emit(undefined);
+  fuzzyBus.emit(undefined)
+  errorBus.emit([])
+  notificationBus.emit(undefined)
 
   const { response, error, handleErrorDefault } = usePost(
-    "/api/clients/matches",
+    '/api/clients/matches',
     toRef(formData).value,
     {
       skipDefaultErrorHandling: true,
       headers: {
-        "X-STEP": `${currentTab.value + 1}`,
+        'X-STEP': `${currentTab.value + 1}`,
       },
-    }
-  );
+    },
+  )
 
   watch([response], () => {
     if (response.value.status === 204) {
-      matchError.value = false;
-      overlayBus.emit({ isVisible: false, message: "", showLoading: false });
-      onEmpty();
+      matchError.value = false
+      overlayBus.emit({ isVisible: false, message: '', showLoading: false })
+      onEmpty()
     }
-  });
+  })
 
   const getFuzzyNotificationId = (field: string) => {
-    let id = "global";
-    const parts = field.split(".");
+    let id = 'global'
+    const parts = field.split('.')
 
     // Example: location.addresses[0]
-    if (parts[0] === "location") {
-      id = parts[0] + "-" + parts[1];
+    if (parts[0] === 'location') {
+      id = parts[0] + '-' + parts[1]
 
       // Result: location-addresses-0
-      id = id.replace(/\[/g, "-").replace(/]/g, "");
+      id = id.replace(/\[/g, '-').replace(/]/g, '')
     }
-    return id;
-  };
+    return id
+  }
 
   watch([error], () => {
     // Disable the overlay
-    overlayBus.emit({ isVisible: false, message: "", showLoading: false });
+    overlayBus.emit({ isVisible: false, message: '', showLoading: false })
 
-    let firstNonGlobalId: string;
+    let firstNonGlobalId: string
 
     if (error.value.response?.status === 409) {
-      const data: FuzzyMatchResult[] = error.value.response.data as FuzzyMatchResult[];
+      const data: FuzzyMatchResult[] = error.value.response.data as FuzzyMatchResult[]
 
-      matchError.value = true;
-      isExactMatch.value = data.some((match) => match.fuzzy === false);
+      matchError.value = true
+      isExactMatch.value = data.some((match) => match.fuzzy === false)
 
-      const fuzzyEventList: Record<string, FuzzyMatcherEvent> = {};
+      const fuzzyEventList: Record<string, FuzzyMatcherEvent> = {}
       for (const result of data) {
-        const { field } = result;
-        const id = getFuzzyNotificationId(field);
-        let fuzzyEvent = fuzzyEventList[id];
+        const { field } = result
+        const id = getFuzzyNotificationId(field)
+        let fuzzyEvent = fuzzyEventList[id]
         if (!fuzzyEvent) {
           fuzzyEvent = {
             id,
             matches: [],
-          };
-          fuzzyEventList[id] = fuzzyEvent;
+          }
+          fuzzyEventList[id] = fuzzyEvent
         }
 
         // Results with the same derived id are grouped in the same event
-        fuzzyEvent.matches.push(result);
+        fuzzyEvent.matches.push(result)
       }
       for (const id in fuzzyEventList) {
-        const fuzzyEvent = fuzzyEventList[id];
-        fuzzyBus.emit(fuzzyEvent);
-        if (!firstNonGlobalId && id !== "global") {
-          firstNonGlobalId = id;
+        const fuzzyEvent = fuzzyEventList[id]
+        fuzzyBus.emit(fuzzyEvent)
+        if (!firstNonGlobalId && id !== 'global') {
+          firstNonGlobalId = id
         }
       }
     } else {
-      handleErrorDefault();
+      handleErrorDefault()
     }
 
     if (firstNonGlobalId) {
-      setScrollPoint(firstNonGlobalId);
+      setScrollPoint(firstNonGlobalId)
     } else {
-      setScrollPoint("top-notification");
+      setScrollPoint('top-notification')
     }
-  });
-};
+  })
+}
 
 const moveToNextStep = () => {
-  currentTab.value++;
-  progressData[currentTab.value - 1].kind = "complete";
-  progressData[currentTab.value].kind = "current";
-  setScrollPoint("step-title");
+  currentTab.value++
+  progressData[currentTab.value - 1].kind = 'complete'
+  progressData[currentTab.value].kind = 'current'
+  setScrollPoint('step-title')
 
   // reset matcherError
-  matchError.value = false;
+  matchError.value = false
 
   // reset reviewStatement
-  reviewStatement.value = false;
+  reviewStatement.value = false
 
-  resetSubmissionValidators();
+  resetSubmissionValidators()
 
-  fuzzyBus.emit(undefined);
+  fuzzyBus.emit(undefined)
 
   //This fixes the index
-  formData.location.addresses.forEach(
-    (address: Address, index: number) => (address.index = index)
-  );
-  formData.location.contacts.forEach(
-    (contact: Contact, index: number) => (contact.index = index)
-  );
-};
+  formData.location.addresses.forEach((address: Address, index: number) => (address.index = index))
+  formData.location.contacts.forEach((contact: Contact, index: number) => (contact.index = index))
+}
 
 const onNext = () => {
   //This will trigger and force the validation of the current step
   //We don't pass any field id here to force the validation of all fields
-  revalidateBus.emit();
+  revalidateBus.emit()
 
   //This is now inside a setTimeout to allow the revalidateBus to finish
   setTimeout(() => {
-    notificationBus.emit(undefined);
+    notificationBus.emit(undefined)
     if (currentTab.value + 1 < progressData.length) {
       if (reviewStatement.value || checkStepValidity(currentTab.value)) {
         if (reviewStatement.value) {
-          moveToNextStep();
+          moveToNextStep()
         } else {
-          lookForMatches(moveToNextStep);
+          lookForMatches(moveToNextStep)
         }
       } else {
-        setScrollPoint("top-notification");
+        setScrollPoint('top-notification')
       }
     }
-  }, 1);
-};
+  }, 1)
+}
 
 const onBack = () => {
-  notificationBus.emit(undefined);
+  notificationBus.emit(undefined)
   if (currentTab.value - 1 >= 0) {
-    currentTab.value--;
-    progressData[currentTab.value + 1].kind = "incomplete";
-    progressData[currentTab.value].kind = "current";
-    setScrollPoint("step-title");
-    setTimeout(revalidateBus.emit, 1000);
+    currentTab.value--
+    progressData[currentTab.value + 1].kind = 'incomplete'
+    progressData[currentTab.value].kind = 'current'
+    setScrollPoint('step-title')
+    setTimeout(revalidateBus.emit, 1000)
 
     // reset matcherError
-    matchError.value = false;
+    matchError.value = false
 
     // reset reviewStatement
-    reviewStatement.value = false;
+    reviewStatement.value = false
   }
-};
+}
 
 // Initialize the "primary" contact - the individual him/herself
 const applicantContact: Contact = {
   ...emptyContact,
   locationNames: [{ ...defaultLocation }],
   contactType: defaultContactType,
-};
+}
 
-const clientType = ref<CodeNameType>();
+const clientType = ref<CodeNameType>()
 
 const updateClientType = (value: CodeNameType | undefined) => {
-  fuzzyBus.emit(undefined);
+  fuzzyBus.emit(undefined)
   if (value) {
-    clientType.value = value;
+    clientType.value = value
 
     // reset formData
-    Object.assign(formData, newFormDataDto());
-    formData.notifyClientInd = "Y";
+    Object.assign(formData, newFormDataDto())
+    formData.notifyClientInd = 'Y'
 
     const commonBusinessInfo = {
       businessType: getEnumKeyByEnumValue(BusinessTypeEnum, BusinessTypeEnum.U),
       legalType: getEnumKeyByEnumValue(LegalTypeEnum, LegalTypeEnum.SP),
-      goodStandingInd: "Y",
-    };
+      goodStandingInd: 'Y',
+    }
 
     const updateFormData = (clientTypeEnum?: ClientTypeEnum) => {
-      Object.assign(formData.businessInformation, commonBusinessInfo);
+      Object.assign(formData.businessInformation, commonBusinessInfo)
       if (clientTypeEnum) {
         formData.businessInformation.clientType = getEnumKeyByEnumValue(
           ClientTypeEnum,
-          clientTypeEnum
-        );
+          clientTypeEnum,
+        )
       }
-      formData.location.contacts[0] = applicantContact;
-    };
+      formData.location.contacts[0] = applicantContact
+    }
 
     switch (value.code) {
-      case "I":
-        updateFormData(ClientTypeEnum.I);
-        break;
-      case "R":
-        updateFormData(undefined);
-        break;
-      case "G":
-        updateFormData(ClientTypeEnum.G);
-        break;
-      case "F":
-        updateFormData(ClientTypeEnum.F);
-        break;
-      case "U":
-        updateFormData(ClientTypeEnum.U);
-        break;
+      case 'I':
+        updateFormData(ClientTypeEnum.I)
+        break
+      case 'R':
+        updateFormData(undefined)
+        break
+      case 'G':
+        updateFormData(ClientTypeEnum.G)
+        break
+      case 'F':
+        updateFormData(ClientTypeEnum.F)
+        break
+      case 'U':
+        updateFormData(ClientTypeEnum.U)
+        break
       default:
-        break;
+        break
     }
   } else {
-    clientType.value = null;
+    clientType.value = null
   }
-};
+}
 
-const validation = reactive<Record<string, boolean>>({});
+const validation = reactive<Record<string, boolean>>({})
 
 const goToStep = (index: number, skipCheck: boolean = false) => {
-  if (skipCheck || (index <= currentTab.value && checkStepValidity(index)))
-    currentTab.value = index;
-  else notificationBus.emit({ fieldId: "missing.info", errorMsg: "" });
-  revalidateBus.emit();
-};
+  if (skipCheck || (index <= currentTab.value && checkStepValidity(index))) currentTab.value = index
+  else notificationBus.emit({ fieldId: 'missing.info', errorMsg: '' })
+  revalidateBus.emit()
+}
 
-const submitBtnDisabled = ref(false);
-const nextBtnDisabled = ref(false);
+const submitBtnDisabled = ref(false)
+const nextBtnDisabled = ref(false)
 
 const submit = () => {
-  revalidateBus.emit();
-  errorBus.emit([]);
-  notificationBus.emit(undefined);
+  revalidateBus.emit()
+  errorBus.emit([])
+  notificationBus.emit(undefined)
 
   const {
     response,
     error,
     fetch: fetchSubmission,
     handleErrorDefault,
-  } = usePost("/api/clients/submissions/staff", toRef(formData).value, {
+  } = usePost('/api/clients/submissions/staff', toRef(formData).value, {
     skip: true,
     skipDefaultErrorHandling: true,
-  });
+  })
 
   watch([response], () => {
     if (response.value.status === 201) {
-      overlayBus.emit({ isVisible: false, message: "", showLoading: false });
+      overlayBus.emit({ isVisible: false, message: '', showLoading: false })
       router.push({
-        name: "staff-confirmation",
+        name: 'staff-confirmation',
         state: {
-          clientNumber: response.value.headers["x-client-id"],
+          clientNumber: response.value.headers['x-client-id'],
           clientEmail: formData.location.contacts[0].email,
-          notifyClientInd: formData.notifyClientInd
+          notifyClientInd: formData.notifyClientInd,
         },
-      });
+      })
     }
-  });
+  })
 
   watch([error], () => {
     // reset the button to allow a new submission attempt
-    submitBtnDisabled.value = false;
+    submitBtnDisabled.value = false
     //Disable the overlay
-    overlayBus.emit({ isVisible: false, message: "", showLoading: false });
+    overlayBus.emit({ isVisible: false, message: '', showLoading: false })
 
     if (error.value.response?.status === 400) {
-      const validationErrors: ValidationMessageType[] =
-        error.value.response?.data;
+      const validationErrors: ValidationMessageType[] = error.value.response?.data
 
       validationErrors.forEach((errorItem: ValidationMessageType) =>
         notificationBus.emit({
-          fieldId: "server.validation.error",
+          fieldId: 'server.validation.error',
           fieldName: convertFieldNameToSentence(errorItem.fieldId),
           errorMsg: errorItem.errorMsg,
-        })
-      );
+        }),
+      )
     } else if (error.value.response?.status === 408) {
       router.push({
-        name: "staff-processing",
+        name: 'staff-processing',
         params: {
-          submissionId: error.value.response.headers["x-sub-id"],
+          submissionId: error.value.response.headers['x-sub-id'],
         },
         state: {
           clientEmail: formData.location.contacts[0].email,
-          notifyClientInd: formData.notifyClientInd
+          notifyClientInd: formData.notifyClientInd,
         },
-      });
+      })
     } else {
-      handleErrorDefault();
+      handleErrorDefault()
     }
 
-    setScrollPoint("top-notification");
-  });
+    setScrollPoint('top-notification')
+  })
 
   setTimeout(() => {
     if (checkStepValidity(currentTab.value)) {
-      submitBtnDisabled.value = true;
-      overlayBus.emit({ isVisible: true, message: "", showLoading: true });
-      fetchSubmission();
+      submitBtnDisabled.value = true
+      overlayBus.emit({ isVisible: true, message: '', showLoading: true })
+      fetchSubmission()
     }
-  }, 1);
-};
+  }, 1)
+}
 
-const submissionLimitCheck = ref([]);
+const submissionLimitCheck = ref([])
 
-const { error: submissionLimitError, 
-        handleErrorDefault: submissionLimitHandleError 
-      } = useFetchTo(
-  "/api/submission-limit",
+const { error: submissionLimitError, handleErrorDefault: submissionLimitHandleError } = useFetchTo(
+  '/api/submission-limit',
   submissionLimitCheck,
   {
     skipDefaultErrorHandling: true,
-  }
-);
+  },
+)
 
 watch(submissionLimitError, () => {
   if (submissionLimitError.value.response?.status === 400) {
-    const validationErrors: ValidationMessageType[] =
-      submissionLimitError.value.response?.data;
+    const validationErrors: ValidationMessageType[] = submissionLimitError.value.response?.data
 
     validationErrors.forEach((errorItem: ValidationMessageType) =>
       notificationBus.emit({
-        fieldId: "server.validation.error",
-        fieldName: "",
+        fieldId: 'server.validation.error',
+        fieldName: '',
         errorMsg: errorItem.errorMsg,
-      })
-    );
+      }),
+    )
 
-    nextBtnDisabled.value = true;
-    return;
+    nextBtnDisabled.value = true
+    return
   }
-  submissionLimitHandleError();
-});
+  submissionLimitHandleError()
+})
 </script>
 
 <template>
@@ -545,7 +526,7 @@ watch(submissionLimitError, () => {
         <div class="form-steps-section">
           <h2 data-focus="focus-0" tabindex="-1">
             <div data-scroll="step-title" class="header-offset"></div>
-            {{ progressData[0].title}}
+            {{ progressData[0].title }}
           </h2>
 
           <combo-box-input-component
@@ -572,7 +553,7 @@ watch(submissionLimitError, () => {
             :user-roles="userRoles"
             @valid="validateStep"
           />
-          
+
           <bc-registered-client-information-wizard-step
             v-if="clientType?.code === 'BCR'"
             :active="currentTab == 0"
@@ -600,7 +581,7 @@ watch(submissionLimitError, () => {
         <div class="form-steps-section">
           <h2 data-focus="focus-0" tabindex="-1">
             <div data-scroll="step-title" class="header-offset"></div>
-            {{ progressData[1].title}}
+            {{ progressData[1].title }}
           </h2>
           <locations-wizard-step
             :active="currentTab == 1"
@@ -615,7 +596,7 @@ watch(submissionLimitError, () => {
         <div class="form-steps-section">
           <h2 data-focus="focus-0" tabindex="-1">
             <div data-scroll="step-title" class="header-offset"></div>
-            {{ progressData[2].title}}
+            {{ progressData[2].title }}
           </h2>
           <contacts-wizard-step
             :active="currentTab == 2"
@@ -625,23 +606,23 @@ watch(submissionLimitError, () => {
           />
         </div>
       </div>
-      
+
       <div v-if="currentTab == 3" class="form-steps-04">
         <div class="form-steps-section form-steps-section-04">
           <h2 data-scroll="scroll-3" data-focus="focus-3" tabindex="-1">
             <div data-scroll="step-title" class="header-offset"></div>
-            {{ progressData[3].title}}
+            {{ progressData[3].title }}
           </h2>
           <span class="body-02">
             Make any changes by using the "Edit" buttons in each section below
           </span>
 
           <review-wizard-step
-              :data="formData"
-              :active="currentTab == 3"
-              @valid="validateStep"
-              :goToStep="goToStep"
-            />
+            :data="formData"
+            :active="currentTab == 3"
+            @valid="validateStep"
+            :goToStep="goToStep"
+          />
         </div>
       </div>
 
@@ -687,13 +668,13 @@ watch(submissionLimitError, () => {
 
               <cds-button
                 v-if="isLast"
-                  data-test="wizard-submit-button"
-                  data-text="Submit"
-                  kind="primary"
-                  size="lg"
-                  @click.prevent="submit"
-                  :disabled="submitBtnDisabled"
-                >
+                data-test="wizard-submit-button"
+                data-text="Submit"
+                kind="primary"
+                size="lg"
+                @click.prevent="submit"
+                :disabled="submitBtnDisabled"
+              >
                 <span>Create client</span>
                 <Check16 slot="icon" />
               </cds-button>
@@ -722,6 +703,6 @@ watch(submissionLimitError, () => {
           </div>
         </div>
       </div>
-    </div>  
+    </div>
   </div>
 </template>

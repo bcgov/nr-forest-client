@@ -1,126 +1,115 @@
 <script setup lang="ts">
-import { reactive, watch, ref, onMounted, getCurrentInstance } from "vue";
+import { reactive, watch, ref, getCurrentInstance } from 'vue'
 // Carbon
-import "@carbon/web-components/es/components/button/index";
+import '@carbon/web-components/es/components/button/index'
 // Importing composables
-import { useFocus } from "@/composables/useFocus";
 // Importing types
-import type { CodeDescrType, CodeNameType } from "@/dto/CommonTypesDto";
-import type { Contact } from "@/dto/ApplyClientNumberDto";
+import type { CodeDescrType, CodeNameType } from '@/dto/CommonTypesDto'
+import type { Contact } from '@/dto/ApplyClientNumberDto'
 // Importing validatons
-import { getValidations } from "@/helpers/validators/GlobalValidators";
-import { submissionValidation } from "@/helpers/validators/SubmissionValidators";
-import { getContactDescription } from "@/services/ForestClientService";
-// @ts-ignore
-import Delete16 from "@carbon/icons-vue/es/trash-can/16";
-// @ts-ignore
-import Logout16 from "@carbon/icons-vue/es/logout/16";
+import { getValidations } from '@/helpers/validators/GlobalValidators'
+import { submissionValidation } from '@/helpers/validators/SubmissionValidators'
+import { getContactDescription } from '@/services/ForestClientService'
+// @ts-expect-error No type declarations for this Carbon ES module
+import Delete16 from '@carbon/icons-vue/es/trash-can/16'
+// @ts-expect-error No type declarations for this Carbon ES module
+import Logout16 from '@carbon/icons-vue/es/logout/16'
 
 //Define the input properties for this component
 const props = defineProps<{
-  id: number;
-  modelValue: Contact;
-  enabled?: boolean;
-  roleList: Array<CodeNameType>;
-  addressList: Array<CodeNameType>;
-  validations: Array<Function>;
-  revalidate?: boolean;
-  hideAddressNameField?: boolean;
-  requiredLabel?: boolean;
-}>();
+  id: number
+  modelValue: Contact
+  enabled?: boolean
+  roleList: Array<CodeNameType>
+  addressList: Array<CodeNameType>
+  validations: Array<(...args: any[]) => any>
+  revalidate?: boolean
+  hideAddressNameField?: boolean
+  requiredLabel?: boolean
+}>()
 
 //Events we emit during component lifecycle
 const emit = defineEmits<{
-  (e: "valid", value: boolean): void;
-  (e: "update:model-value", value: Contact | undefined): void;
-  (e: "remove", value: number): void;
-}>();
+  (e: 'valid', value: boolean): void
+  (e: 'update:model-value', value: Contact | undefined): void
+  (e: 'remove', value: number): void
+}>()
 
-const { safeSetFocusedComponent } = useFocus();
-const noValidation = (value: string) => "";
+const noValidation = (_value: string) => ''
 
 //We set it as a separated ref due to props not being updatable
-const selectedValue = reactive<Contact>(props.modelValue);
+const selectedValue = reactive<Contact>(props.modelValue)
 const validateData =
-  props.validations.length === 0
-    ? noValidation
-    : props.validations[0]("Name", props.id + "");
-const error = ref<string | undefined>("");
+  props.validations.length === 0 ? noValidation : props.validations[0]('Name', props.id + '')
+const error = ref<string | undefined>('')
 
 const uniquenessValidation = () => {
-  error.value = validateData(
-    `${selectedValue.firstName} ${selectedValue.lastName}`
-  );
-};
+  error.value = validateData(`${selectedValue.firstName} ${selectedValue.lastName}`)
+}
 
 //Watch for changes on the input
 watch([selectedValue], () => {
-  uniquenessValidation();
-  emit("update:model-value", selectedValue);
-});
+  uniquenessValidation()
+  emit('update:model-value', selectedValue)
+})
 
 watch(
   () => props.revalidate,
   () => uniquenessValidation(),
-  { immediate: true }
-);
+  { immediate: true },
+)
 
 //Validations
-const validation = reactive<Record<string, boolean>>({});
+const validation = reactive<Record<string, boolean>>({})
 
 const checkValid = () =>
   Object.values(validation).reduce(
-    (accumulator: boolean, currentValue: boolean) =>
-      accumulator && currentValue,
-    true
-  );
+    (accumulator: boolean, currentValue: boolean) => accumulator && currentValue,
+    true,
+  )
 
-watch([validation], () => emit("valid", checkValid()));
-emit("valid", false);
+watch([validation], () => emit('valid', checkValid()))
+emit('valid', false)
 
 //Data conversion
 
-const nameTypeToCodeDescr = (
-  value: CodeNameType | undefined
-): CodeDescrType => {
-  if (value) return { value: value.code, text: value.name };
-  return { value: "", text: "" };
-};
+const nameTypeToCodeDescr = (value: CodeNameType | undefined): CodeDescrType => {
+  if (value) return { value: value.code, text: value.name }
+  return { value: '', text: '' }
+}
 
-const nameTypesToCodeDescr = (
-  values: CodeNameType[] | undefined
-): CodeDescrType[] => {
-  if (values) return values.map(nameTypeToCodeDescr);
-  return [];
-};
+const nameTypesToCodeDescr = (values: CodeNameType[] | undefined): CodeDescrType[] => {
+  if (values) return values.map(nameTypeToCodeDescr)
+  return []
+}
 
 const updateContactType = (value: CodeNameType | undefined) => {
   if (value) {
-    selectedValue.contactType = { value: value.code, text: value.name };
+    selectedValue.contactType = { value: value.code, text: value.name }
   }
-};
+}
 
-const changePersonalInfoModalActive = ref(false);
+const changePersonalInfoModalActive = ref(false)
 
-const instance = getCurrentInstance();
-const session = instance?.appContext.config.globalProperties.$session;
+const instance = getCurrentInstance()
+const session = instance?.appContext.config.globalProperties.$session
 
 const logoutAndRedirect = () => {
-  window.open("https://www.bceid.ca/", "_blank", "noopener");
-  session?.logOut();
+  window.open('https://www.bceid.ca/', '_blank', 'noopener')
+  session?.logOut()
 }
 
 const contactName = (contact: Contact, contactId: number) => {
-  if(contactId === 0) return "Primary contact";
-  if (!contact) return "Additional contact";
-  const name = `${contact.firstName} ${contact.lastName}`;
-  if (!name.trim()) return "Additional contact";
-  return name;
-};
+  if (contactId === 0) return 'Primary contact'
+  if (!contact) return 'Additional contact'
+  const name = `${contact.firstName} ${contact.lastName}`
+  if (!name.trim()) return 'Additional contact'
+  return name
+}
 </script>
 
 <template>
-  <div class="frame-01" :data-text="`${contactName(selectedValue,id)}`">
+  <div class="frame-01" :data-text="`${contactName(selectedValue, id)}`">
     <div v-if="id === 0" class="card">
       <div>
         <cds-inline-notification
@@ -129,7 +118,8 @@ const contactName = (contact: Contact, contactId: number) => {
           open="true"
           kind="info"
           hide-close-button="true"
-          title="">
+          title=""
+        >
           <p class="cds--inline-notification-content">
             <strong>Read-only: </strong>
             If something is incorrect
@@ -167,7 +157,7 @@ const contactName = (contact: Contact, contactId: number) => {
         v-model="selectedValue.firstName"
         :validations="[
           ...getValidations('location.contacts.*.firstName'),
-          submissionValidation(`location.contacts[${id}].firstName`)
+          submissionValidation(`location.contacts[${id}].firstName`),
         ]"
         :enabled="enabled"
         required
@@ -185,7 +175,7 @@ const contactName = (contact: Contact, contactId: number) => {
         v-model="selectedValue.lastName"
         :validations="[
           ...getValidations('location.contacts.*.lastName'),
-          submissionValidation(`location.contacts[${id}].lastName`)
+          submissionValidation(`location.contacts[${id}].lastName`),
         ]"
         :enabled="enabled"
         required
@@ -203,7 +193,7 @@ const contactName = (contact: Contact, contactId: number) => {
         v-model="selectedValue.email"
         :validations="[
           ...getValidations('location.contacts.*.email'),
-          submissionValidation(`location.contacts[${id}].email`)
+          submissionValidation(`location.contacts[${id}].email`),
         ]"
         :enabled="enabled"
         required
@@ -224,7 +214,7 @@ const contactName = (contact: Contact, contactId: number) => {
       :enabled="true"
       :validations="[
         ...getValidations('location.contacts.*.phoneNumber'),
-        submissionValidation(`location.contacts[${id}].phoneNumber`)
+        submissionValidation(`location.contacts[${id}].phoneNumber`),
       ]"
       required
       :requiredLabel="requiredLabel"
@@ -240,7 +230,7 @@ const contactName = (contact: Contact, contactId: number) => {
       :model-value="roleList"
       :validations="[
         ...getValidations('location.contacts.*.contactType.text'),
-        submissionValidation(`location.contacts[${id}].contactType`)
+        submissionValidation(`location.contacts[${id}].contactType`),
       ]"
       required
       :requiredLabel="requiredLabel"
@@ -256,16 +246,16 @@ const contactName = (contact: Contact, contactId: number) => {
       tip="A contact can have more than one address"
       :initial-value="''"
       :model-value="addressList"
-      :selectedValues="selectedValue.locationNames?.map((location:CodeDescrType) => location?.text)"
+      :selectedValues="
+        selectedValue.locationNames?.map((location: CodeDescrType) => location?.text)
+      "
       :validations="[
         ...getValidations('location.contacts.*.locationNames'),
-        submissionValidation(`location.contacts[${id}].locationNames`)
+        submissionValidation(`location.contacts[${id}].locationNames`),
       ]"
       required
       :requiredLabel="requiredLabel"
-      @update:selected-value="
-        selectedValue.locationNames = nameTypesToCodeDescr($event)
-      "
+      @update:selected-value="selectedValue.locationNames = nameTypesToCodeDescr($event)"
       @empty="validation.locationNames = !$event"
       @error="validation.locationNames = !$event"
     />
@@ -320,7 +310,6 @@ const contactName = (contact: Contact, contactId: number) => {
         Logout and redirect
         <Logout16 slot="icon" />
       </cds-modal-footer-button>
-
     </cds-modal-footer>
   </cds-modal>
 </template>

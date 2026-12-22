@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref, watch } from "vue";
-import * as jsonpatch from "fast-json-patch";
-import type { ClientDetails, CodeNameType, SaveEvent, UserRole } from "@/dto/CommonTypesDto";
-import RegistrationNumber from "@/pages/client-details/RegistrationNumber.vue";
+import { computed, nextTick, reactive, ref, watch } from 'vue'
+import * as jsonpatch from 'fast-json-patch'
+import type { ClientDetails, CodeNameType, SaveEvent, UserRole } from '@/dto/CommonTypesDto'
+import RegistrationNumber from '@/pages/client-details/RegistrationNumber.vue'
 import {
   getFormattedHtml,
   getTagColorByClientStatus,
@@ -11,138 +11,139 @@ import {
   removePrefix,
   formatDate,
   preserveUnchangedData,
-} from "@/services/ForestClientService";
+} from '@/services/ForestClientService'
 
-import Check20 from "@carbon/icons-vue/es/checkmark--filled/20";
-import Warning20 from "@carbon/icons-vue/es/warning--filled/20";
-import Information16 from "@carbon/icons-vue/es/information/16";
-import Edit16 from "@carbon/icons-vue/es/edit/16";
-import Save16 from "@carbon/icons-vue/es/save/16";
-import Close16 from "@carbon/icons-vue/es/close/16";
-import UserAvatar20 from "@carbon/icons-vue/es/user--avatar/20";
+import Check20 from '@carbon/icons-vue/es/checkmark--filled/20'
+import Warning20 from '@carbon/icons-vue/es/warning--filled/20'
+import Information16 from '@carbon/icons-vue/es/information/16'
+import Edit16 from '@carbon/icons-vue/es/edit/16'
+import Save16 from '@carbon/icons-vue/es/save/16'
+import Close16 from '@carbon/icons-vue/es/close/16'
+import UserAvatar20 from '@carbon/icons-vue/es/user--avatar/20'
 
 // Importing validators
-import { getValidations } from "@/helpers/validators/StaffFormValidations";
+import { getValidations } from '@/helpers/validators/StaffFormValidations'
 import {
   resetSubmissionValidators,
   submissionValidation,
-} from "@/helpers/validators/SubmissionValidators";
-import { useFetchTo } from "@/composables/useFetch";
-import { useEventBus } from "@vueuse/core";
-import type { SaveableComponent } from "./shared";
-import { optionalArray } from "@/helpers/validators/GlobalValidators";
+} from '@/helpers/validators/SubmissionValidators'
+import { useFetchTo } from '@/composables/useFetch'
+import { useEventBus } from '@vueuse/core'
+import type { SaveableComponent } from './shared'
+import { optionalArray } from '@/helpers/validators/GlobalValidators'
 
 const props = defineProps<{
-  data: ClientDetails;
-  userRoles: UserRole[];
-}>();
+  data: ClientDetails
+  userRoles: UserRole[]
+}>()
 
 const emit = defineEmits<{
-  (e: "save", payload: SaveEvent<ClientDetails>): void;
-}>();
+  (e: 'save', payload: SaveEvent<ClientDetails>): void
+}>()
 
-const revalidateBus = useEventBus<string[] | undefined>("revalidate-bus");
+const revalidateBus = useEventBus<string[] | undefined>('revalidate-bus')
 
-let originalData: ClientDetails;
-const formData = ref<ClientDetails>();
+let originalData: ClientDetails
+const formData = ref<ClientDetails>()
 
-const isEditing = ref(false);
-const hasAnyChange = ref(false);
+const isEditing = ref(false)
+const hasAnyChange = ref(false)
 
-const formatBirthdate = (birthdate: string) => new Date(birthdate).toISOString().split("T")[0];
+const formatBirthdate = (birthdate: string) => new Date(birthdate).toISOString().split('T')[0]
 
 const formatClientData = (data: ClientDetails) => {
-  const formattedData = JSON.parse(JSON.stringify(data));
+  const formattedData = JSON.parse(JSON.stringify(data))
   if (formattedData.client.birthdate) {
     try {
-      formattedData.client.birthdate = formatBirthdate(formattedData.client.birthdate);
+      formattedData.client.birthdate = formatBirthdate(formattedData.client.birthdate)
     } catch {
       // Intentionally ignoring formatting errors – fallback to original value
     }
   }
-  return formattedData;
-};
+  return formattedData
+}
 
 const resetFormData = () => {
-  originalData = formatClientData(props.data);
-  formData.value = formatClientData(props.data);
-  hasAnyChange.value = false;
-};
+  originalData = formatClientData(props.data)
+  formData.value = formatClientData(props.data)
+  hasAnyChange.value = false
+}
 
-resetFormData();
+resetFormData()
 
 watch(
   formData,
   () => {
     if (isEditing.value) {
-      const updatedData = preserveUnchangedData(formData.value, originalData);
-      hasAnyChange.value = JSON.stringify(updatedData) !== JSON.stringify(originalData);
+      const updatedData = preserveUnchangedData(formData.value, originalData)
+      hasAnyChange.value = JSON.stringify(updatedData) !== JSON.stringify(originalData)
     }
   },
   { deep: true },
-);
+)
 
-const saving = ref(false);
+const saving = ref(false)
 
 const edit = () => {
-  resetFormData();
-  isEditing.value = true;
-  saving.value = false;
-};
+  resetFormData()
+  isEditing.value = true
+  saving.value = false
+}
 
 const cancel = () => {
-  isEditing.value = false;
-};
+  isEditing.value = false
+}
 
 const lockEditing = () => {
-  isEditing.value = false;
-};
+  isEditing.value = false
+}
 
 const setSaving = (value: boolean) => {
-  saving.value = value;
-};
+  saving.value = value
+}
 
-defineExpose<SaveableComponent>({ lockEditing, setSaving });
+defineExpose<SaveableComponent>({ lockEditing, setSaving })
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- value anchors FieldId type
 const fieldIdList = [
-  "clientName",
-  "legalFirstName",
-  "legalMiddleName",
-  "acronym",
-  "doingBusinessAs",
-  "clientType",
-  "registrationNumber",
-  "workSafeBCNumber",
-  "birthdate",
-  "clientIdType",
-  "clientIdentification",
-  "clientStatus",
-  "notes",
-] as const;
+  'clientName',
+  'legalFirstName',
+  'legalMiddleName',
+  'acronym',
+  'doingBusinessAs',
+  'clientType',
+  'registrationNumber',
+  'workSafeBCNumber',
+  'birthdate',
+  'clientIdType',
+  'clientIdentification',
+  'clientStatus',
+  'notes',
+] as const
 
-type FieldId = (typeof fieldIdList)[number];
+type FieldId = (typeof fieldIdList)[number]
 
 type FieldConfigPath<T extends keyof ClientDetails> = {
-  path: T;
-  fields: (keyof ClientDetails[T])[];
-};
+  path: T
+  fields: (keyof ClientDetails[T])[]
+}
 
 type FieldConfigRoot = {
-  path?: "root";
-  fields: (keyof ClientDetails)[];
-};
+  path?: 'root'
+  fields: (keyof ClientDetails)[]
+}
 
-type FieldPath = keyof ClientDetails | "root";
+type FieldPath = keyof ClientDetails | 'root'
 
 type FieldConfig<T extends FieldPath = FieldPath> = T extends keyof ClientDetails
   ? FieldConfigPath<T>
-  : FieldConfigRoot;
+  : FieldConfigRoot
 
 /**
  * Local fields that either don't belong in the `client` property or whose name doesn't match any
  * `client` field.
  */
-type MapFieldId = Exclude<FieldId, keyof ClientDetails["client"]>;
+type MapFieldId = Exclude<FieldId, keyof ClientDetails['client']>
 
 /**
  * Maps local field names to data model fields with type-checking.
@@ -153,81 +154,81 @@ type MapFieldId = Exclude<FieldId, keyof ClientDetails["client"]>;
  * }
  */
 const dataModelMap: {
-  [key in MapFieldId]: FieldConfig;
+  [key in MapFieldId]: FieldConfig
 } = {
   doingBusinessAs: {
-    path: "root",
-    fields: ["doingBusinessAs"],
+    path: 'root',
+    fields: ['doingBusinessAs'],
   },
   acronym: {
-    path: "client",
-    fields: ["clientAcronym"],
+    path: 'client',
+    fields: ['clientAcronym'],
   },
   clientType: {
-    path: "client",
-    fields: ["clientTypeCode"],
+    path: 'client',
+    fields: ['clientTypeCode'],
   },
   registrationNumber: {
-    path: "client",
-    fields: ["registryCompanyTypeCode", "corpRegnNmbr"],
+    path: 'client',
+    fields: ['registryCompanyTypeCode', 'corpRegnNmbr'],
   },
   workSafeBCNumber: {
-    path: "client",
-    fields: ["wcbFirmNumber"],
+    path: 'client',
+    fields: ['wcbFirmNumber'],
   },
   clientIdType: {
-    path: "client",
-    fields: ["clientIdTypeCode"],
+    path: 'client',
+    fields: ['clientIdTypeCode'],
   },
   clientStatus: {
-    path: "client",
-    fields: ["clientStatusCode"],
+    path: 'client',
+    fields: ['clientStatusCode'],
   },
   notes: {
-    path: "client",
-    fields: ["clientComment"],
+    path: 'client',
+    fields: ['clientComment'],
   },
-};
+}
 
 const getRemovedFields = () => {
-  const result: FieldId[] = [];
+  const result: FieldId[] = []
   Object.keys(originalFieldsEditability.value).forEach((field: FieldId) => {
     if (originalFieldsEditability.value[field] && !fieldsEditability.value[field]) {
-      result.push(field);
+      result.push(field)
     }
-  });
-  return result;
-};
+  })
+  return result
+}
 
 const save = () => {
-  const updatedData = preserveUnchangedData(formData.value, originalData);
-  const removedFields = getRemovedFields();
+  const updatedData = preserveUnchangedData(formData.value, originalData)
+  const removedFields = getRemovedFields()
 
   // Clear the value of removed fields
   removedFields.forEach((localField: FieldId) => {
-    let path = "client";
-    let fields = [localField];
+    let path = 'client'
+    let fields = [localField]
     if (dataModelMap[localField]) {
-      ({ path, fields } = dataModelMap[localField]);
+      ;({ path, fields } = dataModelMap[localField])
     }
-    const data = path === "root" ? updatedData : updatedData[path];
+    const data = path === 'root' ? updatedData : updatedData[path]
     fields.forEach((field) => {
-      data[field] = null;
-    });
-  });
+      data[field] = null
+    })
+  })
 
-  const patch = jsonpatch.compare(originalData, updatedData);
+  const patch = jsonpatch.compare(originalData, updatedData)
 
-  emit("save", {
+  emit('save', {
     patch,
     updatedData,
     action: {
-      infinitive: "update",
-      pastParticiple: "updated",
+      infinitive: 'update',
+      pastParticiple: 'updated',
     },
-    operationType: "update",
-  });
-};
+    operationType: 'update',
+  })
+}
 
 const validation = reactive<Record<FieldId, boolean>>({
   clientName: true,
@@ -243,62 +244,62 @@ const validation = reactive<Record<FieldId, boolean>>({
   clientIdentification: true,
   clientStatus: true,
   notes: true,
-});
+})
 
 const checkValid = () =>
   Object.values(validation).reduce(
     (accumulator: boolean, currentValue: boolean) => accumulator && currentValue,
     true,
-  );
+  )
 
 const editRoles: Record<FieldId, UserRole[]> = {
-  clientName: ["CLIENT_ADMIN"],
-  legalFirstName: ["CLIENT_ADMIN"],
-  legalMiddleName: ["CLIENT_ADMIN"],
-  acronym: ["CLIENT_ADMIN", "CLIENT_SUSPEND", "CLIENT_EDITOR"],
-  doingBusinessAs: ["CLIENT_ADMIN"],
-  clientType: ["CLIENT_ADMIN"],
-  registrationNumber: ["CLIENT_ADMIN"],
-  workSafeBCNumber: ["CLIENT_ADMIN", "CLIENT_SUSPEND", "CLIENT_EDITOR"],
-  birthdate: ["CLIENT_ADMIN", "CLIENT_SUSPEND", "CLIENT_EDITOR"],
-  clientIdType: ["CLIENT_ADMIN", "CLIENT_SUSPEND", "CLIENT_EDITOR"],
-  clientIdentification: ["CLIENT_ADMIN", "CLIENT_SUSPEND", "CLIENT_EDITOR"],
-  clientStatus: ["CLIENT_ADMIN", "CLIENT_SUSPEND", "CLIENT_EDITOR"],
-  notes: ["CLIENT_ADMIN", "CLIENT_SUSPEND", "CLIENT_EDITOR"],
-};
+  clientName: ['CLIENT_ADMIN'],
+  legalFirstName: ['CLIENT_ADMIN'],
+  legalMiddleName: ['CLIENT_ADMIN'],
+  acronym: ['CLIENT_ADMIN', 'CLIENT_SUSPEND', 'CLIENT_EDITOR'],
+  doingBusinessAs: ['CLIENT_ADMIN'],
+  clientType: ['CLIENT_ADMIN'],
+  registrationNumber: ['CLIENT_ADMIN'],
+  workSafeBCNumber: ['CLIENT_ADMIN', 'CLIENT_SUSPEND', 'CLIENT_EDITOR'],
+  birthdate: ['CLIENT_ADMIN', 'CLIENT_SUSPEND', 'CLIENT_EDITOR'],
+  clientIdType: ['CLIENT_ADMIN', 'CLIENT_SUSPEND', 'CLIENT_EDITOR'],
+  clientIdentification: ['CLIENT_ADMIN', 'CLIENT_SUSPEND', 'CLIENT_EDITOR'],
+  clientStatus: ['CLIENT_ADMIN', 'CLIENT_SUSPEND', 'CLIENT_EDITOR'],
+  notes: ['CLIENT_ADMIN', 'CLIENT_SUSPEND', 'CLIENT_EDITOR'],
+}
 
 const clientNameLabel = computed(() =>
-  formData.value.client.clientTypeCode === "I" ? "Last name" : "Client name",
-);
+  formData.value.client.clientTypeCode === 'I' ? 'Last name' : 'Client name',
+)
 
 // Types whose standing status can be checked with BC Registries
-const bcRegisteredTypes = ["A", "C", "L", "P", "S", "U"];
+const bcRegisteredTypes = ['A', 'C', 'L', 'P', 'S', 'U']
 
 // All Types that can have a Registration number
-const companyLikeTypes = [...bcRegisteredTypes, "B", "T"];
+const companyLikeTypes = [...bcRegisteredTypes, 'B', 'T']
 
 const canEditClientStatus = () => {
-  const { clientStatusCode } = props.data.client;
-  if (props.userRoles.includes("CLIENT_ADMIN")) {
-    return true;
+  const { clientStatusCode } = props.data.client
+  if (props.userRoles.includes('CLIENT_ADMIN')) {
+    return true
   }
-  if (["SPN"].includes(clientStatusCode)) {
-    return props.userRoles.includes("CLIENT_SUSPEND");
+  if (['SPN'].includes(clientStatusCode)) {
+    return props.userRoles.includes('CLIENT_SUSPEND')
   }
-  if (["ACT"].includes(clientStatusCode)) {
-    return true;
+  if (['ACT'].includes(clientStatusCode)) {
+    return true
   }
 
   // status is (DEC or DAC) and userRoles doesn't include CLIENT_ADMIN
-  return false;
-};
+  return false
+}
 
 /*
 When user is not an Administrator, id-related fields will be editable only if clientIdentification is empty.
 */
 const isIdFieldsEditable = (data: ClientDetails) =>
-  data.client.clientTypeCode === "I" &&
-  (props.userRoles.includes("CLIENT_ADMIN") || !originalData.client.clientIdentification);
+  data.client.clientTypeCode === 'I' &&
+  (props.userRoles.includes('CLIENT_ADMIN') || !originalData.client.clientIdentification)
 
 /**
  * Tells whether the field is editable at all, according to the client's data provided.
@@ -306,8 +307,8 @@ const isIdFieldsEditable = (data: ClientDetails) =>
  */
 const isFieldEditable: Record<FieldId, (data: ClientDetails) => boolean> = {
   clientName: () => true,
-  legalFirstName: (data) => data.client.clientTypeCode === "I",
-  legalMiddleName: (data) => data.client.clientTypeCode === "I",
+  legalFirstName: (data) => data.client.clientTypeCode === 'I',
+  legalMiddleName: (data) => data.client.clientTypeCode === 'I',
   acronym: () => true,
   doingBusinessAs: () => true,
   clientType: () => true,
@@ -316,173 +317,167 @@ const isFieldEditable: Record<FieldId, (data: ClientDetails) => boolean> = {
 
   // When user is not an Administrator, birthdate will be editable only if it was empty.
   birthdate: (data) =>
-    data.client.clientTypeCode === "I" &&
-    (props.userRoles.includes("CLIENT_ADMIN") || !originalData.client.birthdate),
+    data.client.clientTypeCode === 'I' &&
+    (props.userRoles.includes('CLIENT_ADMIN') || !originalData.client.birthdate),
 
   clientIdType: isIdFieldsEditable,
   clientIdentification: isIdFieldsEditable,
   clientStatus: canEditClientStatus,
   notes: () => true,
-};
+}
 
 const fieldsEditability = computed<Record<FieldId, boolean>>(() => {
-  const result = {} as Record<FieldId, boolean>;
+  const result = {} as Record<FieldId, boolean>
   Object.keys(isFieldEditable).forEach((field) => {
-    result[field] = isFieldEditable[field](formData.value);
-  });
-  return result;
-});
+    result[field] = isFieldEditable[field](formData.value)
+  })
+  return result
+})
 
 watch(fieldsEditability, () => {
-  const removedFields = getRemovedFields();
+  const removedFields = getRemovedFields()
 
   // Removed fields should be considered valid
   removedFields.forEach((localField: FieldId) => {
-    validation[localField] = true;
-  });
-});
+    validation[localField] = true
+  })
+})
 
 const originalFieldsEditability = computed<Record<FieldId, boolean>>(() => {
-  const result = {} as Record<FieldId, boolean>;
+  const result = {} as Record<FieldId, boolean>
   Object.keys(isFieldEditable).forEach((field) => {
-    result[field] = isFieldEditable[field](props.data);
-  });
-  return result;
-});
+    result[field] = isFieldEditable[field](props.data)
+  })
+  return result
+})
 
 const canEdit = computed(() =>
-  includesAnyOf(props.userRoles, ["CLIENT_ADMIN", "CLIENT_SUSPEND", "CLIENT_EDITOR"]),
-);
+  includesAnyOf(props.userRoles, ['CLIENT_ADMIN', 'CLIENT_SUSPEND', 'CLIENT_EDITOR']),
+)
 
 const displayEditable = (fieldId: FieldId) =>
   isEditing.value &&
   includesAnyOf(props.userRoles, editRoles[fieldId]) &&
-  fieldsEditability.value[fieldId];
+  fieldsEditability.value[fieldId]
 
-const displayReadonly = (fieldId: FieldId) => !isEditing.value || !displayEditable(fieldId);
+const displayReadonly = (fieldId: FieldId) => !isEditing.value || !displayEditable(fieldId)
 
 const rawClientRegistrationNumber = computed(() => {
-  const { registryCompanyTypeCode, corpRegnNmbr } = props.data.client;
-  return `${registryCompanyTypeCode || ""}${corpRegnNmbr || ""}`;
-});
+  const { registryCompanyTypeCode, corpRegnNmbr } = props.data.client
+  return `${registryCompanyTypeCode || ''}${corpRegnNmbr || ''}`
+})
 
 /**
  * This value will only be available if both Type and Number are present
  * */
 const safeClientRegistrationNumber = computed(() => {
-  const { registryCompanyTypeCode, corpRegnNmbr } = props.data.client;
+  const { registryCompanyTypeCode, corpRegnNmbr } = props.data.client
   if (!registryCompanyTypeCode || !corpRegnNmbr) {
-    return undefined;
+    return undefined
   }
-  return `${registryCompanyTypeCode}${corpRegnNmbr}`;
-});
+  return `${registryCompanyTypeCode}${corpRegnNmbr}`
+})
 
 const dateOfBirth = computed(() => {
-  const { birthdate } = props.data.client;
+  const { birthdate } = props.data.client
   if (birthdate) {
     if (birthdate.length === 4) {
-      return birthdate;
+      return birthdate
     }
 
     // if masked (month and day)
-    if (birthdate.includes("*")) {
-      return birthdate.slice(0, 4);
+    if (birthdate.includes('*')) {
+      return birthdate.slice(0, 4)
     }
 
-    return formatBirthdate(birthdate);
+    return formatBirthdate(birthdate)
   }
-  return "";
-});
+  return ''
+})
 
 const birthdateLabel = computed(() =>
-  dateOfBirth.value.length > 4 ? "Date of birth" : "Year of birth",
-);
+  dateOfBirth.value.length > 4 ? 'Date of birth' : 'Year of birth',
+)
 
 const updateClientType = (value: CodeNameType | undefined) => {
   if (value) {
-    formData.value.client.clientTypeCode = value.code;
+    formData.value.client.clientTypeCode = value.code
   }
-};
+}
 
 const updateClientIdType = (value: CodeNameType | undefined) => {
   if (value) {
-    formData.value.client.clientIdTypeCode = value.code;
+    formData.value.client.clientIdTypeCode = value.code
   }
-};
+}
 
 const updateClientStatus = (value: CodeNameType | undefined) => {
   if (value) {
-    formData.value.client.clientStatusCode = value.code;
+    formData.value.client.clientStatusCode = value.code
   }
-};
+}
 
 watch(
   formData,
   () => {
-    resetSubmissionValidators();
+    resetSubmissionValidators()
   },
   {
     deep: true,
   },
-);
+)
 
-const originalClient = computed(() => props.data.client);
+const originalClient = computed(() => props.data.client)
 
-const bcRegistryError = ref<boolean>(false);
+const bcRegistryError = ref<boolean>(false)
 
-const goodStandingInd = ref<string>();
+const goodStandingInd = ref<string>()
 
-const goodStandingIndUri = computed(() =>
-  `/api/clients/${originalClient.value.clientNumber}/good-standing`
-);
+const goodStandingIndUri = computed(
+  () => `/api/clients/${originalClient.value.clientNumber}/good-standing`,
+)
 
-const { loading: goodStandingIndLoading, error } = useFetchTo(goodStandingIndUri, goodStandingInd);
+const { loading: goodStandingIndLoading, error } = useFetchTo(goodStandingIndUri, goodStandingInd)
 
 watch(error, () => {
-  if (
-    error.value.response?.status >= 500 ||
-    error.value.response?.status === 408
-  ) {
-    bcRegistryError.value = true;
+  if (error.value.response?.status >= 500 || error.value.response?.status === 408) {
+    bcRegistryError.value = true
   }
-});
+})
 
 watch(goodStandingInd, () => {
   if (goodStandingInd.value) {
-    originalClient.value.goodStandingInd = goodStandingInd.value;
+    originalClient.value.goodStandingInd = goodStandingInd.value
   }
-});
+})
 
 const clientIdentificationValidations = computed(() => {
-  let suffix = "nonOTHR"; // default
-  const idTypeCode = formData.value.client.clientIdTypeCode;
-  
-  if (idTypeCode === "OTHR") {
-    suffix = "OTHR";
+  let suffix = 'nonOTHR' // default
+  const idTypeCode = formData.value.client.clientIdTypeCode
+
+  if (idTypeCode === 'OTHR') {
+    suffix = 'OTHR'
   } else if (idTypeCode) {
     // Uses specific validations for this ID type when configured (e.g., PRCD).
-    const specificValidations = getValidations(`client.clientIdentification-${idTypeCode}`);
+    const specificValidations = getValidations(`client.clientIdentification-${idTypeCode}`)
     if (specificValidations.length > 0) {
-      suffix = idTypeCode;
+      suffix = idTypeCode
     }
   }
-  
-  const additionalValidations = getValidations(`client.clientIdentification-${suffix}`);
 
-  return optionalArray([
-    ...getValidations("client.clientIdentification"),
-    ...additionalValidations,
-  ]);
-});
+  const additionalValidations = getValidations(`client.clientIdentification-${suffix}`)
+
+  return optionalArray([...getValidations('client.clientIdentification'), ...additionalValidations])
+})
 
 watch(
   () => formData.value.client.clientIdTypeCode,
   () => {
-    nextTick(() => revalidateBus.emit(["input-clientIdentification"]));
+    nextTick(() => revalidateBus.emit(['input-clientIdentification']))
   },
-);
+)
 
-const clientIdentificationMask = "U".repeat(40);
+const clientIdentificationMask = 'U'.repeat(40)
 </script>
 
 <template>
@@ -495,8 +490,9 @@ const clientIdentificationMask = "U".repeat(40);
     open="true"
     kind="error"
     hide-close-button="true"
-    title="BC Registries is down">
-      <span class="body-compact-01"> You'll need to try again later.</span>      
+    title="BC Registries is down"
+  >
+    <span class="body-compact-01"> You'll need to try again later.</span>
   </cds-inline-notification>
 
   <div class="grouping-10 no-padding">
@@ -549,14 +545,12 @@ const clientIdentificationMask = "U".repeat(40);
           <span class="body-compact-01 default-typography">{{
             goodStanding(originalClient.goodStandingInd)
           }}</span>
-          
+
           <Check20 v-if="originalClient.goodStandingInd === 'Y'" class="good" />
 
           <cds-tooltip v-if="originalClient.goodStandingInd !== 'Y'">
             <Warning20 class="warning" />
-            <cds-tooltip-content>
-              Check BC Registries for the reason
-            </cds-tooltip-content>
+            <cds-tooltip-content> Check BC Registries for the reason </cds-tooltip-content>
           </cds-tooltip>
         </span>
       </div>
@@ -597,13 +591,14 @@ const clientIdentificationMask = "U".repeat(40);
     v-if="displayReadonly('notes') && originalClient.clientComment"
   >
     <read-only-component label="Notes" id="notes">
-      <span class="body-compact-01" style="display: inline;">
+      <span class="body-compact-01" style="display: inline">
         <span v-dompurify-html="getFormattedHtml(originalClient.clientComment)"></span>
-        <span 
-          class="icon-label-inline" 
+        <span
+          class="icon-label-inline"
           v-if="originalClient.clientCommentUpdateUser && originalClient.clientCommentUpdateDate"
-        > | Last updated by <UserAvatar20 /> 
-          {{ removePrefix(originalClient.clientCommentUpdateUser) }} &middot; 
+        >
+          | Last updated by <UserAvatar20 />
+          {{ removePrefix(originalClient.clientCommentUpdateUser) }} &middot;
           {{ formatDate(originalClient.clientCommentUpdateDate) }}
         </span>
       </span>

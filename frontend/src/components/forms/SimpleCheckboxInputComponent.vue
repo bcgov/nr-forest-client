@@ -1,17 +1,17 @@
 <script setup lang="ts">
 // Carbon
-import "@carbon/web-components/es/components/checkbox/index";
+import '@carbon/web-components/es/components/checkbox/index'
 
-const props = defineProps<{
-  groupId?: string;
-  checkboxId?: string;
-  label: string;
-  checkboxLabel: string;
-  tip?: string;
-  requiredLabel?: boolean;
-}>();
+defineProps<{
+  groupId?: string
+  checkboxId?: string
+  label: string
+  checkboxLabel: string
+  tip?: string
+  requiredLabel?: boolean
+}>()
 
-const model = defineModel<boolean>({ required: true });
+const model = defineModel<boolean>({ required: true })
 </script>
 
 <template>

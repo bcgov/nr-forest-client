@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import "@carbon/web-components/es/components/tooltip/index";
-// @ts-ignore
-import Asleep16 from "@carbon/icons-vue/es/asleep/16";
-// @ts-ignore
-import Light16 from "@carbon/icons-vue/es/light/16";
-import { useTheme } from "@/composables/useTheme";
+import '@carbon/web-components/es/components/tooltip/index'
+// @ts-expect-error No type declarations for this Carbon ES module
+import Asleep16 from '@carbon/icons-vue/es/asleep/16'
+// @ts-expect-error No type declarations for this Carbon ES module
+import Light16 from '@carbon/icons-vue/es/light/16'
+import { useTheme } from '@/composables/useTheme'
 
 defineProps<{
-  buttonId?: string;
-}>();
+  buttonId?: string
+}>()
 
-const { isDark, toggleTheme } = useTheme();
+const { isDark, toggleTheme } = useTheme()
 </script>
 
 <template>
@@ -31,7 +31,7 @@ const { isDark, toggleTheme } = useTheme();
       </span>
     </button>
     <cds-tooltip-content>
-      {{ isDark ? "Switch to light mode" : "Switch to dark mode" }}
+      {{ isDark ? 'Switch to light mode' : 'Switch to dark mode' }}
     </cds-tooltip-content>
   </cds-tooltip>
 </template>
@@ -72,7 +72,9 @@ const { isDark, toggleTheme } = useTheme();
   background-color: #0073e6;
   color: #ffffff;
   transform: translateX(0);
-  transition: transform 0.2s ease, background-color 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    background-color 0.2s ease;
 }
 
 .theme-toggle-switch.is-dark {

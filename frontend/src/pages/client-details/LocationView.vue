@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from "vue";
-import * as jsonpatch from "fast-json-patch";
+import { computed, nextTick, ref, watch } from 'vue'
+import * as jsonpatch from 'fast-json-patch'
 import type {
   ActionWords,
   ClientLocation,
   ModalNotification,
   SaveEvent,
   UserRole,
-} from "@/dto/CommonTypesDto";
-import type { Address } from "@/dto/ApplyClientNumberDto";
+} from '@/dto/CommonTypesDto'
+import type { Address } from '@/dto/ApplyClientNumberDto'
 import {
   formatPhoneNumber,
   getFormattedHtml,
@@ -18,213 +18,213 @@ import {
   locationToEditFormat,
   preserveUnchangedData,
   removeNullText,
-} from "@/services/ForestClientService";
+} from '@/services/ForestClientService'
 
-import Edit16 from "@carbon/icons-vue/es/edit/16";
-import Save16 from "@carbon/icons-vue/es/save/16";
-import Close16 from "@carbon/icons-vue/es/close/16";
-import Undefined16 from "@carbon/icons-vue/es/undefined/16";
-import Renew16 from "@carbon/icons-vue/es/renew/16";
-import Check16 from "@carbon/icons-vue/es/checkmark/16";
+import Edit16 from '@carbon/icons-vue/es/edit/16'
+import Save16 from '@carbon/icons-vue/es/save/16'
+import Close16 from '@carbon/icons-vue/es/close/16'
+import Undefined16 from '@carbon/icons-vue/es/undefined/16'
+import Renew16 from '@carbon/icons-vue/es/renew/16'
+import Check16 from '@carbon/icons-vue/es/checkmark/16'
 
-import { useFetchTo } from "@/composables/useFetch";
-import { useEventBus } from "@vueuse/core";
-import type { SaveableComponent } from "./shared";
+import { useFetchTo } from '@/composables/useFetch'
+import { useEventBus } from '@vueuse/core'
+import type { SaveableComponent } from './shared'
 
 const props = defineProps<{
-  data: ClientLocation;
-  userRoles: UserRole[];
-  validations: Array<Function>;
-  isReloading: boolean;
-  keepScrollBottomPosition?: boolean;
-  createMode?: boolean;
-}>();
+  data: ClientLocation
+  userRoles: UserRole[]
+  validations: Array<(...args: any[]) => any>
+  isReloading: boolean
+  keepScrollBottomPosition?: boolean
+  createMode?: boolean
+}>()
 
 const emit = defineEmits<{
-  (e: "save", payload: SaveEvent<ClientLocation>): void;
-  (e: "canceled"): void;
-  (e: "updateLocationName", value: string): void;
-}>();
+  (e: 'save', payload: SaveEvent<ClientLocation>): void
+  (e: 'canceled'): void
+  (e: 'updateLocationName', value: string): void
+}>()
 
-const indexString = props.data.clientLocnCode;
+const indexString = props.data.clientLocnCode
 
-const index = indexString !== null ? Number(indexString) : null;
+const index = indexString !== null ? Number(indexString) : null
 
-const businessPhone = computed(() => formatPhoneNumber(props.data.businessPhone));
-const cellPhone = computed(() => formatPhoneNumber(props.data.cellPhone));
-const homePhone = computed(() => formatPhoneNumber(props.data.homePhone));
-const faxNumber = computed(() => formatPhoneNumber(props.data.faxNumber));
+const businessPhone = computed(() => formatPhoneNumber(props.data.businessPhone))
+const cellPhone = computed(() => formatPhoneNumber(props.data.cellPhone))
+const homePhone = computed(() => formatPhoneNumber(props.data.homePhone))
+const faxNumber = computed(() => formatPhoneNumber(props.data.faxNumber))
 
-let originalData: ClientLocation;
-let originalAddressData: Address;
-const formAddressData = ref<Address>();
+let originalData: ClientLocation
+let originalAddressData: Address
+const formAddressData = ref<Address>()
 
 // Country related data
-const countryList = ref([]);
-useFetchTo("/api/codes/countries?page=0&size=250", countryList);
+const countryList = ref([])
+useFetchTo('/api/codes/countries?page=0&size=250', countryList)
 
-const revalidate = ref(false);
+const revalidate = ref(false)
 
-const isEditing = ref(!!props.createMode);
-const hasAnyChange = ref(false);
+const isEditing = ref(!!props.createMode)
+const hasAnyChange = ref(false)
 
 const resetFormData = () => {
-  originalData = JSON.parse(JSON.stringify(props.data));
+  originalData = JSON.parse(JSON.stringify(props.data))
 
   // As required by the StaffLocationGroupComponent
-  const createFormData = locationToCreateFormat(props.data);
+  const createFormData = locationToCreateFormat(props.data)
 
-  const stringifiedData = JSON.stringify(createFormData);
+  const stringifiedData = JSON.stringify(createFormData)
 
-  originalAddressData = JSON.parse(stringifiedData);
-  formAddressData.value = JSON.parse(stringifiedData);
+  originalAddressData = JSON.parse(stringifiedData)
+  formAddressData.value = JSON.parse(stringifiedData)
 
-  hasAnyChange.value = false;
-};
+  hasAnyChange.value = false
+}
 
-resetFormData();
+resetFormData()
 
 watch(
   formAddressData,
   () => {
     if (isEditing.value) {
-      const updatedData = preserveUnchangedData(formAddressData.value, originalAddressData);
-      hasAnyChange.value = JSON.stringify(updatedData) !== JSON.stringify(originalAddressData);
+      const updatedData = preserveUnchangedData(formAddressData.value, originalAddressData)
+      hasAnyChange.value = JSON.stringify(updatedData) !== JSON.stringify(originalAddressData)
     }
   },
   { deep: true },
-);
+)
 
-const saving = ref(false);
+const saving = ref(false)
 
 const edit = () => {
-  resetFormData();
-  isEditing.value = true;
-  saving.value = false;
-};
+  resetFormData()
+  isEditing.value = true
+  saving.value = false
+}
 
 const cancel = () => {
-  lockEditing();
-  emit("canceled");
-};
+  lockEditing()
+  emit('canceled')
+}
 
 const lockEditing = () => {
-  isEditing.value = false;
+  isEditing.value = false
   if (props.keepScrollBottomPosition) {
-    keepScrollBottomPositionFn(nextTick());
+    keepScrollBottomPositionFn(nextTick())
   }
-};
+}
 
 const setSaving = (value: boolean) => {
-  saving.value = value;
-};
+  saving.value = value
+}
 
 defineExpose<SaveableComponent>({
   lockEditing,
   setSaving,
-});
+})
 
 const save = (
   rawUpdatedLocation: ClientLocation,
   action: ActionWords = {
-    infinitive: "update",
-    pastParticiple: "updated",
+    infinitive: 'update',
+    pastParticiple: 'updated',
   },
 ) => {
-  const updatedLocation = preserveUnchangedData(rawUpdatedLocation, originalData);
-  const patch = props.createMode ? null : jsonpatch.compare(originalData, updatedLocation);
+  const updatedLocation = preserveUnchangedData(rawUpdatedLocation, originalData)
+  const patch = props.createMode ? null : jsonpatch.compare(originalData, updatedLocation)
 
-  const operationType = props.createMode ? "insert" : "update";
+  const operationType = props.createMode ? 'insert' : 'update'
 
-  emit("save", {
+  emit('save', {
     patch,
     updatedData: updatedLocation,
     action,
     operationType,
-  });
-};
+  })
+}
 
 const saveForm = () => {
-  const location = locationToEditFormat(formAddressData.value, props.data);
+  const location = locationToEditFormat(formAddressData.value, props.data)
   const action = props.createMode
     ? {
-        infinitive: "create",
-        pastParticiple: "created",
+        infinitive: 'create',
+        pastParticiple: 'created',
       }
     : {
-        infinitive: "update",
-        pastParticiple: "updated",
-      };
-  save(location, action);
-};
+        infinitive: 'update',
+        pastParticiple: 'updated',
+      }
+  save(location, action)
+}
 
-const displayDeactivateModal = ref(false);
+const displayDeactivateModal = ref(false)
 
 const handleDeactivate = () => {
-  displayDeactivateModal.value = true;
-};
+  displayDeactivateModal.value = true
+}
 
 const deactivate = () => {
   const newData: ClientLocation = {
     ...originalData,
-    locnExpiredInd: "Y",
-  };
+    locnExpiredInd: 'Y',
+  }
   save(newData, {
-    infinitive: "deactivate",
-    pastParticiple: "deactivated",
-  });
-  displayDeactivateModal.value = false;
-};
+    infinitive: 'deactivate',
+    pastParticiple: 'deactivated',
+  })
+  displayDeactivateModal.value = false
+}
 
-const displayReactivateModal = ref(false);
+const displayReactivateModal = ref(false)
 
 const handleReactivate = () => {
-  displayReactivateModal.value = true;
-};
+  displayReactivateModal.value = true
+}
 
 const reactivate = () => {
   const newData: ClientLocation = {
     ...originalData,
-    locnExpiredInd: "N",
-  };
+    locnExpiredInd: 'N',
+  }
   save(newData, {
-    infinitive: "reactivate",
-    pastParticiple: "reactivated",
-  });
-  displayReactivateModal.value = false;
-};
+    infinitive: 'reactivate',
+    pastParticiple: 'reactivated',
+  })
+  displayReactivateModal.value = false
+}
 
 const canEdit = computed(() =>
-  includesAnyOf(props.userRoles, ["CLIENT_ADMIN", "CLIENT_SUSPEND", "CLIENT_EDITOR"]),
-);
+  includesAnyOf(props.userRoles, ['CLIENT_ADMIN', 'CLIENT_SUSPEND', 'CLIENT_EDITOR']),
+)
 
-const valid = ref(false);
+const valid = ref(false)
 
 // Defining the event bus to send notifications up
-const bus = useEventBus<ModalNotification>("modal-notification");
+const bus = useEventBus<ModalNotification>('modal-notification')
 
 const removeAdditionalDelivery = () => {
-  formAddressData.value.complementaryAddressTwo = null;
+  formAddressData.value.complementaryAddressTwo = null
   bus.emit({
     active: false,
-    message: "",
-    kind: "",
-    toastTitle: "",
+    message: '',
+    kind: '',
+    toastTitle: '',
     handler: () => {},
-  });
-};
+  })
+}
 
 const handleRemoveAdditionalDelivery = () => {
-  const selectedDeliveryInformation = formAddressData.value.complementaryAddressTwo;
+  const selectedDeliveryInformation = formAddressData.value.complementaryAddressTwo
   bus.emit({
     name: selectedDeliveryInformation,
-    toastTitle: "Success",
-    kind: "delivery information",
+    toastTitle: 'Success',
+    kind: 'delivery information',
     message: `“${selectedDeliveryInformation}” additional delivery information was deleted`,
     handler: removeAdditionalDelivery,
     active: true,
-  });
-};
+  })
+}
 </script>
 
 <template>

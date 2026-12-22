@@ -1,22 +1,22 @@
 <script setup lang="ts">
 // Composables
-import useSvg from "@/composables/useSvg";
-// @ts-ignore
-import badgePictogram from "@carbon/pictograms/es/badge";
+import useSvg from '@/composables/useSvg'
+// @ts-expect-error No type declarations for this Carbon ES module
+import badgePictogram from '@carbon/pictograms/es/badge'
 
 defineProps<{
-  clientNumber: string;
-  clientEmail: string;
-  notifyClientInd: string;
-}>();
-const SVG = useSvg(badgePictogram);
+  clientNumber: string
+  clientEmail: string
+  notifyClientInd: string
+}>()
+const SVG = useSvg(badgePictogram)
 
 const openClientDetails = (clientNumber: string) => {
   if (clientNumber) {
-    const url = `/clients/details/${clientNumber}`;
-    window.open(url, "_self");
+    const url = `/clients/details/${clientNumber}`
+    window.open(url, '_self')
   }
-};
+}
 </script>
 
 <template>
@@ -32,14 +32,16 @@ const openClientDetails = (clientNumber: string) => {
           id="openClientDtlsBtnId"
           kind="tertiary"
           v-on:click="openClientDetails(clientNumber)"
-          size="field">
+          size="field"
+        >
           <span>View client details</span>
         </cds-button>
         <cds-button
           id="createAnotherClientBtnId"
           kind="primary"
           href="/new-client-staff"
-          size="field">
+          size="field"
+        >
           <span>Create another client</span>
         </cds-button>
       </div>

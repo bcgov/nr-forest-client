@@ -1,145 +1,136 @@
 <script setup lang="ts">
-import { watch, computed, ref, reactive, onMounted, nextTick } from "vue";
+import { watch, computed, ref, reactive, onMounted, nextTick } from 'vue'
 // Carbon
-import "@carbon/web-components/es/components/inline-loading/index";
-import "@carbon/web-components/es/components/notification/index";
-import "@carbon/web-components/es/components/tooltip/index";
+import '@carbon/web-components/es/components/inline-loading/index'
+import '@carbon/web-components/es/components/notification/index'
+import '@carbon/web-components/es/components/tooltip/index'
 // Importing composables
-import { useFetchTo } from "@/composables/useFetch";
-import { useFocus } from "@/composables/useFocus";
-import { useEventBus } from "@vueuse/core";
+import { useFetchTo } from '@/composables/useFetch'
+import { useFocus } from '@/composables/useFocus'
+import { useEventBus } from '@vueuse/core'
 // Importing types
-import type { FormDataDto } from "@/dto/ApplyClientNumberDto";
-import type { CodeNameType, IdentificationCodeNameType, UserRole } from "@/dto/CommonTypesDto";
+import type { FormDataDto } from '@/dto/ApplyClientNumberDto'
+import type { CodeNameType, IdentificationCodeNameType, UserRole } from '@/dto/CommonTypesDto'
 // Importing validators
 import {
   getValidations,
   clientIdentificationMaskParams,
-} from "@/helpers/validators/StaffFormValidations";
-import { submissionValidation } from "@/helpers/validators/SubmissionValidators";
-// @ts-ignore
-import Information16 from "@carbon/icons-vue/es/information/16";
+} from '@/helpers/validators/StaffFormValidations'
+import { submissionValidation } from '@/helpers/validators/SubmissionValidators'
+// @ts-expect-error No type declarations for this Carbon ES module
+import Information16 from '@carbon/icons-vue/es/information/16'
 
 // Defining the props and emiter to reveice the data and emit an update
 const props = defineProps<{
-  data: FormDataDto;
-  active: boolean;
-  autoFocus?: boolean;
-  userRoles: UserRole[];
-}>();
+  data: FormDataDto
+  active: boolean
+  autoFocus?: boolean
+  userRoles: UserRole[]
+}>()
 
 const emit = defineEmits<{
-  (e: "update:data", value: FormDataDto): void;
-  (e: "valid", value: boolean): void;
-}>();
+  (e: 'update:data', value: FormDataDto): void
+  (e: 'valid', value: boolean): void
+}>()
 
-const isAdmin = computed(() => props.userRoles.includes("CLIENT_ADMIN"));
+const isAdmin = computed(() => props.userRoles.includes('CLIENT_ADMIN'))
 
-const isBirthdateRequired = computed(() => !isAdmin.value);
+const isBirthdateRequired = computed(() => !isAdmin.value)
 
 /**
  * This is the *local* validation key for the birthdate field.
  * It's *local* only, in the sense of being the key used only by the front-end code.
  */
 const birthdateLocalValidationKey = computed(() =>
-  isAdmin.value ? "businessInformation.birthdate-optional" : "businessInformation.birthdate",
-);
+  isAdmin.value ? 'businessInformation.birthdate-optional' : 'businessInformation.birthdate',
+)
 
 // Set the prop as a ref, and then emit when it changes
-const formData = ref<FormDataDto>(props.data);
+const formData = ref<FormDataDto>(props.data)
 watch(
   () => formData.value,
-  () => emit("update:data", formData.value)
-);
+  () => emit('update:data', formData.value),
+)
 
-const revalidateBus = useEventBus<string[] | undefined>("revalidate-bus");
+const revalidateBus = useEventBus<string[] | undefined>('revalidate-bus')
 
-const identificationTypeList = ref([]);
-useFetchTo("/api/codes/identification-types", identificationTypeList);
+const identificationTypeList = ref([])
+useFetchTo('/api/codes/identification-types', identificationTypeList)
 
 const identificationProvince = computed(() => {
-  const value = formData.value.businessInformation.identificationProvince;
-  return value
-    ? provinceList.value.find((item) => item.code === value)
-    : undefined;
-});
+  const value = formData.value.businessInformation.identificationProvince
+  return value ? provinceList.value.find((item) => item.code === value) : undefined
+})
 
-const updateIdentificationType = (
-  value: IdentificationCodeNameType | undefined
-) => {
+const updateIdentificationType = (value: IdentificationCodeNameType | undefined) => {
   formData.value.businessInformation.identificationType = {
     value: value.code,
     text: value.name,
     countryCode: value.countryCode,
-  };
+  }
   formData.value.businessInformation.identificationCountry =
-    formData.value.businessInformation.identificationType.countryCode;
-  formData.value.businessInformation.identificationProvince = "";
+    formData.value.businessInformation.identificationType.countryCode
+  formData.value.businessInformation.identificationProvince = ''
 
-  if (formData.value.businessInformation.identificationType.countryCode)
-    fetchProvinceList();
-};
+  if (formData.value.businessInformation.identificationType.countryCode) fetchProvinceList()
+}
 
 const provinceUrl = computed(() => {
-  const countryCode = formData.value.businessInformation.identificationCountry;
+  const countryCode = formData.value.businessInformation.identificationCountry
   if (countryCode) {
-    return `/api/codes/countries/${countryCode}/provinces?page=0&size=250`;
+    return `/api/codes/countries/${countryCode}/provinces?page=0&size=250`
   }
-  return "";
-});
+  return ''
+})
 
-const provinceList = ref<CodeNameType[]>([]);
+const provinceList = ref<CodeNameType[]>([])
 
 const { fetch: fetchProvinceList } = useFetchTo(provinceUrl, provinceList, {
   skip: !provinceUrl.value,
-});
+})
 
 watch(provinceList, () => {
   if (
-    formData.value.businessInformation.identificationType.countryCode === "CA" &&
+    formData.value.businessInformation.identificationType.countryCode === 'CA' &&
     (!identificationProvince.value || !identificationProvince.value.code)
   ) {
     // Default value for Issuing province when ID type is Canadian driver's licence
-    formData.value.businessInformation.identificationProvince = "BC";
+    formData.value.businessInformation.identificationProvince = 'BC'
   }
-});
+})
 
 const identificationProvinceLabel = computed(() => {
-  const countryCode = formData.value.businessInformation.identificationCountry;
-  return countryCode === "US" ? "Issuing state" : "Issuing province";
-});
+  const countryCode = formData.value.businessInformation.identificationCountry
+  return countryCode === 'US' ? 'Issuing state' : 'Issuing province'
+})
 
 const updateIdentificationProvince = (value: CodeNameType | undefined) => {
-  formData.value.businessInformation.identificationProvince = value?.code;
-};
+  formData.value.businessInformation.identificationProvince = value?.code
+}
 
-const getClientIdentificationMask = (
-  type: keyof typeof clientIdentificationMaskParams
-) => {
+const getClientIdentificationMask = (type: keyof typeof clientIdentificationMaskParams) => {
   if (clientIdentificationMaskParams[type]) {
-    const token = clientIdentificationMaskParams[type].onlyNumbers ? "#" : "N";
-    return token.repeat(clientIdentificationMaskParams[type].maxSize);
+    const token = clientIdentificationMaskParams[type].onlyNumbers ? '#' : 'N'
+    return token.repeat(clientIdentificationMaskParams[type].maxSize)
   }
-  return undefined;
-};
+  return undefined
+}
 
-const clientIdentificationMask = ref<string>();
+const clientIdentificationMask = ref<string>()
 
 const shouldDisplayProvince = computed(() =>
-  ["CDDL", "USDL"].includes(
-    formData.value.businessInformation.identificationType?.value
-  )
-);
+  ['CDDL', 'USDL'].includes(formData.value.businessInformation.identificationType?.value),
+)
 
-const isOtherIdentificationType = computed(() =>
-  formData.value.businessInformation.identificationType?.value === "OTHR"
-);
+const isOtherIdentificationType = computed(
+  () => formData.value.businessInformation.identificationType?.value === 'OTHR',
+)
 
 watch(shouldDisplayProvince, (value) => {
   if (!value) {
-    validation.identificationProvince = true;
+    validation.identificationProvince = true
   }
-});
+})
 
 // -- Validation of the component --
 const validation = reactive<Record<string, boolean>>({
@@ -150,9 +141,9 @@ const validation = reactive<Record<string, boolean>>({
   identificationType: false,
   identificationProvince: !shouldDisplayProvince.value,
   clientIdentification: false,
-});
+})
 
-const clientIdentificationValidationExtras = ref<string>('');
+const clientIdentificationValidationExtras = ref<string>('')
 
 watch(
   [
@@ -160,126 +151,114 @@ watch(
     () => formData.value.businessInformation.identificationProvince,
   ],
   ([identificationType, identificationProvinceCode]) => {
-    clientIdentificationValidationExtras.value = "";
-    clientIdentificationMask.value = undefined;
-    validation.clientIdentification = false;
+    clientIdentificationValidationExtras.value = ''
+    clientIdentificationMask.value = undefined
+    validation.clientIdentification = false
 
     if (formData.value.businessInformation.clientIdentification) {
-      nextTick(() => revalidateBus.emit(["clientIdentification"]));
+      nextTick(() => revalidateBus.emit(['clientIdentification']))
     }
 
     if (identificationType) {
-      if (identificationType.value === "OTHR") {
-        validation.clientIdentification = true;
+      if (identificationType.value === 'OTHR') {
+        validation.clientIdentification = true
       }
 
-      if (
-        identificationType.value === "CDDL" ||
-        identificationType.value === "USDL"
-      ) {
+      if (identificationType.value === 'CDDL' || identificationType.value === 'USDL') {
         if (identificationProvinceCode) {
           // Driver's licences
-          if (
-            identificationType.value === "CDDL" &&
-            identificationProvinceCode === "BC"
-          ) {
+          if (identificationType.value === 'CDDL' && identificationProvinceCode === 'BC') {
             // BC driver's licences
             clientIdentificationValidationExtras.value =
-              "businessInformation.clientIdentification-BCDL";
-            clientIdentificationMask.value =
-              getClientIdentificationMask("BCDL");
+              'businessInformation.clientIdentification-BCDL'
+            clientIdentificationMask.value = getClientIdentificationMask('BCDL')
           } else {
             // Every other driver's licences, including both Canadian or US.
             clientIdentificationValidationExtras.value =
-              "businessInformation.clientIdentification-nonBCDL";
-            clientIdentificationMask.value =
-              getClientIdentificationMask("nonBCDL");
+              'businessInformation.clientIdentification-nonBCDL'
+            clientIdentificationMask.value = getClientIdentificationMask('nonBCDL')
           }
         }
-      } 
-      else {
+      } else {
         // Every other ID type
-        clientIdentificationValidationExtras.value =
-          `businessInformation.clientIdentification-${identificationType.value}`;
-        clientIdentificationMask.value = getClientIdentificationMask(
-          identificationType.value
-        );
+        clientIdentificationValidationExtras.value = `businessInformation.clientIdentification-${identificationType.value}`
+        clientIdentificationMask.value = getClientIdentificationMask(identificationType.value)
       }
     }
   },
-  { immediate: true }
-);
+  { immediate: true },
+)
 
 watch(
   () => formData.value.businessInformation.firstName,
   (value) => {
     // copy the firstName into the first contact
-    formData.value.location.contacts[0].firstName = value;
-  }
-);
+    formData.value.location.contacts[0].firstName = value
+  },
+)
 
 watch(
   () => formData.value.businessInformation.lastName,
   (value) => {
     // copy the lastName into the first contact
-    formData.value.location.contacts[0].lastName = value;
-  }
-);
+    formData.value.location.contacts[0].lastName = value
+  },
+)
 
 const fullName = computed(() => {
-  const parts: string[] = [];
-  parts.push(formData.value.businessInformation.firstName);
+  const parts: string[] = []
+  parts.push(formData.value.businessInformation.firstName)
   if (formData.value.businessInformation.middleName) {
-    parts.push(formData.value.businessInformation.middleName);
+    parts.push(formData.value.businessInformation.middleName)
   }
-  parts.push(formData.value.businessInformation.lastName);
-  return parts.join(" ");
-});
+  parts.push(formData.value.businessInformation.lastName)
+  return parts.join(' ')
+})
 
 // set the business name as the individual's full name
 watch(fullName, (fullNameValue) => {
-  formData.value.businessInformation.businessName = fullNameValue;
-});
+  formData.value.businessInformation.businessName = fullNameValue
+})
 
 const checkValid = () =>
   Object.values(validation).reduce(
-    (accumulator: boolean, currentValue: boolean) =>
-      accumulator && currentValue,
-    true
-  );
+    (accumulator: boolean, currentValue: boolean) => accumulator && currentValue,
+    true,
+  )
 
-watch([validation], () => emit("valid", checkValid()));
-emit("valid", checkValid());
+watch([validation], () => emit('valid', checkValid()))
+emit('valid', checkValid())
 
-const { setFocusedComponent } = useFocus();
+const { setFocusedComponent } = useFocus()
 onMounted(() => {
   if (props.autoFocus) {
-    setFocusedComponent("focus-0", 0);
+    setFocusedComponent('focus-0', 0)
   }
-});
+})
 
-let clientTypeOfId = ref('');
-let clientIdNumber = ref('');
+const clientTypeOfId = ref('')
+const clientIdNumber = ref('')
 
-if (formData.value.businessInformation.clientIdentification &&
-    formData.value.businessInformation.identificationType.value == 'OTHR'
+if (
+  formData.value.businessInformation.clientIdentification &&
+  formData.value.businessInformation.identificationType.value == 'OTHR'
 ) {
-    const [clientType, clientId] = formData.value.businessInformation.clientIdentification.split(':');
-    clientTypeOfId.value = clientType.trim();
-    clientIdNumber.value = clientId.trim();
-  }
+  const [clientType, clientId] = formData.value.businessInformation.clientIdentification.split(':')
+  clientTypeOfId.value = clientType.trim()
+  clientIdNumber.value = clientId.trim()
+}
 
 const combinedValue = computed(() => ({
   clientTypeOfId: clientTypeOfId.value,
-  clientIdNumber: clientIdNumber.value
-}));
+  clientIdNumber: clientIdNumber.value,
+}))
 
 // Watch the combined computed property
 watch(combinedValue, (newValue) => {
   if (formData.value.businessInformation.identificationType.value == 'OTHR') {
-    formData.value.businessInformation.clientIdentification = `${newValue.clientTypeOfId}:${newValue.clientIdNumber}`;
+    formData.value.businessInformation.clientIdentification = `${newValue.clientTypeOfId}:${newValue.clientIdNumber}`
   }
-});
+})
 </script>
 
 <template>
@@ -456,7 +435,6 @@ watch(combinedValue, (newValue) => {
         @empty="validation.clientIdNumber = !$event"
         @error="validation.clientIdNumber = !$event"
       />
-
     </div>
   </div>
 </template>

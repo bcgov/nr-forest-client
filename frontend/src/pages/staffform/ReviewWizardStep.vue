@@ -1,62 +1,61 @@
 <script setup lang="ts">
-import { watch, ref, onMounted, computed, reactive } from "vue";
+import { watch, ref, onMounted, computed, reactive } from 'vue'
 // Carbon
-import "@carbon/web-components/es/components/button/index";
-import "@carbon/web-components/es/components/tooltip/index";
+import '@carbon/web-components/es/components/button/index'
+import '@carbon/web-components/es/components/tooltip/index'
 // Composables
-import { useEventBus } from "@vueuse/core";
-import { useFocus } from "@/composables/useFocus";
+import { useEventBus } from '@vueuse/core'
+import { useFocus } from '@/composables/useFocus'
 // Types
-import type { FormDataDto } from "@/dto/ApplyClientNumberDto";
-import type { CodeNameType } from "@/dto/CommonTypesDto";
-// @ts-ignore
-import Edit16 from "@carbon/icons-vue/es/edit/16";
-import Enterprise20 from "@carbon/icons-vue/es/enterprise/20";
-import LocationStar20 from "@carbon/icons-vue/es/location--star/20";
-import Location20 from "@carbon/icons-vue/es/location/20";
-import User20 from "@carbon/icons-vue/es/user/20";
-import Information16 from "@carbon/icons-vue/es/information/16";
+import type { FormDataDto } from '@/dto/ApplyClientNumberDto'
+import type { CodeNameType } from '@/dto/CommonTypesDto'
+// @ts-expect-error No type declarations for this Carbon ES module
+import Edit16 from '@carbon/icons-vue/es/edit/16'
+import Enterprise20 from '@carbon/icons-vue/es/enterprise/20'
+import LocationStar20 from '@carbon/icons-vue/es/location--star/20'
+import Location20 from '@carbon/icons-vue/es/location/20'
+import User20 from '@carbon/icons-vue/es/user/20'
+import Information16 from '@carbon/icons-vue/es/information/16'
 
-import { useFetchTo } from "@/composables/useFetch";
-import { getValidations } from "@/helpers/validators/StaffFormValidations";
-import { submissionValidation } from "@/helpers/validators/SubmissionValidators";
-import { codeConversionFn, getFormattedHtml } from "@/services/ForestClientService";
+import { useFetchTo } from '@/composables/useFetch'
+import { getValidations } from '@/helpers/validators/StaffFormValidations'
+import { submissionValidation } from '@/helpers/validators/SubmissionValidators'
+import { codeConversionFn, getFormattedHtml } from '@/services/ForestClientService'
 
 //Defining the props and emiter to reveice the data and emit an update
 const props = defineProps<{
-  data: FormDataDto;
-  active: boolean;
-  goToStep: Function;
-}>();
+  data: FormDataDto
+  active: boolean
+  goToStep: (step: number) => void
+}>()
 
 const emit = defineEmits<{
-  (e: "update:data", value: FormDataDto): void;
-  (e: "valid", value: boolean): void;
-}>();
+  (e: 'update:data', value: FormDataDto): void
+  (e: 'valid', value: boolean): void
+}>()
 
-const revalidateBus = useEventBus<string[] | undefined>("revalidate-bus");
+const revalidateBus = useEventBus<string[] | undefined>('revalidate-bus')
 
 //Set the prop as a ref, and then emit when it changes
-const formData = ref<FormDataDto>(props.data);
-watch([formData], () => emit("update:data", formData.value));
+const formData = ref<FormDataDto>(props.data)
+watch([formData], () => emit('update:data', formData.value))
 
-const receivedClientType = ref({} as CodeNameType);
+const receivedClientType = ref({} as CodeNameType)
 
 useFetchTo(
   `/api/codes/client-types/${formData.value.businessInformation.clientType}`,
-  receivedClientType
-);
+  receivedClientType,
+)
 
 const clientType = computed(() => {
-  return codeConversionFn(receivedClientType.value);
-});
+  return codeConversionFn(receivedClientType.value)
+})
 
-
-const receivedProvince = ref({} as CodeNameType);
+const receivedProvince = ref({} as CodeNameType)
 
 const province = computed(() => {
-  return codeConversionFn(receivedProvince.value);
-});
+  return codeConversionFn(receivedProvince.value)
+})
 
 if (
   formData.value.businessInformation.identificationCountry &&
@@ -64,50 +63,53 @@ if (
 ) {
   useFetchTo(
     `/api/codes/countries/${formData.value.businessInformation.identificationCountry}/${formData.value.businessInformation.identificationProvince}`,
-    receivedProvince
-  );
+    receivedProvince,
+  )
 }
 
 //We emit valid here because there is nothing else to be done here apart from showing information
-emit("valid", true);
+emit('valid', true)
 
-const { setFocusedComponent } = useFocus();
+const { setFocusedComponent } = useFocus()
 
 onMounted(() => {
-  revalidateBus.emit();
-  setFocusedComponent("focus-3", 0);
-});
+  revalidateBus.emit()
+  setFocusedComponent('focus-3', 0)
+})
 
-const nameError = ref<string | undefined>("");
+const nameError = ref<string | undefined>('')
 
 // Validations
 const validation = reactive<Record<string, boolean>>({
   notes: true,
-});
+})
 
 const checkValid = () =>
   Object.values(validation).reduce(
-    (accumulator: boolean, currentValue: boolean) =>
-      accumulator && currentValue,
-    true
-  );
+    (accumulator: boolean, currentValue: boolean) => accumulator && currentValue,
+    true,
+  )
 
 watch([validation], () => {
-  emit("valid", checkValid());
-});
+  emit('valid', checkValid())
+})
+
+watch(
+  () => formData.value.notifyClientInd,
+  (value) => {
+    if (!value) {
+      formData.value.notifyClientInd = 'Y'
+    }
+  },
+  { immediate: true },
+)
 
 const computedNotifyClientInd = computed({
-  get: () => {
-    if (!formData.value.notifyClientInd) {
-      formData.value.notifyClientInd = "Y";
-    }
-    return formData.value.notifyClientInd === "Y";
-  },
+  get: () => formData.value.notifyClientInd === 'Y',
   set: (newValue: boolean) => {
-    formData.value.notifyClientInd = newValue ? "Y" : "N";
+    formData.value.notifyClientInd = newValue ? 'Y' : 'N'
   },
-});
-
+})
 </script>
 
 <template>
@@ -123,13 +125,14 @@ const computedNotifyClientInd = computed({
           {{ clientType.text }}
         </p>
       </div>
-      <div class="grouping-22" 
-          v-if="clientType.value === 'I'">
+      <div class="grouping-22" v-if="clientType.value === 'I'">
         <div class="grouping-22-item">
           <p class="label-02">{{ formData.businessInformation.identificationType.text }}</p>
           <p class="body-compact-01">
             {{ formData.businessInformation.clientIdentification }}
-            <span v-if="formData.businessInformation.identificationProvince.length"> | {{ province.text }}</span>
+            <span v-if="formData.businessInformation.identificationProvince.length">
+              | {{ province.text }}</span
+            >
           </p>
         </div>
         <div class="grouping-22-item">
@@ -137,26 +140,26 @@ const computedNotifyClientInd = computed({
           <p class="body-compact-01">{{ formData.businessInformation.birthdate }}</p>
         </div>
       </div>
-      <div class="grouping-22" 
-          v-if="clientType.value !== 'I'">
-        <div class="grouping-22-item"
-            v-if="formData.businessInformation.clientType === 'RSP'">
+      <div class="grouping-22" v-if="clientType.value !== 'I'">
+        <div class="grouping-22-item" v-if="formData.businessInformation.clientType === 'RSP'">
           <p class="label-02">Birthdate</p>
           <p class="body-compact-01">{{ formData.businessInformation.birthdate }}</p>
         </div>
-        <div class="grouping-22-item"
-            v-if="formData.businessInformation.workSafeBcNumber.length">
+        <div class="grouping-22-item" v-if="formData.businessInformation.workSafeBcNumber.length">
           <p class="label-02">WorkSafeBC Number</p>
           <p class="body-compact-01">{{ formData.businessInformation.workSafeBcNumber }}</p>
         </div>
-        <div class="grouping-22-item"
-            v-if="formData.businessInformation.clientType !== 'RSP' && 
-                  formData.businessInformation.doingBusinessAs.length">
+        <div
+          class="grouping-22-item"
+          v-if="
+            formData.businessInformation.clientType !== 'RSP' &&
+            formData.businessInformation.doingBusinessAs.length
+          "
+        >
           <p class="label-02">Doing business as</p>
           <p class="body-compact-01">{{ formData.businessInformation.doingBusinessAs }}</p>
         </div>
-        <div class="grouping-22-item"
-            v-if="formData.businessInformation.clientAcronym.length">
+        <div class="grouping-22-item" v-if="formData.businessInformation.clientAcronym.length">
           <p class="label-02">Acronym</p>
           <p class="body-compact-01">{{ formData.businessInformation.clientAcronym }}</p>
         </div>
@@ -172,10 +175,11 @@ const computedNotifyClientInd = computed({
 
   <div class="grouping-05">
     <h3>Locations</h3>
-    <div v-for="(address, index) in formData.location.addresses" 
-        :key="address.locationName" 
-        class="grouping-07">
-
+    <div
+      v-for="(address, index) in formData.location.addresses"
+      :key="address.locationName"
+      class="grouping-07"
+    >
       <hr class="divider" v-if="index > 0" />
 
       <h4 class="review-icon-title">
@@ -184,46 +188,49 @@ const computedNotifyClientInd = computed({
       </h4>
 
       <div class="grouping-23">
-        <span class="body-compact-01"
-              v-if="address.complementaryAddressOne  && 
-                    address.complementaryAddressOne.length">
+        <span
+          class="body-compact-01"
+          v-if="address.complementaryAddressOne && address.complementaryAddressOne.length"
+        >
           {{ address.complementaryAddressOne }}
         </span>
-        <span class="body-compact-01"
-              v-if="address.complementaryAddressTwo  && 
-                    address.complementaryAddressTwo.length">
+        <span
+          class="body-compact-01"
+          v-if="address.complementaryAddressTwo && address.complementaryAddressTwo.length"
+        >
           {{ address.complementaryAddressTwo }}
         </span>
         <span class="body-compact-01">{{ address.streetAddress }}</span>
         <span class="body-compact-01">{{ address.city }}, {{ address.province.text }}</span>
         <span class="body-compact-01">{{ address.country.text }}</span>
         <span class="body-compact-01">{{ address.postalCode }}</span>
-        <span v-if="address.emailAddress && address.emailAddress.length"
-              class="body-compact-01">
+        <span v-if="address.emailAddress && address.emailAddress.length" class="body-compact-01">
           {{ address.emailAddress }}
         </span>
-        <span v-if="(address.businessPhoneNumber && address.businessPhoneNumber.length) || 
-                    (address.secondaryPhoneNumber && address.secondaryPhoneNumber.length) ||
-                    (address.faxNumber && address.faxNumber.length)">
-          <span v-if="address.businessPhoneNumber && 
-                      address.businessPhoneNumber.length"
-                class="body-compact-01">
+        <span
+          v-if="
+            (address.businessPhoneNumber && address.businessPhoneNumber.length) ||
+            (address.secondaryPhoneNumber && address.secondaryPhoneNumber.length) ||
+            (address.faxNumber && address.faxNumber.length)
+          "
+        >
+          <span
+            v-if="address.businessPhoneNumber && address.businessPhoneNumber.length"
+            class="body-compact-01"
+          >
             {{ address.businessPhoneNumber }}
           </span>
-          <span v-if="address.secondaryPhoneNumber  && 
-                      address.secondaryPhoneNumber.length"
-                class="body-compact-01">
+          <span
+            v-if="address.secondaryPhoneNumber && address.secondaryPhoneNumber.length"
+            class="body-compact-01"
+          >
             | {{ address.secondaryPhoneNumber }}
           </span>
-          <span v-if="address.faxNumber  && 
-                      address.faxNumber.length"
-                class="body-compact-01">
+          <span v-if="address.faxNumber && address.faxNumber.length" class="body-compact-01">
             | {{ address.faxNumber }}
           </span>
         </span>
-        <span v-if="address.notes  && 
-                    address.notes.length"
-              class="body-compact-01">
+        <span v-if="address.notes && address.notes.length" class="body-compact-01">
           <span v-dompurify-html="getFormattedHtml(address.notes)"></span>
         </span>
       </div>
@@ -239,15 +246,14 @@ const computedNotifyClientInd = computed({
 
   <div class="grouping-05">
     <h3>Contacts</h3>
-    <div v-for="(contact, index) in formData.location.contacts" 
-        :key="contact.email" 
-        class="grouping-07">
-
+    <div
+      v-for="(contact, index) in formData.location.contacts"
+      :key="contact.email"
+      class="grouping-07"
+    >
       <hr class="divider" v-if="index > 0" />
 
-      <h4 class="review-icon-title">
-        <User20 />{{ contact.firstName }} {{ contact.lastName }}
-      </h4>
+      <h4 class="review-icon-title"><User20 />{{ contact.firstName }} {{ contact.lastName }}</h4>
 
       <div class="grouping-23">
         <span class="body-compact-01">
@@ -255,22 +261,23 @@ const computedNotifyClientInd = computed({
         </span>
         <span class="body-compact-01">{{ contact.contactType.text }}</span>
         <span class="body-compact-01">{{ contact.email }}</span>
-        <span v-if="(contact.phoneNumber && contact.phoneNumber.length) || 
-                    (contact.secondaryPhoneNumber && contact.secondaryPhoneNumber.length) ||
-                    (contact.faxNumber && contact.faxNumber.length)">
-          <span v-if="contact.phoneNumber && 
-                      contact.phoneNumber.length"
-                class="body-compact-01">
+        <span
+          v-if="
+            (contact.phoneNumber && contact.phoneNumber.length) ||
+            (contact.secondaryPhoneNumber && contact.secondaryPhoneNumber.length) ||
+            (contact.faxNumber && contact.faxNumber.length)
+          "
+        >
+          <span v-if="contact.phoneNumber && contact.phoneNumber.length" class="body-compact-01">
             {{ contact.phoneNumber }}
           </span>
-          <span v-if="contact.secondaryPhoneNumber  && 
-                      contact.secondaryPhoneNumber.length"
-                class="body-compact-01">
+          <span
+            v-if="contact.secondaryPhoneNumber && contact.secondaryPhoneNumber.length"
+            class="body-compact-01"
+          >
             | {{ contact.secondaryPhoneNumber }}
           </span>
-          <span v-if="contact.faxNumber  && 
-                      contact.faxNumber.length"
-                class="body-compact-01">
+          <span v-if="contact.faxNumber && contact.faxNumber.length" class="body-compact-01">
             | {{ contact.faxNumber }}
           </span>
         </span>
@@ -315,7 +322,8 @@ const computedNotifyClientInd = computed({
         <cds-tooltip>
           <Information16 />
           <cds-tooltip-content>
-            For example, any information about the client, their locations or specific instructions for contacting them
+            For example, any information about the client, their locations or specific instructions
+            for contacting them
           </cds-tooltip-content>
         </cds-tooltip>
       </div>
@@ -327,7 +335,8 @@ const computedNotifyClientInd = computed({
     v-shadow="1"
     checked="computedNotifyClientInd"
     @cds-checkbox-changed="computedNotifyClientInd = $event.detail.checked"
-    v-if="formData.location?.contacts?.[0]?.email">
+    v-if="formData.location?.contacts?.[0]?.email"
+  >
     Send client number to {{ formData.location.contacts[0].email }}.
   </cds-checkbox>
 </template>

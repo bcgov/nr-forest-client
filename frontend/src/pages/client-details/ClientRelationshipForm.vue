@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, inject, reactive, ref, watch } from "vue";
-import * as jsonpatch from "fast-json-patch";
+import { computed, inject, reactive, ref, watch } from 'vue'
+import * as jsonpatch from 'fast-json-patch'
 import type {
   ClientDetails,
   ClientLocation,
@@ -9,7 +9,7 @@ import type {
   CodeNameValue,
   IndexedRelatedClient,
   SaveEvent,
-} from "@/dto/CommonTypesDto";
+} from '@/dto/CommonTypesDto'
 import {
   getTagColorByClientStatus,
   preserveUnchangedData,
@@ -21,181 +21,170 @@ import {
   isLocationExpired,
   formatRelatedClient,
   sortCodeNameByName,
-} from "@/services/ForestClientService";
+} from '@/services/ForestClientService'
 
-import Save16 from "@carbon/icons-vue/es/save/16";
-import Close16 from "@carbon/icons-vue/es/close/16";
+import Save16 from '@carbon/icons-vue/es/save/16'
+import Close16 from '@carbon/icons-vue/es/close/16'
 
 // Importing validators
-import { getValidations } from "@/helpers/validators/StaffFormValidations";
+import { getValidations } from '@/helpers/validators/StaffFormValidations'
 import {
   resetSubmissionValidators,
   submissionValidation,
-} from "@/helpers/validators/SubmissionValidators";
-import {
-  isAscii,
-  isMaxSizeMsg,
-  isMinSizeMsg,
-  optional,
-} from "@/helpers/validators/GlobalValidators";
-import { useFetchTo } from "@/composables/useFetch";
-import type { GoToTab, SaveableComponent } from "./shared";
-import { useRouter } from "vue-router";
+} from '@/helpers/validators/SubmissionValidators'
+import { isAscii, isMaxSizeMsg } from '@/helpers/validators/GlobalValidators'
+import { useFetchTo } from '@/composables/useFetch'
+import type { GoToTab, SaveableComponent } from './shared'
+import { useRouter } from 'vue-router'
 
 const props = defineProps<{
-  locationIndex: string;
-  index: string;
-  data: IndexedRelatedClient;
-  clientData: ClientDetails;
-  validations: Array<Function>;
-  keepScrollBottomPosition?: boolean;
-}>();
+  locationIndex: string
+  index: string
+  data: IndexedRelatedClient
+  clientData: ClientDetails
+  validations: Array<(...args: any[]) => any>
+  keepScrollBottomPosition?: boolean
+}>()
 
 const emit = defineEmits<{
-  (e: "save", payload: SaveEvent<IndexedRelatedClient>): void;
-  (e: "delete"): void;
-  (e: "canceled"): void;
-}>();
+  (e: 'save', payload: SaveEvent<IndexedRelatedClient>): void
+  (e: 'delete'): void
+  (e: 'canceled'): void
+}>()
 
-const router = useRouter();
+const router = useRouter()
 
-let formattedOriginalData: IndexedRelatedClient;
-const formData = ref<IndexedRelatedClient>();
+let formattedOriginalData: IndexedRelatedClient
+const formData = ref<IndexedRelatedClient>()
 
-const noValidation = () => "";
+const noValidation = () => ''
 
 const validateCombinedData =
   props.validations.length === 0
     ? noValidation
-    : props.validations[0](
-        "Combination",
-        buildRelatedClientIndex(props.locationIndex, props.index),
-      );
-const combinationError = ref<string | undefined>("");
+    : props.validations[0]('Combination', buildRelatedClientIndex(props.locationIndex, props.index))
+const combinationError = ref<string | undefined>('')
 
 const uniquenessValidation = () => {
-  combinationError.value = validateCombinedData(buildRelatedClientCombination(formData.value));
-};
+  combinationError.value = validateCombinedData(buildRelatedClientCombination(formData.value))
+}
 
 // Watch for changes on the input
 watch(
   formData,
   () => {
-    uniquenessValidation();
+    uniquenessValidation()
   },
   {
     deep: true,
   },
-);
+)
 
-const hasAnyChange = ref(false);
+const hasAnyChange = ref(false)
 
 const formatInputData = (data: IndexedRelatedClient) => {
-  const formattedData: IndexedRelatedClient = JSON.parse(JSON.stringify(data));
+  const formattedData: IndexedRelatedClient = JSON.parse(JSON.stringify(data))
 
   const {
     client: { location: clientLocation },
     relatedClient: { location: relatedClientLocation },
-  } = formattedData;
+  } = formattedData
 
   if (clientLocation) {
-    clientLocation.name = formatLocation(clientLocation.code, clientLocation.name);
+    clientLocation.name = formatLocation(clientLocation.code, clientLocation.name)
   }
   if (relatedClientLocation) {
     relatedClientLocation.name = formatLocation(
       relatedClientLocation.code,
       relatedClientLocation.name,
-    );
+    )
   }
 
   const stringPercentageOwnership =
-    typeof formattedData.percentageOwnership === "number"
+    typeof formattedData.percentageOwnership === 'number'
       ? String(formattedData.percentageOwnership)
-      : "";
+      : ''
 
-  formattedData.percentageOwnership = stringPercentageOwnership as unknown as number;
+  formattedData.percentageOwnership = stringPercentageOwnership as unknown as number
 
-  return formattedData;
-};
+  return formattedData
+}
 
 const resetFormData = () => {
-  formattedOriginalData = formatInputData(props.data);
-  formData.value = formatInputData(props.data);
-  hasAnyChange.value = false;
-};
+  formattedOriginalData = formatInputData(props.data)
+  formData.value = formatInputData(props.data)
+  hasAnyChange.value = false
+}
 
-resetFormData();
+resetFormData()
 
 watch(
   formData,
   () => {
-    const updatedData = preserveUnchangedData(formData.value, formattedOriginalData);
-    hasAnyChange.value = JSON.stringify(updatedData) !== JSON.stringify(formattedOriginalData);
+    const updatedData = preserveUnchangedData(formData.value, formattedOriginalData)
+    hasAnyChange.value = JSON.stringify(updatedData) !== JSON.stringify(formattedOriginalData)
   },
   { deep: true },
-);
+)
 
 const cancel = () => {
-  emit("canceled");
-};
+  emit('canceled')
+}
 
 // This is only to fulfill the SaveableComponent interface.
-const lockEditing = () => {};
+const lockEditing = () => {}
 
-const saving = ref(false);
+const saving = ref(false)
 
 const setSaving = (value: boolean) => {
-  saving.value = value;
-};
+  saving.value = value
+}
 
-defineExpose<SaveableComponent>({ setSaving, lockEditing });
+defineExpose<SaveableComponent>({ setSaving, lockEditing })
 
 const formatOutputData = (data: IndexedRelatedClient) => {
-  const formattedData: IndexedRelatedClient = JSON.parse(JSON.stringify(data));
+  const formattedData: IndexedRelatedClient = JSON.parse(JSON.stringify(data))
 
-  if (typeof formattedData.percentageOwnership === "string") {
+  if (typeof formattedData.percentageOwnership === 'string') {
     formattedData.percentageOwnership = formattedData.percentageOwnership
       ? Number(formattedData.percentageOwnership)
-      : null;
+      : null
   }
 
-  return formattedData;
-};
+  return formattedData
+}
 
 const save = () => {
-  const updatedData = formatOutputData(
-    preserveUnchangedData(formData.value, formattedOriginalData),
-  );
+  const updatedData = formatOutputData(preserveUnchangedData(formData.value, formattedOriginalData))
 
-  const originalData = props.data;
+  const originalData = props.data
 
-  const patch =
-    props.locationIndex === "null" ? null : jsonpatch.compare(originalData, updatedData);
+  const patch = props.locationIndex === 'null' ? null : jsonpatch.compare(originalData, updatedData)
 
   const action =
-    props.locationIndex === "null"
+    props.locationIndex === 'null'
       ? {
-          infinitive: "create",
-          pastParticiple: "created",
+          infinitive: 'create',
+          pastParticiple: 'created',
         }
       : {
-          infinitive: "update",
-          pastParticiple: "updated",
-        };
+          infinitive: 'update',
+          pastParticiple: 'updated',
+        }
 
-  const operationType = props.locationIndex === "null" ? "insert" : "update";
+  const operationType = props.locationIndex === 'null' ? 'insert' : 'update'
 
-  emit("save", {
+  emit('save', {
     patch,
     updatedData,
     action,
     operationType,
-  });
-};
+  })
+}
 
 const handleDelete = () => {
-  emit("delete");
-};
+  emit('delete')
+}
 
 const validation = reactive<Record<string, boolean>>({
   location: !!formData.value?.client.location,
@@ -203,84 +192,84 @@ const validation = reactive<Record<string, boolean>>({
   relatedClient: !!formData.value?.relatedClient?.client,
   relatedClientLocation: !!formData.value?.relatedClient?.location,
   percentageOwnership: true,
-});
+})
 
 const checkValid = () =>
   Object.values(validation).reduce(
     (accumulator: boolean, currentValue: boolean) => accumulator && currentValue,
     true,
-  );
+  )
 
 const updateLocation = (value: CodeNameType | undefined) => {
   if (value) {
-    formData.value.client.location = value;
+    formData.value.client.location = value
   }
-};
+}
 
 const updateRelationship = (value: CodeNameType | undefined) => {
   if (value) {
-    formData.value.relationship = value;
+    formData.value.relationship = value
   }
-};
+}
 
-const isJointVenture = () => formData.value.relationship?.code === "JV";
+const isJointVenture = () => formData.value.relationship?.code === 'JV'
 
 watch(
   () => formData.value.relationship?.code,
   () => {
-    formData.value.relatedClient.client = null;
-    rawSearchKeyword.value = "";
+    formData.value.relatedClient.client = null
+    rawSearchKeyword.value = ''
     if (isJointVenture()) {
-      formData.value.percentageOwnership = null;
-      formData.value.hasSigningAuthority = null;
+      formData.value.percentageOwnership = null
+      formData.value.hasSigningAuthority = null
     }
   },
-);
+)
 
 watch(
   () => formData.value.relatedClient.client?.code,
   (relatedClientNumber) => {
     if (!relatedClientNumber) {
-      rawSearchKeyword.value = "";
+      rawSearchKeyword.value = ''
     }
-    validation.relatedClient = !!relatedClientNumber;
-    formData.value.relatedClient.location = null;
-    relatedClientDetails.value = undefined;
+    validation.relatedClient = !!relatedClientNumber
+    formData.value.relatedClient.location = null
+    relatedClientDetails.value = undefined
     if (relatedClientNumber) {
-      fetchRelatedClientDetails();
+      fetchRelatedClientDetails()
     }
   },
-);
+)
 
 const onUpdateModeValueRelatedClient = () => {
-  validation.relatedClient = false;
-  formData.value.relatedClient.client = null;
-};
+  validation.relatedClient = false
+  formData.value.relatedClient.client = null
+}
 
 const updateRelatedClient = (value: CodeNameValue<ClientSearchResult> | undefined) => {
   if (value) {
     formData.value.relatedClient.client = {
       code: value.value.clientNumber,
       name: value.value.clientFullName, // Note: this should be ignored by the back-end
-    };
+    }
   }
-};
+}
 
 const updateRelatedClientLocation = (value: CodeNameType | undefined) => {
   if (value) {
-    formData.value.relatedClient.location = value;
+    formData.value.relatedClient.location = value
   }
-};
+}
 
 watch(
   formData,
   () => {
-    resetSubmissionValidators();
+    resetSubmissionValidators()
   },
   {
     deep: true,
   },
-);
+)
 
 const getLocationList = (addresses: ClientLocation[], curLocationCode: string) => {
   const list = addresses
@@ -290,14 +279,14 @@ const getLocationList = (addresses: ClientLocation[], curLocationCode: string) =
     .map((location) => ({
       code: location.clientLocnCode,
       name: formatLocation(location.clientLocnCode, location.clientLocnName),
-    }));
+    }))
 
-  return list;
-};
+  return list
+}
 
 const locationList = computed<CodeNameType[]>(() =>
   getLocationList(props.clientData.addresses, props.data.client.location?.code),
-);
+)
 
 const buildSigningAuthorityOption = (
   name: string,
@@ -306,45 +295,45 @@ const buildSigningAuthorityOption = (
   code: name,
   name,
   value,
-});
+})
 
 const hasSigningAuthorityOptions: CodeNameValue<boolean | null>[] = [
-  buildSigningAuthorityOption("Not applicable", null),
-  buildSigningAuthorityOption("Yes", true),
-  buildSigningAuthorityOption("No", false)
-];
+  buildSigningAuthorityOption('Not applicable', null),
+  buildSigningAuthorityOption('Yes', true),
+  buildSigningAuthorityOption('No', false),
+]
 
 const updateHasSigningAuthority = (value: CodeNameValue<boolean | null> | undefined) => {
   if (value) {
-    formData.value.hasSigningAuthority = value.value;
+    formData.value.hasSigningAuthority = value.value
   }
-};
+}
 
 const getInitialRawSearchKeyword = () => {
-  const relatedClient = props.data.relatedClient.client;
-  const result = relatedClient ? formatRelatedClient(relatedClient.code, relatedClient.name) : "";
-  return result;
-};
+  const relatedClient = props.data.relatedClient.client
+  const result = relatedClient ? formatRelatedClient(relatedClient.code, relatedClient.name) : ''
+  return result
+}
 
-const rawSearchKeyword = ref(getInitialRawSearchKeyword());
-const searchKeyword = computed(() => rawSearchKeyword.value.trim());
+const rawSearchKeyword = ref(getInitialRawSearchKeyword())
+const searchKeyword = computed(() => rawSearchKeyword.value.trim())
 
 const predictiveSearchUri = computed(
   () =>
     `/api/clients/relation/${props.data.client.client.code}` +
-    `?type=${formData.value.relationship?.code || ""}` +
+    `?type=${formData.value.relationship?.code || ''}` +
     `&value=${encodeURIComponent(searchKeyword.value)}`,
-);
+)
 
 const relatedClientDetailsUrl = computed(() => {
-  const relatedClientNumber = formData.value.relatedClient.client?.code;
+  const relatedClientNumber = formData.value.relatedClient.client?.code
   if (relatedClientNumber) {
-    return `/api/clients/details/${relatedClientNumber}`;
+    return `/api/clients/details/${relatedClientNumber}`
   }
-  return "";
-});
+  return ''
+})
 
-const relatedClientDetails = ref<ClientDetails>();
+const relatedClientDetails = ref<ClientDetails>()
 
 const { fetch: fetchRelatedClientDetails } = useFetchTo(
   relatedClientDetailsUrl,
@@ -352,18 +341,13 @@ const { fetch: fetchRelatedClientDetails } = useFetchTo(
   {
     skip: !relatedClientDetailsUrl.value,
   },
-);
+)
 
-const relatedClientLabel = "Related client";
+const relatedClientLabel = 'Related client'
 
-const lowerCaseLabel = relatedClientLabel.toLowerCase();
+const lowerCaseLabel = relatedClientLabel.toLowerCase()
 
-const validationsOnChange = [isAscii(lowerCaseLabel), isMaxSizeMsg(lowerCaseLabel, 50)];
-
-const relatedClientValidations = [
-  optional(isMinSizeMsg(lowerCaseLabel, 3)),
-  ...validationsOnChange,
-];
+const validationsOnChange = [isAscii(lowerCaseLabel), isMaxSizeMsg(lowerCaseLabel, 50)]
 
 /**
  * Converts a client search result to a code/name/value representation.
@@ -372,48 +356,48 @@ const relatedClientValidations = [
 const searchResultToCodeNameValue = (
   searchResult: ClientSearchResult,
 ): CodeNameValue<ClientSearchResult> => {
-  const { clientNumber, clientFullName } = searchResult;
+  const { clientNumber, clientFullName } = searchResult
   const result = {
     code: clientNumber,
     name: formatRelatedClient(clientNumber, clientFullName),
     value: searchResult,
-  };
-  return result;
-};
+  }
+  return result
+}
 
 const searchResultToCodeNameValueList = (
   list: ClientSearchResult[],
-): CodeNameValue<ClientSearchResult>[] => list?.map(searchResultToCodeNameValue);
+): CodeNameValue<ClientSearchResult>[] => list?.map(searchResultToCodeNameValue)
 
 const relatedClientLocationList = computed(() =>
   getLocationList(relatedClientDetails.value?.addresses, props.data.relatedClient.location?.code),
-);
+)
 
-const displayNewLocationModal = ref(false);
+const displayNewLocationModal = ref(false)
 
 const handleNewLocation = () => {
-  displayNewLocationModal.value = true;
-};
+  displayNewLocationModal.value = true
+}
 
-const displayNewClientModal = ref(false);
+const displayNewClientModal = ref(false)
 
 const handleNewClient = () => {
-  displayNewClientModal.value = true;
-};
+  displayNewClientModal.value = true
+}
 
-const goToTab = inject<GoToTab>("goToTab");
+const goToTab = inject<GoToTab>('goToTab')
 
 const confirmNewLocation = () => {
-  goToTab("locations");
-  displayNewLocationModal.value = false;
-  emit("canceled");
-};
+  goToTab('locations')
+  displayNewLocationModal.value = false
+  emit('canceled')
+}
 
 const confirmNewClient = () => {
-  router.push("/new-client-staff");
-  displayNewClientModal.value = false;
-  emit("canceled");
-};
+  router.push('/new-client-staff')
+  displayNewClientModal.value = false
+  emit('canceled')
+}
 </script>
 
 <template>

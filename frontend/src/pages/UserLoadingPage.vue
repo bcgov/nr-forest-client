@@ -6,12 +6,7 @@
   </div>
 </template>
 
-<script setup lang="ts">
-import { useRouter } from "vue-router";
-import { backendUrl } from "@/CoreConstants";
-const router = useRouter();
-
-</script>
+<script setup lang="ts"></script>
 
 <style scoped>
 .waiting {

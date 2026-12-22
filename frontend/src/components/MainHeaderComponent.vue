@@ -1,133 +1,130 @@
 <script setup lang="ts">
-import { ref, watchEffect, getCurrentInstance, computed } from "vue";
+import { ref, watchEffect, getCurrentInstance, computed } from 'vue'
 
 // Carbon
-import "@carbon/web-components/es/components/button/index";
-import "@carbon/web-components/es/components/ui-shell/index";
-import type { CDSHeaderPanel } from "@carbon/web-components";
-import type CDSHeaderGlobalAction from "@carbon/web-components/es/components/ui-shell/header-global-action";
+import '@carbon/web-components/es/components/button/index'
+import '@carbon/web-components/es/components/ui-shell/index'
+import type { CDSHeaderPanel } from '@carbon/web-components'
+import type CDSHeaderGlobalAction from '@carbon/web-components/es/components/ui-shell/header-global-action'
 
 // Composables
-import { isSmallScreen, isMediumScreen } from "@/composables/useScreenSize";
-import { useRoute } from "vue-router";
+import { isSmallScreen, isMediumScreen } from '@/composables/useScreenSize'
+import { useRoute } from 'vue-router'
 // Types
-import { nodeEnv, appVersion, featureFlags } from "@/CoreConstants";
-import ForestClientUserSession from "@/helpers/ForestClientUserSession";
-// @ts-ignore
-import Logout16 from "@carbon/icons-vue/es/logout/16";
-// @ts-ignore
-import Logout20 from "@carbon/icons-vue/es/logout/20";
-// @ts-ignore
-import Help16 from "@carbon/icons-vue/es/help/16";
-// @ts-ignore
-import Help20 from "@carbon/icons-vue/es/help/20";
-// @ts-ignore
-import Avatar16 from "@carbon/icons-vue/es/user--avatar/24";
-// @ts-ignore
-import Result16 from "@carbon/icons-vue/es/result/16";
-// @ts-ignore
-import Close16 from "@carbon/icons-vue/es/close/16";
-// @ts-ignore
-import TaskAdd16 from "@carbon/icons-vue/es/task--add/16";
-// @ts-ignore
-import Search16 from "@carbon/icons-vue/es/search--locate/16"
-import ThemeToggleComponent from "@/components/ThemeToggleComponent.vue";
-import { adminEmail, formatDate, getObfuscatedEmailLink } from "@/services/ForestClientService";
+import { nodeEnv, appVersion } from '@/CoreConstants'
+import ForestClientUserSession from '@/helpers/ForestClientUserSession'
+// @ts-expect-error No type declarations for this Carbon ES module
+import Logout16 from '@carbon/icons-vue/es/logout/16'
+// @ts-expect-error No type declarations for this Carbon ES module
+import Logout20 from '@carbon/icons-vue/es/logout/20'
+// @ts-expect-error No type declarations for this Carbon ES module
+import Help16 from '@carbon/icons-vue/es/help/16'
+// @ts-expect-error No type declarations for this Carbon ES module
+import Help20 from '@carbon/icons-vue/es/help/20'
+// @ts-expect-error No type declarations for this Carbon ES module
+import Avatar16 from '@carbon/icons-vue/es/user--avatar/24'
+// @ts-expect-error No type declarations for this Carbon ES module
+import Result16 from '@carbon/icons-vue/es/result/16'
+// @ts-expect-error No type declarations for this Carbon ES module
+import Close16 from '@carbon/icons-vue/es/close/16'
+// @ts-expect-error No type declarations for this Carbon ES module
+import TaskAdd16 from '@carbon/icons-vue/es/task--add/16'
+// @ts-expect-error No type declarations for this Carbon ES module
+import Search16 from '@carbon/icons-vue/es/search--locate/16'
+import ThemeToggleComponent from '@/components/ThemeToggleComponent.vue'
+import { adminEmail, formatDate, getObfuscatedEmailLink } from '@/services/ForestClientService'
 
-const envPrefix = "openshift-";
-const env = ref(nodeEnv);
-env.value = env.value.slice(envPrefix.length);
-env.value = env.value.charAt(0).toUpperCase() + env.value.slice(1);
+const envPrefix = 'openshift-'
+const env = ref(nodeEnv)
+env.value = env.value.slice(envPrefix.length)
+env.value = env.value.charAt(0).toUpperCase() + env.value.slice(1)
 
-const helpModalActive = ref(false);
-const logoutModalActive = ref(false);
-const myProfilePanelId = "my-profile-panel";
+const helpModalActive = ref(false)
+const logoutModalActive = ref(false)
+const myProfilePanelId = 'my-profile-panel'
 
-const myProfileAction = ref<InstanceType<typeof CDSHeaderGlobalAction> | null>(
-  null
-);
+const myProfileAction = ref<InstanceType<typeof CDSHeaderGlobalAction> | null>(null)
 const closePanel = () => {
   if (myProfileAction.value) {
-    myProfileAction.value.click();
+    myProfileAction.value.click()
   }
-};
+}
 
-const myProfilePanel = ref<InstanceType<typeof CDSHeaderPanel> | null>(null);
-const myProfileBackdrop = ref<HTMLDivElement | null>(null);
+const myProfilePanel = ref<InstanceType<typeof CDSHeaderPanel> | null>(null)
+const myProfileBackdrop = ref<HTMLDivElement | null>(null)
 
 const observer = new MutationObserver((mutationList) => {
   if (!myProfilePanel.value || !myProfileBackdrop.value) {
-    return;
+    return
   }
-  const overlayActiveClassName = "overlay-active";
+  const overlayActiveClassName = 'overlay-active'
   for (const mutation of mutationList) {
-    if (mutation.attributeName === "expanded") {
+    if (mutation.attributeName === 'expanded') {
       if (myProfilePanel.value.expanded) {
-        myProfileBackdrop.value.classList.add(overlayActiveClassName);
+        myProfileBackdrop.value.classList.add(overlayActiveClassName)
       } else {
-        myProfileBackdrop.value.classList.remove(overlayActiveClassName);
+        myProfileBackdrop.value.classList.remove(overlayActiveClassName)
       }
     }
   }
-});
+})
 
 watchEffect((onCleanup) => {
   if (myProfilePanel.value) {
     const options = {
       attributes: true,
-    };
-    observer.observe(myProfilePanel.value, options);
+    }
+    observer.observe(myProfilePanel.value, options)
     onCleanup(() => {
-      observer.disconnect();
-    });
+      observer.disconnect()
+    })
   }
-});
+})
 
-const instance = getCurrentInstance();
-const session = instance?.appContext.config.globalProperties.$session;
+const instance = getCurrentInstance()
+const session = instance?.appContext.config.globalProperties.$session
 
 const logout = () => {
-  session?.logOut();
-};
+  session?.logOut()
+}
 
-const route = useRoute();
+const route = useRoute()
 
 const onClickLogout = () => {
-  if (route.name.includes("confirmation")) {
-    logout();
+  if (route.name.includes('confirmation')) {
+    logout()
   } else {
-    logoutModalActive.value = true;
+    logoutModalActive.value = true
   }
-};
+}
 
 const headerBarButtonsSize = computed(() =>
-  isSmallScreen.value || isMediumScreen.value ? "lg" : "sm"
-);
+  isSmallScreen.value || isMediumScreen.value ? 'lg' : 'sm',
+)
 
 const logoutBtnKind = computed(() =>
-  isSmallScreen.value || isMediumScreen.value ? "ghost" : "tertiary"
-);
+  isSmallScreen.value || isMediumScreen.value ? 'ghost' : 'tertiary',
+)
 
-const userHasAuthority = ["CLIENT_EDITOR", "CLIENT_SUSPEND", "CLIENT_ADMIN"].some((authority) =>
-  ForestClientUserSession.authorities.includes(authority)
-);
+const userHasAuthority = ['CLIENT_EDITOR', 'CLIENT_SUSPEND', 'CLIENT_ADMIN'].some((authority) =>
+  ForestClientUserSession.authorities.includes(authority),
+)
 
 const handleLogoutClick = (event) => {
-  event.preventDefault();
+  event.preventDefault()
 
-  if (route.name === "staff-form") {
-    logoutModalActive.value = true;
+  if (route.name === 'staff-form') {
+    logoutModalActive.value = true
   } else {
-    logout();
+    logout()
   }
-};
+}
 
-const currentDate = new Date();
+const currentDate = new Date()
 </script>
 
 <template>
   <cds-header aria-label="Forests Client Management System">
-
     <cds-header-menu-button
       v-if="$session?.user?.provider === 'idir'"
       button-label-active="Close menu"
@@ -146,55 +143,56 @@ const currentDate = new Date();
         src="/img/BCID_H_rgb_rev.svg"
         alt="Go to the Government of British Columbia website"
         v-else
-      />      
+      />
     </a>
-    
+
     <cds-header-name @click.prevent>
-      <span class="heading-compact-02" v-if="$session?.user?.provider !== 'idir'">Ministry of Forests</span>
+      <span class="heading-compact-02" v-if="$session?.user?.provider !== 'idir'"
+        >Ministry of Forests</span
+      >
       <span class="heading-compact-02" v-else>Forests Client Management System</span>
-      <span class="heading-compact-02" v-if="env !== 'Prod' && !isSmallScreen">Env. {{ env }} - Rel. {{appVersion}}</span>
+      <span class="heading-compact-02" v-if="env !== 'Prod' && !isSmallScreen"
+        >Env. {{ env }} - Rel. {{ appVersion }}</span
+      >
       <span id="header-date" class="heading-compact-02 print-only">{{
         formatDate(currentDate)
       }}</span>
     </cds-header-name>
-    
-    <div class="heading-buttons">
-    <theme-toggle-component
-      v-if="!$route.meta.profile"
-      button-id="theme-toggle-btn"
-    />
-    <cds-button
-    v-if="!$route.meta.profile"
-      id="help-btn"
-      data-id="help-btn"
-      kind="ghost"
-      :size="headerBarButtonsSize"
-      @click.prevent="helpModalActive = true"
-    >
-      <template v-if="!isSmallScreen && !isMediumScreen">
-        <span>Help with application</span>
-        <Help16 slot="icon" />
-      </template>
-      <template v-else>
-        <Help20 slot="icon" />
-      </template>
-    </cds-button>
 
-    <cds-button    
-      v-if="$session?.isLoggedIn() && !$route.meta.profile"
-      data-id="logout-btn"
-      :kind="logoutBtnKind"
-      :size="headerBarButtonsSize"
-      @click.prevent="onClickLogout"
-    >
-      <template v-if="!isSmallScreen && !isMediumScreen">
-        <span>Logout</span>
-        <Logout16 slot="icon" />
-      </template>
-      <template v-else>
-        <Logout20 slot="icon" />
-      </template>
-    </cds-button>
+    <div class="heading-buttons">
+      <theme-toggle-component v-if="!$route.meta.profile" button-id="theme-toggle-btn" />
+      <cds-button
+        v-if="!$route.meta.profile"
+        id="help-btn"
+        data-id="help-btn"
+        kind="ghost"
+        :size="headerBarButtonsSize"
+        @click.prevent="helpModalActive = true"
+      >
+        <template v-if="!isSmallScreen && !isMediumScreen">
+          <span>Help with application</span>
+          <Help16 slot="icon" />
+        </template>
+        <template v-else>
+          <Help20 slot="icon" />
+        </template>
+      </cds-button>
+
+      <cds-button
+        v-if="$session?.isLoggedIn() && !$route.meta.profile"
+        data-id="logout-btn"
+        :kind="logoutBtnKind"
+        :size="headerBarButtonsSize"
+        @click.prevent="onClickLogout"
+      >
+        <template v-if="!isSmallScreen && !isMediumScreen">
+          <span>Logout</span>
+          <Logout16 slot="icon" />
+        </template>
+        <template v-else>
+          <Logout20 slot="icon" />
+        </template>
+      </cds-button>
     </div>
 
     <div v-if="$route.meta.profile" class="theme-toggle-header-action">
@@ -208,7 +206,7 @@ const currentDate = new Date();
       ref="myProfileAction"
       v-if="$route.meta.profile"
     >
-      <Avatar16 slot="icon"/>
+      <Avatar16 slot="icon" />
     </cds-header-global-action>
 
     <cds-header-panel :id="myProfilePanelId" v-if="$route.meta.profile" ref="myProfilePanel">
@@ -221,8 +219,8 @@ const currentDate = new Date();
       <div class="grouping-17" id="panel-content">
         <div class="grouping-18" id="panel-content--user">
           <div class="grouping-19" id="panel-content--user-avatar-desc">
-            <user-profile-component 
-              :name="$session.user?.name || ''" 
+            <user-profile-component
+              :name="$session.user?.name || ''"
               :email="$session.user?.email || ''"
               :identifier="$session.user?.userId || ''"
               :provider="$session.user?.provider || ''"
@@ -234,13 +232,12 @@ const currentDate = new Date();
         <div class="grouping-21" id="panel-content--links">
           <cds-side-nav-items>
             <cds-side-nav-link title="Options" class="unbolded side-nav-link--non-link" />
-            <cds-side-nav-link href="#" title="Logout" @click.prevent="handleLogoutClick">            
+            <cds-side-nav-link href="#" title="Logout" @click.prevent="handleLogoutClick">
               <Logout16 slot="title-icon" />
             </cds-side-nav-link>
           </cds-side-nav-items>
         </div>
       </div>
-      
     </cds-header-panel>
     <div
       data-testid="my-profile-backdrop"
@@ -260,9 +257,7 @@ const currentDate = new Date();
   >
     <cds-modal-header>
       <cds-modal-close-button></cds-modal-close-button>
-      <cds-modal-heading id="help-modal-heading">
-        Help with application
-      </cds-modal-heading>
+      <cds-modal-heading id="help-modal-heading"> Help with application </cds-modal-heading>
     </cds-modal-header>
     <cds-modal-body id="help-modal-body">
       <p>
@@ -273,10 +268,8 @@ const currentDate = new Date();
     </cds-modal-body>
   </cds-modal>
 
-  <cds-side-nav 
-    v-if="$route.meta.sideMenu" 
-    v-shadow=1>
-    <cds-side-nav-items v-shadow=1>
+  <cds-side-nav v-if="$route.meta.sideMenu" v-shadow="1">
+    <cds-side-nav-items v-shadow="1">
       <cds-side-nav-link
         :active="$route.name == 'search'"
         href="/search"
@@ -292,7 +285,7 @@ const currentDate = new Date();
         href="/new-client-staff"
         large
         v-if="userHasAuthority"
-        v-shadow=1
+        v-shadow="1"
         id="menu-list-staff-form"
       >
         <span>Create client</span>
@@ -310,21 +303,20 @@ const currentDate = new Date();
       </cds-side-nav-link>
     </cds-side-nav-items>
 
-    <cds-side-nav-items v-shadow=1 class="lower-side-nav"> 
+    <cds-side-nav-items v-shadow="1" class="lower-side-nav">
       <cds-side-nav-link href="#" class="unbolded">
         <span>Support</span>
       </cds-side-nav-link>
-      <cds-side-nav-link 
+      <cds-side-nav-link
         target="_blank"
-        href="https://intranet.gov.bc.ca/intranet/content?id=C7F590C387614C4D835E447A21D854BA" 
-        large 
+        href="https://intranet.gov.bc.ca/intranet/content?id=C7F590C387614C4D835E447A21D854BA"
+        large
         class="unbolded"
       >
         <span class="body-compact-02">Need help?</span>
         <Help16 slot="title-icon" />
       </cds-side-nav-link>
     </cds-side-nav-items>
-  
   </cds-side-nav>
 
   <cds-modal
@@ -344,19 +336,13 @@ const currentDate = new Date();
     <cds-modal-body id="logout-modal-body"><p></p></cds-modal-body>
 
     <cds-modal-footer>
-      <cds-modal-footer-button 
-        kind="secondary" 
-        data-modal-close class="cds--modal-close-btn">
+      <cds-modal-footer-button kind="secondary" data-modal-close class="cds--modal-close-btn">
         Cancel
       </cds-modal-footer-button>
-      <cds-modal-footer-button 
-        kind="danger" 
-        class="cds--modal-submit-btn" 
-        v-on:click="logout">
+      <cds-modal-footer-button kind="danger" class="cds--modal-submit-btn" v-on:click="logout">
         Logout
         <Logout16 slot="icon" />
       </cds-modal-footer-button>
     </cds-modal-footer>
   </cds-modal>
-
 </template>

@@ -1,29 +1,28 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed } from 'vue'
 import {
   type ClientDetails,
   type ClientLocation,
   type IndexedRelatedClient,
   type RelatedClientEntry,
   type UserRole,
-} from "@/dto/CommonTypesDto";
-import { compareAny, includesAnyOf } from "@/services/ForestClientService";
+} from '@/dto/CommonTypesDto'
+import { compareAny, includesAnyOf } from '@/services/ForestClientService'
 
 // Page components
-import ClientRelationshipRow from "@/pages/client-details/ClientRelationshipRow.vue";
-import { useMediaQuery } from "@vueuse/core";
+import ClientRelationshipRow from '@/pages/client-details/ClientRelationshipRow.vue'
 
 const props = defineProps<{
-  data: RelatedClientEntry[];
-  clientData: ClientDetails;
-  location: ClientLocation;
-  validations: Array<Function>;
-  userRoles: UserRole[];
-  isReloading: boolean;
-  isPrinting: boolean;
-}>();
+  data: RelatedClientEntry[]
+  clientData: ClientDetails
+  location: ClientLocation
+  validations: Array<(...args: any[]) => any>
+  userRoles: UserRole[]
+  isReloading: boolean
+  isPrinting: boolean
+}>()
 
-const locationIndex = props.location?.clientLocnCode || null;
+const locationIndex = props.location?.clientLocnCode || null
 
 const sortedData = computed<IndexedRelatedClient[]>(() => {
   const indexedData = props.data.map((entry, index) => {
@@ -31,9 +30,9 @@ const sortedData = computed<IndexedRelatedClient[]>(() => {
       ...entry,
       index,
       originalLocation: { ...entry.client.location },
-    };
-    return result;
-  });
+    }
+    return result
+  })
 
   const result = indexedData.toSorted(
     (a, b) =>
@@ -41,15 +40,15 @@ const sortedData = computed<IndexedRelatedClient[]>(() => {
       -compareAny(a.isMainParticipant, b.isMainParticipant) ||
       compareAny(a.relatedClient.client.name, b.relatedClient.client.name) ||
       compareAny(a.relatedClient.location.name, b.relatedClient.location.name),
-  );
-  return result;
-});
+  )
+  return result
+})
 
 const canEdit = computed(() =>
-  includesAnyOf(props.userRoles, ["CLIENT_ADMIN", "CLIENT_SUSPEND", "CLIENT_EDITOR"]),
-);
+  includesAnyOf(props.userRoles, ['CLIENT_ADMIN', 'CLIENT_SUSPEND', 'CLIENT_EDITOR']),
+)
 
-const showActionsColumn = computed(() => canEdit.value && !props.isPrinting);
+const showActionsColumn = computed(() => canEdit.value && !props.isPrinting)
 </script>
 
 <template>

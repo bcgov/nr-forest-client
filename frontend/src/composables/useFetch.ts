@@ -1,13 +1,29 @@
-import { ref, unref, type Ref } from "vue";
-import axios, { type AxiosError } from "axios";
-import { backendUrl, frontendUrl } from "@/CoreConstants";
-import { useEventBus } from "@vueuse/core";
-import ForestClientUserSession from "@/helpers/ForestClientUserSession";
-import type { ValidationMessageType } from "@/dto/CommonTypesDto";
+import { ref, unref, type Ref } from 'vue'
+import axios, { type AxiosError } from 'axios'
+import { backendUrl, frontendUrl } from '@/CoreConstants'
+import { useEventBus } from '@vueuse/core'
+import ForestClientUserSession from '@/helpers/ForestClientUserSession'
+import type { ValidationMessageType } from '@/dto/CommonTypesDto'
 
-const notificationBus = useEventBus<ValidationMessageType | undefined>(
-  "error-notification"
-);
+const notificationBus = useEventBus<ValidationMessageType | undefined>('error-notification')
+
+type FetchHandler = {
+  response: Ref<any>
+  error: Ref<AxiosError>
+  data: Ref<any>
+  loading: Ref<boolean>
+  fetch: () => { asyncResponse: any; controller: AbortController }
+  handleErrorDefault: () => void
+}
+
+type MethodHandler = {
+  response: Ref<any>
+  error: Ref<AxiosError>
+  responseBody: any
+  loading: Ref<boolean>
+  fetch: () => Promise<void>
+  handleErrorDefault: () => void
+}
 
 /**
  * Fetch data from external resource
@@ -15,30 +31,26 @@ const notificationBus = useEventBus<ValidationMessageType | undefined>(
  * @param config axios configuration
  * @returns the data fetched
  */
-export const useFetch = (url: string | Ref, config: any = {}) => {
-  const data = ref(config.initialData || {});
-  const info = useFetchTo(url, data, config);
+export const useFetch = (url: string | Ref, config: any = {}): FetchHandler => {
+  const data = ref(config.initialData || {})
+  const info = useFetchTo(url, data, config)
 
-  return info;
-};
+  return info
+}
 
 const handleErrorDefault = (error: any) => {
-  if (
-    error.code === "ERR_BAD_RESPONSE" ||
-    error.code === "ERR_NETWORK"
-  ) {
+  if (error.code === 'ERR_BAD_RESPONSE' || error.code === 'ERR_NETWORK') {
     notificationBus.emit({
-      fieldId: "internal.server.error",
-      errorMsg: "",
-    });
-  }
-  else if (error.code === "ERR_BAD_REQUEST") {
+      fieldId: 'internal.server.error',
+      errorMsg: '',
+    })
+  } else if (error.code === 'ERR_BAD_REQUEST') {
     notificationBus.emit({
-      fieldId: "bad.request.error",
-      errorMsg: "",
-    });
+      fieldId: 'bad.request.error',
+      errorMsg: '',
+    })
   }
-};
+}
 
 /**
  * Fetch data from external resource and store it into the data parameter
@@ -50,36 +62,36 @@ const handleErrorDefault = (error: any) => {
 export const useFetchTo = (
   url: string | Ref<string>,
   data: Ref<any>,
-  config: any | Ref<any> = {}
-) => {
-  const defaultResponse = {};
-  const defaultError = {};
+  config: any | Ref<any> = {},
+): FetchHandler => {
+  const defaultResponse = {}
+  const defaultError = {}
 
-  const response = ref<any>(defaultResponse);
-  const error = ref<AxiosError>(defaultError);
-  const loading = ref<boolean>(false);
+  const response = ref<any>(defaultResponse)
+  const error = ref<AxiosError>(defaultError)
+  const loading = ref<boolean>(false)
 
-  let hasEverSucceeded = false;
+  let hasEverSucceeded = false
 
-  const getActualConfig = () => unref(config);
+  const getActualConfig = () => unref(config)
 
   const fetch = () => {
-    loading.value = true;
+    loading.value = true
 
-    const actualConfig = getActualConfig();
+    const actualConfig = getActualConfig()
 
     const parameters = {
-    ...actualConfig,
-    headers: {
-      "Content-Type": "application/json",
-      "Access-Control-Allow-Origin": frontendUrl,
-      ...actualConfig.headers,
-      "Authorization": `Bearer ${ForestClientUserSession.token}`,
-    },
-  };
+      ...actualConfig,
+      headers: {
+        'Content-Type': 'application/json',
+        'Access-Control-Allow-Origin': frontendUrl,
+        ...actualConfig.headers,
+        Authorization: `Bearer ${ForestClientUserSession.token}`,
+      },
+    }
 
-    const actualURL = typeof url === "string" ? url : url.value;
-    const controller = new AbortController();
+    const actualURL = typeof url === 'string' ? url : url.value
+    const controller = new AbortController()
     const asyncResponse = axios
       .request({
         ...parameters,
@@ -88,38 +100,40 @@ export const useFetchTo = (
         signal: controller.signal,
       })
       .then((result) => {
-        hasEverSucceeded = true;
-        response.value = result;
-        data.value = result.data;
+        hasEverSucceeded = true
+        response.value = result
+        data.value = result.data
 
         // No error - default value
-        error.value = defaultError;
+        error.value = defaultError
       })
       .catch((ex) => {
         // Reset response
-        response.value = defaultResponse;
+        response.value = defaultResponse
 
         // Reset data, unless it has never changed. In that case, keep the initial provided data.
         if (hasEverSucceeded) {
-          data.value = undefined;
+          data.value = undefined
         }
-        error.value = ex;
+        error.value = ex
         if (actualConfig.skipDefaultErrorHandling) {
-          return;
+          return
         }
-        apiDataHandler.handleErrorDefault();
+        apiDataHandler.handleErrorDefault()
       })
       .finally(() => {
-        loading.value = false;
-      });
+        loading.value = false
+      })
 
     return {
       asyncResponse,
       controller,
-    };
-  };
+    }
+  }
 
-  !getActualConfig().skip && fetch();
+  if (!getActualConfig().skip) {
+    fetch()
+  }
 
   const apiDataHandler = {
     response,
@@ -128,29 +142,29 @@ export const useFetchTo = (
     loading,
     fetch,
     handleErrorDefault: () => handleErrorDefault(error.value),
-  };
+  }
 
-  return apiDataHandler;
-};
+  return apiDataHandler
+}
 
-const useMethod = (method: string, url: string, body: any, config: any = {}) => {
-  const responseBody: any = ref({});
-  const response = ref<any>({});
-  const error = ref<AxiosError>({});
-  const loading = ref<boolean>(false);
+const useMethod = (method: string, url: string, body: unknown, config: any = {}): MethodHandler => {
+  const responseBody: any = ref({})
+  const response = ref<any>({})
+  const error = ref<AxiosError>({})
+  const loading = ref<boolean>(false)
 
   const parameters = {
     ...config,
     headers: {
-      "Content-Type": "application/json",
-      "Access-Control-Allow-Origin": frontendUrl,
+      'Content-Type': 'application/json',
+      'Access-Control-Allow-Origin': frontendUrl,
       ...config.headers,
-      "Authorization": `Bearer ${ForestClientUserSession.token}`,
+      Authorization: `Bearer ${ForestClientUserSession.token}`,
     },
-  };
+  }
 
   const fetch = async () => {
-    loading.value = true;
+    loading.value = true
     try {
       const result = await axios.request({
         ...parameters,
@@ -158,20 +172,22 @@ const useMethod = (method: string, url: string, body: any, config: any = {}) => 
         baseURL: backendUrl,
         method,
         data: body,
-      });
-      response.value = result;
-      responseBody.value = result.data;
+      })
+      response.value = result
+      responseBody.value = result.data
     } catch (ex: any) {
-      error.value = ex;
+      error.value = ex
       if (config.skipDefaultErrorHandling) {
-        return;
+        return
       }
-      apiDataHandler.handleErrorDefault();
+      apiDataHandler.handleErrorDefault()
     } finally {
-      loading.value = false;
+      loading.value = false
     }
-  };
-  !config.skip && fetch();
+  }
+  if (!config.skip) {
+    fetch()
+  }
 
   const apiDataHandler = {
     response,
@@ -180,10 +196,10 @@ const useMethod = (method: string, url: string, body: any, config: any = {}) => 
     loading,
     fetch,
     handleErrorDefault: () => handleErrorDefault(error.value),
-  };
+  }
 
-  return apiDataHandler;
-};
+  return apiDataHandler
+}
 
 /**
  * Sends a POST request to the backend
@@ -192,8 +208,8 @@ const useMethod = (method: string, url: string, body: any, config: any = {}) => 
  * @param config axios configuration
  * @returns a series of parameters containing the data fetched, the response, the error and the loading status
  */
-export const usePost = (url: string, body: any, config: any = {}) =>
-  useMethod("POST", url, body, config);
+export const usePost = (url: string, body: unknown, config: any = {}): MethodHandler =>
+  useMethod('POST', url, body, config)
 
 /**
  * Sends a PATCH request to the backend using the JSON-Patch standard
@@ -202,11 +218,11 @@ export const usePost = (url: string, body: any, config: any = {}) =>
  * @param config axios configuration
  * @returns a series of parameters containing the data fetched, the response, the error and the loading status
  */
-export const useJsonPatch = (url: string, body: any, config: any = {}) =>
-  useMethod("PATCH", url, body, {
+export const useJsonPatch = (url: string, body: unknown, config: any = {}): MethodHandler =>
+  useMethod('PATCH', url, body, {
     ...config,
     headers: {
       ...config.headers,
-      "Content-Type": "application/json-patch+json",
+      'Content-Type': 'application/json-patch+json',
     },
-  });
+  })

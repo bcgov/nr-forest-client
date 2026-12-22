@@ -1,75 +1,71 @@
 <script setup lang="ts">
 // Carbon
-import "@carbon/web-components/es/components/button/index";
+import '@carbon/web-components/es/components/button/index'
 // Composables
-import { useRouter } from "vue-router";
+import { useRouter } from 'vue-router'
 // Session
-import ForestClientUserSession from "@/helpers/ForestClientUserSession";
+import ForestClientUserSession from '@/helpers/ForestClientUserSession'
 // Assets
-import landingImagePath from "@/assets/images/pexels-james-wheeler-1544935.jpg";
-import logo from "@/assets/images/bc-gov-logo.png";
-// @ts-ignore
-import login16 from "@carbon/icons-vue/es/login/16";
-import { ref } from "vue";
-import { backendUrl, nodeEnv } from "@/CoreConstants";
+import landingImagePath from '@/assets/images/pexels-james-wheeler-1544935.jpg'
+import logo from '@/assets/images/bc-gov-logo.png'
+// @ts-expect-error No type declarations for this Carbon ES module
+import login16 from '@carbon/icons-vue/es/login/16'
+import { ref } from 'vue'
+import { backendUrl, nodeEnv } from '@/CoreConstants'
 
 // extract the querystring parameters from the URL
-const router = useRouter();
-const { query } = router.currentRoute.value;
+const router = useRouter()
+const { query } = router.currentRoute.value
 
-let hideIdirBtnInd = false;
+let hideIdirBtnInd = false
 
 // check if a querystring parameter called ref exists and if it has a value of external
-if (query.ref && query.ref === "external") {
-  ForestClientUserSession.logIn('bceidbusiness');
-  hideIdirBtnInd = true;
+if (query.ref && query.ref === 'external') {
+  ForestClientUserSession.logIn('bceidbusiness')
+  hideIdirBtnInd = true
 }
-if (query.ref && query.ref === "individual") {
-  ForestClientUserSession.logIn('bcsc');
-  hideIdirBtnInd = true;
+if (query.ref && query.ref === 'individual') {
+  ForestClientUserSession.logIn('bcsc')
+  hideIdirBtnInd = true
 }
 
 const stubRoles = [
-  "None",
-  "CLIENT_VIEWER",
-  "CLIENT_EDITOR",
-  "CLIENT_SUSPEND",
-  "CLIENT_ADMIN",
-  "Multiple",
-];
+  'None',
+  'CLIENT_VIEWER',
+  'CLIENT_EDITOR',
+  'CLIENT_SUSPEND',
+  'CLIENT_ADMIN',
+  'Multiple',
+]
 const stubRolesCodeName = stubRoles.map((item) => ({
   code: item,
   name: item,
-}));
+}))
 
-const selectedStubRole = ref("CLIENT_EDITOR");
+const selectedStubRole = ref('CLIENT_EDITOR')
 
 const logInStubRole = (role: string) => {
-  if (nodeEnv === "test") {
-    window.location.href = `${backendUrl}/login?stubrole=${role}`;
+  if (nodeEnv === 'test') {
+    window.location.href = `${backendUrl}/login?stubrole=${role}`
   }
-};
+}
 
 if (query.stubrole) {
-  document.cookie = `stubrole=${query.stubrole}`;
-  ForestClientUserSession.logIn("idir");
+  document.cookie = `stubrole=${query.stubrole}`
+  ForestClientUserSession.logIn('idir')
 }
 </script>
 
 <template>
   <div class="login-content">
-
-    <img 
-      :src="logo" 
-      alt="Government of British Columbia Logo" 
-      />
+    <img :src="logo" alt="Government of British Columbia Logo" />
 
     <h1 id="landing-title" class="landing-title">Forests Client Management System</h1>
 
     <h2 id="landing-subtitle" class="landing-subtitle">Create and manage client accounts</h2>
-  
+
     <div class="spacing"></div>
-  
+
     <div class="form-group-buttons" v-if="!hideIdirBtnInd">
       <cds-button
         kind="primary"
@@ -114,7 +110,7 @@ if (query.stubrole) {
           style="width: 18rem; margin-right: 0.5rem"
           @update:selected-value="
             (selectedValue) => {
-              selectedStubRole = selectedValue.code;
+              selectedStubRole = selectedValue.code
             }
           "
         />
@@ -133,10 +129,7 @@ if (query.stubrole) {
   </div>
 
   <div class="login-content">
-    <img
-      :src="landingImagePath"
-      alt="Small green seedling on dirt and water"
-    />
+    <img :src="landingImagePath" alt="Small green seedling on dirt and water" />
   </div>
 </template>
 

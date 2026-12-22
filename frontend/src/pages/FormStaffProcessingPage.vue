@@ -1,16 +1,15 @@
 <script setup lang="ts">
 // Composables
-import useSvg from "@/composables/useSvg";
-// @ts-ignore
-import badgePictogram from "@carbon/pictograms/es/time";
+import useSvg from '@/composables/useSvg'
+// @ts-expect-error No type declarations for this Carbon ES module
+import badgePictogram from '@carbon/pictograms/es/time'
 
-defineProps<{  
-  submissionId: number;
-  clientEmail: string;
-  notifyClientInd: string;
-}>();
-const SVG = useSvg(badgePictogram);
-
+defineProps<{
+  submissionId: number
+  clientEmail: string
+  notifyClientInd: string
+}>()
+const SVG = useSvg(badgePictogram)
 </script>
 
 <template>
@@ -19,19 +18,14 @@ const SVG = useSvg(badgePictogram);
     <div class="form-header form-header-application-submitted">
       <h1 class="fluid-heading-04">This submission is being processed</h1>
       <p class="fluid-paragraph-01" v-if="notifyClientInd === 'Y'">
-        We’ll send the client number and submission details to <strong>{{ clientEmail }}</strong> when the process is complete.
+        We’ll send the client number and submission details to
+        <strong>{{ clientEmail }}</strong> when the process is complete.
       </p>
       <div class="form-group-buttons">
-        <cds-button
-          kind="tertiary"
-          :href="`/submissions/${submissionId}`"
-          size="field">
+        <cds-button kind="tertiary" :href="`/submissions/${submissionId}`" size="field">
           <span>Track this submission</span>
         </cds-button>
-        <cds-button
-          kind="primary"
-          href="/new-client-staff"
-          size="field">
+        <cds-button kind="primary" href="/new-client-staff" size="field">
           <span>Create another client</span>
         </cds-button>
       </div>

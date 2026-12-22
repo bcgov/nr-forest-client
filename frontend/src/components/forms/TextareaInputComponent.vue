@@ -1,61 +1,60 @@
 <script setup lang="ts">
-import { ref, watch, computed } from "vue";
+import { ref, watch, computed } from 'vue'
 // Carbon
-import "@carbon/web-components/es/components/textarea/index";
+import '@carbon/web-components/es/components/textarea/index'
 // Composables
-import { useEventBus } from "@vueuse/core";
+import { useEventBus } from '@vueuse/core'
 // Types
-import { isEmpty, type ValidationMessageType } from "@/dto/CommonTypesDto";
+import { isEmpty, type ValidationMessageType } from '@/dto/CommonTypesDto'
 
 //Define the input properties for this component
 const props = withDefaults(
   defineProps<{
-    id: string;
-    label: string;
-    tip?: string;
-    enabled?: boolean;
-    placeholder: string;
-    modelValue: string;
-    validations: Array<Function>;
-    errorMessage?: string;
-    required?: boolean;
-    requiredLabel?: boolean;
-    rows?: number;
-    enableCounter?: boolean;
-    maxCount?: number;
-    autocomplete?: string;
+    id: string
+    label: string
+    tip?: string
+    enabled?: boolean
+    placeholder: string
+    modelValue: string
+    validations: Array<(...args: any[]) => any>
+    errorMessage?: string
+    required?: boolean
+    requiredLabel?: boolean
+    rows?: number
+    enableCounter?: boolean
+    maxCount?: number
+    autocomplete?: string
   }>(),
   {
-    autocomplete: "off",
+    autocomplete: 'off',
   },
-);
+)
 
 //Events we emit during component lifecycle
 const emit = defineEmits<{
-  (e: "error", value: string | undefined): void;
-  (e: "empty", value: boolean): void;
-  (e: "update:model-value", value: string): void;
-}>();
+  (e: 'error', value: string | undefined): void
+  (e: 'empty', value: boolean): void
+  (e: 'update:model-value', value: string): void
+}>()
 
 //We initialize the error message handling for validation
-const error = ref<string | undefined>(props.errorMessage ?? "");
+const error = ref<string | undefined>(props.errorMessage ?? '')
 
-const revalidateBus = useEventBus<string[] | undefined>("revalidate-bus");
+const revalidateBus = useEventBus<string[] | undefined>('revalidate-bus')
 
-const warning = ref(false);
+const warning = ref(false)
 
 /**
  * Sets the error and emits an error event.
  * @param errorObject - the error object or string
  */
 const setError = (errorObject: string | ValidationMessageType | undefined) => {
-  const errorMessage =
-    typeof errorObject === "object" ? errorObject.errorMsg : errorObject;
-  error.value = errorMessage || "";
+  const errorMessage = typeof errorObject === 'object' ? errorObject.errorMsg : errorObject
+  error.value = errorMessage || ''
 
-  warning.value = false;
-  if (typeof errorObject === "object") {
-    warning.value = errorObject.warning;
+  warning.value = false
+  if (typeof errorObject === 'object') {
+    warning.value = errorObject.warning
   }
 
   /*
@@ -65,37 +64,37 @@ const setError = (errorObject: string | ValidationMessageType | undefined) => {
   rely on empty(false) to consider a value "valid". In turn we need to emit a new error event after
   an empty one to allow subscribers to know in case the field still has the same error.
   */
-  emit("error", error.value);
-};
+  emit('error', error.value)
+}
 
 watch(
   () => props.errorMessage,
-  () => setError(props.errorMessage)
-);
+  () => setError(props.errorMessage),
+)
 
 //We set it as a separated ref due to props not being updatable
-const selectedValue = ref<string>(props.modelValue);
+const selectedValue = ref<string>(props.modelValue)
 
 //We set the value prop as a reference for update reason
-emit("empty", isEmpty(props.modelValue));
+emit('empty', isEmpty(props.modelValue))
 
 //This function emits the events on update
 const emitValueChange = (newValue: string): void => {
-  emit("update:model-value", newValue);
-  emit("empty", isEmpty(newValue));
-};
+  emit('update:model-value', newValue)
+  emit('empty', isEmpty(newValue))
+}
 //Watch for changes on the input
 watch([selectedValue], () => {
-  emitValueChange(selectedValue.value);
+  emitValueChange(selectedValue.value)
 
   // We don't to validate at each key pressed, but we do want to validate when it's changed from outside
   if (!isUserEvent.value) {
-    validateInput(selectedValue.value);
+    validateInput(selectedValue.value)
   }
 
   // resets variable
-  isUserEvent.value = false;
-});
+  isUserEvent.value = false
+})
 
 //We call all the validations
 const validateInput = (newValue: string) => {
@@ -104,36 +103,36 @@ const validateInput = (newValue: string) => {
       props.validations
         .map((validation) => validation(newValue))
         .filter((errorMessage) => {
-          if (errorMessage) return true;
-          return false;
+          if (errorMessage) return true
+          return false
         })
-        .shift() ?? props.errorMessage
-    );
+        .shift() ?? props.errorMessage,
+    )
   }
-};
+}
 
 revalidateBus.on((keys: string[] | undefined) => {
   if (keys === undefined || keys.includes(props.id)) {
-    validateInput(selectedValue.value);
+    validateInput(selectedValue.value)
   }
-});
+})
 
 watch(
   () => props.modelValue,
-  () => (selectedValue.value = props.modelValue)
-);
+  () => (selectedValue.value = props.modelValue),
+)
 
 // Tells whether the current change was done manually by the user.
-const isUserEvent = ref(false);
+const isUserEvent = ref(false)
 
 const selectValue = (event: any) => {
-  selectedValue.value = event.target.value;
-  isUserEvent.value = true;
-};
+  selectedValue.value = event.target.value
+  isUserEvent.value = true
+}
 
-const isFocused = ref(false);
+const isFocused = ref(false)
 
-const ariaInvalidString = computed(() => (error.value ? "true" : "false"));
+const ariaInvalidString = computed(() => (error.value ? 'true' : 'false'))
 </script>
 
 <template>
@@ -164,8 +163,8 @@ const ariaInvalidString = computed(() => (error.value ? "true" : "false"));
         @focus="isFocused = true"
         @blur="
           (event: any) => {
-            isFocused = false;
-            validateInput(event.target.value);
+            isFocused = false
+            validateInput(event.target.value)
           }
         "
         @input="selectValue"
