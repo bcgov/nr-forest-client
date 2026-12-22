@@ -211,8 +211,9 @@ public class ClientSearchController {
       @Parameter(
           description = """
               The autocomplete search value. It is trimmed, and leading, trailing, and
-              repeated whitespace is ignored. A value over 100 code points or over 10 words
-              returns 400 Bad Request. The characters %, _, and \\ are treated as literal
+              repeated whitespace is ignored. Punctuation such as commas and periods also
+              separates words. A value over 100 code points or over 10 words returns
+              400 Bad Request. The characters %, _, and \\ are treated as literal
               characters, not as LIKE wildcards.""",
           example = "joh")
       @RequestParam(value = "value")
@@ -261,10 +262,23 @@ public class ClientSearchController {
         });
   }
 
+  /** Characters treated as word separators in addition to ASCII whitespace. */
+  private static final String SEPARATOR_MARKS = ",.;:!?\"“”";
+
   private static List<String> words(String value) {
     if (value == null || value.isBlank()) {
       return List.of();
     }
-    return List.of(value.trim().split("\\s+"));
+    String spaced = value.trim();
+    for (int index = 0; index < SEPARATOR_MARKS.length(); index++) {
+      spaced = spaced.replace(SEPARATOR_MARKS.charAt(index), ' ');
+    }
+    // "Smith, John" matches per word (SMITH on the client name, JOHN on the first
+    // name); the composed-name bonus still requires the first-middle-surname order.
+    String trimmed = spaced.trim();
+    if (trimmed.isEmpty()) {
+      return List.of();
+    }
+    return List.of(trimmed.split("\\s+"));
   }
 }
