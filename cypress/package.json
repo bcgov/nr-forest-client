@@ -17,7 +17,7 @@
     "@cypress/webpack-preprocessor": "^8.0.0",
     "cypress": "^16.1.1",
     "cypress-on-fix": "^1.1.0",
-    "ts-loader": "^9.6.2",
+    "ts-loader": "^10.0.0",
     "typescript": "^6.0.0",
     "webpack": "^5.113.0"
   },
