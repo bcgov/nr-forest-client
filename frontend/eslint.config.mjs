@@ -12,6 +12,9 @@ import cypressPlugin from "eslint-plugin-cypress";
 import globals from "globals";
 import importPlugin from "eslint-plugin-import";
 import pluginVue from "eslint-plugin-vue";
+import tanstackQuery from "@tanstack/eslint-plugin-query";
+import reactHooks from "eslint-plugin-react-hooks";
+import testingLibrary from "eslint-plugin-testing-library";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -35,6 +38,12 @@ const cypressFiles = [
   "cypress/**/*.{js,jsx,ts,tsx}",
   "tests/**/*.cy.{js,jsx,ts,tsx}",
 ];
+
+// React code lives in its own tree (see docs/adr/0001-vue-to-react-migration.md). The React
+// rules below only apply to it, so they never change what the Vue code is checked against.
+const reactSourceFiles = ["src/react/**/*.{ts,tsx}"];
+const reactTestFiles = ["tests/unittests/react/**/*.{ts,tsx}"];
+const reactFiles = [...reactSourceFiles, ...reactTestFiles];
 
 const sharedIgnores = [
   "coverage/**",
@@ -127,6 +136,45 @@ export default defineConfigWithVueTs(
       "cypress/no-unnecessary-waiting": "off",
       "cypress/unsafe-to-chain-command": "off",
     },
+  },
+  {
+    ...reactHooks.configs.flat.recommended,
+    files: reactFiles,
+  },
+  {
+    files: reactFiles,
+    plugins: {
+      "@tanstack/query": tanstackQuery,
+    },
+    settings: {
+      // `@/` and `@react/` are path aliases of the project, not packages. A regex is used because
+      // `pathGroups` needs minimatch's default export, which the pinned minimatch 11 lacks.
+      "import/internal-regex": "^@(react)?/",
+    },
+    rules: {
+      "@tanstack/query/exhaustive-deps": "error",
+      "@tanstack/query/no-rest-destructuring": "error",
+      "@tanstack/query/stable-query-client": "error",
+      // TypeScript already checks props and return types, and the Vue rule would force a return
+      // type on every component.
+      "@typescript-eslint/explicit-module-boundary-types": "off",
+      // Imports resolve through the TypeScript config and name no extension, like in nr-waste-plus.
+      "import/extensions": "off",
+      "import/order": [
+        "error",
+        {
+          groups: ["builtin", "external", "internal", "parent", "sibling", "index", "object", "type"],
+          "newlines-between": "always",
+          alphabetize: { order: "asc", caseInsensitive: true },
+        },
+      ],
+      "no-console": "error",
+      "no-debugger": "error",
+    },
+  },
+  {
+    ...testingLibrary.configs["flat/react"],
+    files: reactTestFiles,
   },
   eslintConfigPrettier
 );

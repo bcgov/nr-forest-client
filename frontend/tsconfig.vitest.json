@@ -2,6 +2,8 @@
   "extends": "./tsconfig.base.json",
   "exclude": [
     "tests/components/**/*.ts",
+    "src/react/**/*.tsx",
+    "tests/unittests/react/**/*.tsx",
   ],
   "include": [
     "tests/**/*",

@@ -12,7 +12,7 @@
 
 ## 1. Context
 
-The Forests Client Management System (`frontend/`) is currently built with Vue 3, `vue-router` 5, Vite 8, TypeScript 6, `@carbon/web-components`, `@bcgov-nr/nr-fsa-theme`, Vitest 5, and Cypress (component + E2E). It is served in production via Caddy (`frontend/Caddyfile`) with CSP `script-src` SHA-256 hashes generated at container startup by `frontend/setenv.sh`, and tested locally/in CI against WireMock (`frontend/stub/` and `frontend/stub-tests.ts`).
+The Forests Client Management System (`frontend/`) is currently built with Vue 3, `vue-router` 5, Vite 8, TypeScript 6, `@carbon/web-components`, `@bcgov-nr/nr-fsa-theme`, Vitest 5, and Cypress (component + E2E). It is served in production via Caddy (`frontend/Caddyfile`), and tested locally/in CI against WireMock (`frontend/stub/` and `frontend/stub-tests.ts`).
 
 The sister application `bcgov/nr-waste-plus` uses React 19, Vite 8, `@carbon/react`, TanStack Router, TanStack Query, TanStack Form + `zod`, `axios`, Vitest 5 + Testing Library, and Playwright + `axe-playwright`. Aligning `nr-forest-client` with `nr-waste-plus` allows both teams to share patterns, component knowledge, testing practices, and tooling.
 
@@ -43,7 +43,7 @@ We will migrate `frontend/` **incrementally** using a **dual-framework Vite buil
 1. **Single cutover (rewrite on one long-lived branch):** rejected. Nothing can be released until everything is done, there is no objective baseline to compare against, and one regression blocks the whole migration.
 2. **Two static builds routed by path prefix in Caddy, on one origin:** rejected for now. It would keep the two frameworks out of one entry chunk, and localStorage and the OIDC session would stay shared on one origin. But it needs two `index.html` files, two Vite and Vitest configurations, two runtime-config injections (`/data/config.js`) and a Caddy rule per route, and it still shares code between the builds (`CoreConstants`, `ForestClientUserSession`, validators). Caddy also cannot resolve routes that the client decides by provider: `/` is an alias of `/new-client` and `/new-client-bcsc`, and `/dashboard`, `/callback` and `/authCallback` finish the OIDC sign-in for either app. The bundle risk that motivated it is handled instead by the lazy-loaded roots above and by the per-route budget in section 8.
    - **Revisit if:** `#2666` shows that one build cannot meet the size budget or the CSP, or that the two Vite plugins cannot share one configuration. Path-prefix routing is the fallback, and that decision is recorded in `#2666`.
-3. **Dual build with route-by-route cutover (chosen):** one `index.html`, one image, one `setenv.sh` and CSP, and one place for runtime config.
+3. **Dual build with route-by-route cutover (chosen):** one `index.html`, one image, one CSP, and one place for runtime config.
 
 ---
 
@@ -146,7 +146,7 @@ Both forms share the `/` alias and the guards pick the page by provider, so the 
 | Area | `nr-waste-plus` | `nr-forest-client` Decision | Reason |
 | --- | --- | --- | --- |
 | **Authentication** | AWS Amplify (`aws-amplify`) | `oidc-client-ts` (BC Gov SSO / Keycloak) per `#2641` | `nr-forest-client` is actively migrating off Cognito/Amplify in `#2641`; React shell must target the new SSO adapter. |
-| **Runtime Config & CSP** | `nr-waste-plus` config loader | Keep `frontend/setenv.sh` + `frontend/Caddyfile` + `VITE_*` / `localStorage` (`CoreConstants.ts`) | Existing OpenShift deployment, runtime config injection, and Caddy CSP headers depend on `setenv.sh` and `Caddyfile`. Preserve runtime config behavior and validate the deployed CSP. |
+| **Runtime Config & CSP** | `nr-waste-plus` config loader | Keep `frontend/Caddyfile` + `VITE_*` / `localStorage` (`CoreConstants.ts`). `frontend/setenv.sh` and the `ENTRY_CHKSM` / `DATA_CHKSM` hashes are removed in `#2666` (section 11). | Existing OpenShift deployment, runtime config injection, and Caddy CSP headers depend on the `Caddyfile`. The two hashes never matched anything, so removing them changes no behavior. Preserve runtime config behavior and validate the deployed CSP. |
 | **Theme Package** | `@bcgov-nr/nr-theme` (1.9.1) | **Keep `@bcgov-nr/nr-fsa-theme` (1.2.0) for the migration.** Follow the React usage in its README (`custom.scss` and a Carbon `ClassPrefix`) and check that the tokens render. | The app's `global.scss` builds its light and dark themes (`g10` / `g100`) from `@bcgov-nr/nr-fsa-theme/design-tokens/*` (type family, themes, button, tag and notification overrides), and the theme toggle depends on them. Switching packages would change the visuals in a migration that promises no visual change. Moving to `@bcgov-nr/nr-theme` is a separate change after `#2673`, with its own visual re-baseline. |
 | **Carbon styles** | `@carbon/styles` 1.120.0 (via `@carbon/react` 1.121.0) | Raise the app's `@carbon/styles` from 1.67.0 to at least 1.120.0 in `#2666` | `@carbon/react` 1.121.0 requires `^1.120.0`. The Vue side (`@carbon/web-components` 2.12.0) keeps its own nested `@carbon/styles` 1.63.1, but it uses the CSS compiled from `global.scss`, so check the Vue pages against the visual baseline when the top-level version moves. |
 | **Toolchain Versions** | `vite` 8.4.0, `typescript` 5.9.3, `eslint` 10.16.0, `vitest` 5.1.2 | Keep the current `vite` 8.3.3, `vitest` 5.0.5, **`typescript` ~6.0.2** and **`eslint` 9.39.4** (see section 3a for every pinned version) | The app is already on these versions and nothing on the React side needs a downgrade or an upgrade. TypeScript 6.0.2 is the chosen version because `typescript-eslint` 8.70.0 already lints the app with it; `#2666` verifies TanStack packages type-check under it and records the result. ESLint 9.39.4 is the chosen version because ESLint 10 is not needed to lint React and upgrading it during the migration would mix two changes; the ESLint 10 move is revisited in `#2673` once `eslint-plugin-vue` is removed. |
@@ -218,7 +218,7 @@ Before merging the first React page migration (`#2687` pilot), the `#2665` Vue b
   - **During coexistence:** both frameworks ship, so `#2666` sets a budget for the total from the measured React runtime cost and adds the size check to CI before the pilot (`#2687`).
   - **Final:** the React-only build in `#2672` must not exceed the Vue sizes above.
   - **Load time:** Lighthouse LCP and TBT on `/landing` (median of 5 runs, mobile preset) are recorded in `#2665` before `#2687` merges, and must be no worse than +10% (proposed).
-  - **CSP:** because `frontend/Caddyfile` includes `script-src 'self'`, same-origin Vite entry and lazy chunks are already permitted regardless of which file `ENTRY_CHKSM` in `frontend/setenv.sh` hashes. Code splitting in React is unconstrained by `ENTRY_CHKSM`, though deployed CSP headers must still be validated.
+  - **CSP:** because `frontend/Caddyfile` includes `script-src 'self'`, same-origin Vite entry and lazy chunks are already permitted, so code splitting in React is not constrained by the CSP. The `ENTRY_CHKSM` and `DATA_CHKSM` hashes that `setenv.sh` used to add are removed in `#2666` (section 11). The deployed CSP headers must still be validated.
 - **Accessibility & Visual Baseline:** Captured by `#2665` against the Vue app before `#2687` merges.
   - **Accessibility:** `axe-playwright` through the `nr-waste-plus` helper, with tags `wcag2a`, `wcag2aa`, `wcag21a` and `wcag21aa` (the helper runs only the first two). The rule is zero new violations, compared by rule id and selector.
   - **Visual:** Playwright screenshots generated on the `ubuntu-26.04` CI runner, with dynamic data masked and a `maxDiffPixelRatio` of 0.01 (proposed).
@@ -239,3 +239,46 @@ Because each milestone (`#2666`, `#2686`, `#2667`, `#2687`, `#2668`, `#2669`, `#
 - **Blocked by this ADR:** `#2666` (Tooling & Coexistence Build) and `#2667` (Shared Components & Hooks) cannot start until this ADR is reviewed and merged.
 - **Parallel work:** `#2665` (Port Cypress E2E to Playwright against Vue) can proceed in parallel with ADR review (coordinating with `#2641`'s `e2e/` changes) and must complete before `#2687` merges.
 - **Cleanup:** Once `#2687`, `#2668`, `#2669`, `#2688`, `#2670`, `#2671`, and `#2672` (CI/CD & deployment verification) are complete, `#2673` removes all Vue, `@carbon/web-components`, and Cypress packages, configs, and scripts, and updates `frontend/README.md`.
+
+---
+
+## 11. Implementation record for `#2666`
+
+What `#2666` built, and the results of the checks this ADR left to it.
+
+### Coexistence build
+- **Entry:** `src/main.ts` reads the path ownership table (`src/react/routing/ownership.ts`) and loads either `src/mainVue.ts` (the former `main.ts`) or `src/react/main.tsx` with a dynamic `import()`. The table lists all 17 routes and the aliases of `src/routes.ts`, with the task that moves each one, and a unit test fails when `routes.ts` has a path the table does not list. Every path is still owned by Vue.
+- **Hand-off:** `vue-router` calls `handOffIfNeeded` before every navigation, so a path owned by React loads as a whole new document. Checked in a browser: the document is replaced, the query string and hash are kept, and only one framework is downloaded.
+- **Stale chunks:** after a deployment, a cached `index.html` can point at chunks that are gone, and Caddy answers such a request with `200 text/html` (`try_files`). Vite reports it with `vite:preloadError`, for the framework chunk and for lazy route chunks alike. The page reloads once. If the next start fails too, `src/main.ts` replaces `#app` with a plain "could not be loaded" message and a reload link (no inline style, which the CSP would block), so the page is neither blank nor looping.
+  - The reload flag is only cleared once the app is mounted. `src/mainVue.ts` and `src/react/main.tsx` export a `ready` promise that settles after the first navigation; `vue-router` rejects `isReady()` when the first route's chunk fails. Clearing the flag as soon as the framework chunk was imported would let a missing `FormStaffProcessingPage` chunk reload forever. The React router (`#2686`) must keep this contract.
+  - The listener must not cancel the event: a cancelled event makes the `import()` resolve, which also looped forever in a browser. Unit tests model both cases.
+- **Trying it:** `/_react-smoke` exists only in builds made with `VITE_REACT_SMOKE=true`. It is not reachable in the production image.
+- **Layout:** `src/react/` with the `@react/` alias, and `tests/unittests/react/`, as decided above. `tsconfig.react.json` checks it strictly, and the Vue TypeScript projects skip `*.tsx`.
+
+### CSP and `setenv.sh`
+- `ENTRY_CHKSM` and `DATA_CHKSM` are removed from the `Caddyfile`, and `setenv.sh` is deleted. They hashed external scripts that have no `integrity` attribute, so a browser never applies them, and `setenv.sh` printed hexadecimal digests, which are not valid CSP hash sources. A browser run against the real `caddy:2.11.9-alpine` image behaves the same with and without them.
+- The hash `sha256-Qs6++yhv…` stays: it covers the inline script of `index.html` (`window.global = window`), so that script must not change by a single byte, line endings included.
+- Not related to this change and still open: the Vue pages log two `Applying inline style violates … 'default-src'` errors in production, because the CSP has no `style-src` and Carbon web components set inline styles. They are identical on `main`, and the React page logs none.
+
+### Carbon styles
+- `@carbon/react` 1.121.0 needs `@carbon/styles` 1.120.0, as the ADR says. The compiled stylesheet of the app grows from 748,036 to 1,279,150 bytes (81,860 to 122,910 gzip) because `@use "@carbon/styles"` now includes components the app does not use (for example `condition-builder`, `tearsheet`, `ai-label`). The app's own theme tokens do not change: the 22 token values that differ are Carbon's built-in `.cds--g10` and `.cds--white` class themes. Of the rules that touch the 17 `cds--` classes the Vue code uses, 240 are identical and 23 differ in small ways (for example `.cds--list-box` takes its height from a layout token instead of `2.5rem`). `^1.67.0` already allowed this version on the next lock file refresh.
+- The final size target in section 8 cannot be met with this stylesheet. `#2672` has to include only the Carbon components the React pages use, once the list is known.
+- The Vue pages still need the visual comparison against the `#2665` baseline.
+
+### Size budget (`bundle-budget.json`, checked by `npm run build`)
+
+| | JS raw | JS gzip | CSS raw | CSS gzip |
+| --- | --- | --- | --- | --- |
+| Vue-only baseline (`main`, before this change) | 3,526,981 | 544,530 | 748,036 | 81,860 |
+| Vue page, largest first load | 3,540,520 | 549,370 | 1,279,150 | 122,910 |
+| React page, largest first load | 294,950 | 92,380 | 1,273,590 | 121,510 |
+| Whole build | 3,812,570 | 632,340 | 1,279,280 | 123,030 |
+
+A largest first load is the entry, the framework and the heaviest lazy route chunk it can open first; for Vue that is `FormStaffProcessingPage` (`/client-submitted/:submissionId`). On `main`, the same measure is the baseline row, since its build had one entry chunk and that one lazy chunk. A Vue page's JavaScript grows by 0.4% raw and 0.9% gzip, mostly the 5.7 kB dispatcher entry. Limits are the measured size plus 3%. The sizes above are from `npm run build` on Windows; the Linux image build differs by under 1 kB.
+
+### Versions and decisions
+- **TypeScript 6.0.2 works with the TanStack packages.** A strict sample using `@tanstack/react-router` 1.170.46, `@tanstack/react-query` 5.108.4, `@tanstack/react-form` 1.33.6, `zod` 4.6.7, `axios` and `@carbon/react` type-checks with 0 errors under the project's `skipLibCheck: true`. Without it there are 138 errors, all in Carbon and react-aria typings (missing `prop-types` declarations and the `Intl` lib), none in TanStack, zod or axios. The ADR keeps `~6.0.2`.
+- **Stylelint 17.16.0 instead of 18.1.0.** Stylelint 18 needs Node `^22.22.2`, and the CI job runs Node 22.18.0. `stylelint-config-recommended-scss` is 17.0.1 to match.
+- **Prettier `endOfLine: 'auto'` for the React code**, not `lf` as in `nr-waste-plus`: the Windows working tree has CRLF (`core.autocrlf`) and git stores LF.
+- **Packages added later.** `@tanstack/react-router`, `@tanstack/router-plugin`, `@tanstack/react-query` (`#2686`), `@tanstack/react-form` and `zod` (`#2667`), and Playwright and `axe-playwright` (`#2665`) are installed by the task that first uses them. `@tanstack/eslint-plugin-query` is already here, with its rules on.
+- **Checks.** `npm run lint` and `npm run typecheck` already fail on `main` (303 ESLint errors, 647 + 152 TypeScript errors, none in React). They are unchanged. The React code has its own gates, `lint:react` and `typecheck:react`, which pass, and CI runs them.

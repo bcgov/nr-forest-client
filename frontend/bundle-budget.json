@@ -1,0 +1,29 @@
+{
+  "baseline": {
+    "_note": "Vue-only build on main at 66fd01433, before the React tooling and the @carbon/styles 1.67 to 1.120 bump. The final React-only build (#2672) must not exceed it.",
+    "jsRaw": 3526981,
+    "jsGzip": 544530,
+    "cssRaw": 748036,
+    "cssGzip": 81860
+  },
+  "limits": {
+    "total": {
+      "jsRaw": 3927000,
+      "jsGzip": 652000,
+      "cssRaw": 1318000,
+      "cssGzip": 127000
+    },
+    "vue": {
+      "jsRaw": 3645000,
+      "jsGzip": 565000,
+      "cssRaw": 1318000,
+      "cssGzip": 127000
+    },
+    "react": {
+      "jsRaw": 304000,
+      "jsGzip": 95000,
+      "cssRaw": 1312000,
+      "cssGzip": 126000
+    }
+  }
+}

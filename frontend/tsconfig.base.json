@@ -12,6 +12,9 @@
     "paths": {
       "@/*": [
         "./src/*"
+      ],
+      "@react/*": [
+        "./src/react/*"
       ]
     },
     "composite": true,

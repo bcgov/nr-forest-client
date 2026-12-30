@@ -1,6 +1,7 @@
 import { fileURLToPath, URL } from "node:url";
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
+import react from "@vitejs/plugin-react";
 import Components from "unplugin-vue-components/vite";
 import Icons from "unplugin-icons/vite";
 import IconsResolver from "unplugin-icons/resolver";
@@ -53,6 +54,8 @@ export default defineConfig(async ({ command, mode }) => {
         resolvers: [IconsResolver()],
       }),
       Icons(),
+      // Fast Refresh and the JSX transform only apply to the React tree, never to Vue files.
+      react({ include: /\/src\/react\/.*\.[tj]sx?$/ }),
       ...(process.env.VITE_COVERAGE === "true"
         ? [
             await import("vite-plugin-istanbul").then(({ default: istanbul }) =>
@@ -79,6 +82,7 @@ export default defineConfig(async ({ command, mode }) => {
     resolve: {
       alias: {
         "@": fileURLToPath(new URL("./src", import.meta.url)),
+        "@react": fileURLToPath(new URL("./src/react", import.meta.url)),
       },
     },
     test: {
@@ -113,6 +117,8 @@ export default defineConfig(async ({ command, mode }) => {
           "**/core/**/*",
           "**/CoreConstants.ts",
           "**/main.ts",
+          "**/main.tsx",
+          "**/mainVue.ts",
           ".prettierrc.js",
           ".eslintrc.js",
         ],
@@ -130,6 +136,8 @@ export default defineConfig(async ({ command, mode }) => {
     build: {
       sourcemap: true,
       cssMinify: "esbuild",
+      // scripts/check-bundle-size.mjs reads it to measure what each framework downloads.
+      manifest: true,
     },
     server: serverConfig,
   };

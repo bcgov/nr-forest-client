@@ -22,6 +22,7 @@ import ClientDetailsPage from "@/pages/ClientDetailsPage.vue";
 import UnauthorizedErrorPage from "@/pages/UnauthorizedErrorPage.vue";
 
 import ForestClientUserSession from "@/helpers/ForestClientUserSession";
+import { handOffIfNeeded } from "@react/routing/handOff";
 
 import { featureFlags } from "@/CoreConstants";
 
@@ -431,6 +432,9 @@ const isUserRoleAllowed = (authorities: string[], meta: RouteMeta) => {
 
   return allowedRoles.some((role) => authorities.includes(role));
 };
+
+// A path owned by React is another document: leave Vue and let the entrypoint start React.
+router.beforeEach((to) => !handOffIfNeeded("vue", to));
 
 router.beforeEach(async (to, from, next) => {
   if (to.name === "not-found") {

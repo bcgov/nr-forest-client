@@ -33,13 +33,15 @@ jobs:
           node_version: "22.18.0"
           commands: |
             npm ci
+            npm run lint:react
+            npm run typecheck:react
             npm run coverage
           working_directory: frontend
           sonar_args: >
             -Dsonar.sources=src
             -Dsonar.tests=tests,cypress
             -Dsonar.exclusions=**/coverage/**,**/dist/**,**/node_modules/**,**/stub/**,**/reports/**,**/.nyc_output/**
-            -Dsonar.coverage.exclusions=eslint.config.mjs,vite.config.ts,cypress.config.ts,vitest.setup.ts,stub-tests.ts,components.d.ts,env.d.ts,**/assets/**,**/dto/**,**/CoreConstants.ts,**/src/CoreConstants.ts,**/main.ts,**/routes.ts,**/shims-vue.d.ts,**/styles.ts
+            -Dsonar.coverage.exclusions=eslint.config.mjs,stylelint.config.mjs,vite.config.ts,cypress.config.ts,vitest.setup.ts,stub-tests.ts,components.d.ts,env.d.ts,**/assets/**,**/dto/**,**/CoreConstants.ts,**/src/CoreConstants.ts,**/main.ts,**/main.tsx,**/mainVue.ts,**/routes.ts,**/shims-vue.d.ts,**/styles.ts
             -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
             -Dsonar.organization=bcgov-sonarcloud
             -Dsonar.projectKey=forest-client-frontend
