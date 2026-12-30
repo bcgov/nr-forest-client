@@ -249,7 +249,9 @@ What `#2666` built, and the results of the checks this ADR left to it.
 ### Coexistence build
 - **Entry:** `src/main.ts` reads the path ownership table (`src/react/routing/ownership.ts`) and loads either `src/mainVue.ts` (the former `main.ts`) or `src/react/main.tsx` with a dynamic `import()`. The table lists all 17 routes and the aliases of `src/routes.ts`, with the task that moves each one, and a unit test fails when `routes.ts` has a path the table does not list. Every path is still owned by Vue.
 - **Hand-off:** `vue-router` calls `handOffIfNeeded` before every navigation, so a path owned by React loads as a whole new document. Checked in a browser: the document is replaced, the query string and hash are kept, and only one framework is downloaded.
-- **Stale chunks:** after a deployment, a cached `index.html` can point at chunks that are gone, and Caddy answers such a request with `200 text/html` (`try_files`). The page reloads once and then shows the error. A first version cancelled Vite's `vite:preloadError` event, which makes the `import()` resolve, and looped forever in a browser; the listener must not cancel the event, and a unit test models that behavior.
+- **Stale chunks:** after a deployment, a cached `index.html` can point at chunks that are gone, and Caddy answers such a request with `200 text/html` (`try_files`). Vite reports it with `vite:preloadError`, for the framework chunk and for lazy route chunks alike. The page reloads once. If the next start fails too, `src/main.ts` replaces `#app` with a plain "could not be loaded" message and a reload link (no inline style, which the CSP would block), so the page is neither blank nor looping.
+  - The reload flag is only cleared once the app is mounted. `src/mainVue.ts` and `src/react/main.tsx` export a `ready` promise that settles after the first navigation; `vue-router` rejects `isReady()` when the first route's chunk fails. Clearing the flag as soon as the framework chunk was imported would let a missing `FormStaffProcessingPage` chunk reload forever. The React router (`#2686`) must keep this contract.
+  - The listener must not cancel the event: a cancelled event makes the `import()` resolve, which also looped forever in a browser. Unit tests model both cases.
 - **Trying it:** `/_react-smoke` exists only in builds made with `VITE_REACT_SMOKE=true`. It is not reachable in the production image.
 - **Layout:** `src/react/` with the `@react/` alias, and `tests/unittests/react/`, as decided above. `tsconfig.react.json` checks it strictly, and the Vue TypeScript projects skip `*.tsx`.
 
@@ -268,11 +270,11 @@ What `#2666` built, and the results of the checks this ADR left to it.
 | | JS raw | JS gzip | CSS raw | CSS gzip |
 | --- | --- | --- | --- | --- |
 | Vue-only baseline (`main`, before this change) | 3,526,981 | 544,530 | 748,036 | 81,860 |
-| Vue page, first load | 3,537,650 | 547,860 | 1,279,150 | 122,910 |
-| React page, first load | 294,340 | 92,100 | 1,273,590 | 121,510 |
-| Whole build | 3,811,390 | 631,810 | 1,279,280 | 123,030 |
+| Vue page, largest first load | 3,540,520 | 549,370 | 1,279,150 | 122,910 |
+| React page, largest first load | 294,950 | 92,380 | 1,273,590 | 121,510 |
+| Whole build | 3,812,570 | 632,340 | 1,279,280 | 123,030 |
 
-Limits are the measured size plus 3%. A Vue page's JavaScript grows by 0.6% (the 5 kB entry file). The sizes above are from the Linux image build.
+A largest first load is the entry, the framework and the heaviest lazy route chunk it can open first; for Vue that is `FormStaffProcessingPage` (`/client-submitted/:submissionId`). On `main`, the same measure is the baseline row, since its build had one entry chunk and that one lazy chunk. A Vue page's JavaScript grows by 0.4% raw and 0.9% gzip, mostly the 5.7 kB dispatcher entry. Limits are the measured size plus 3%. The sizes above are from `npm run build` on Windows; the Linux image build differs by under 1 kB.
 
 ### Versions and decisions
 - **TypeScript 6.0.2 works with the TanStack packages.** A strict sample using `@tanstack/react-router` 1.170.46, `@tanstack/react-query` 5.108.4, `@tanstack/react-form` 1.33.6, `zod` 4.6.7, `axios` and `@carbon/react` type-checks with 0 errors under the project's `skipLibCheck: true`. Without it there are 138 errors, all in Carbon and react-aria typings (missing `prop-types` declarations and the `Intl` lib), none in TanStack, zod or axios. The ADR keeps `~6.0.2`.

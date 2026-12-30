@@ -3,8 +3,12 @@
 // The app ships two frameworks while Vue is migrated to React (docs/adr/0001-vue-to-react-migration.md),
 // but a page downloads only one of them. So three things are measured:
 //   - total:  every JS and CSS file in dist/assets, which is what the image deploys;
-//   - vue:    what a Vue page downloads on first load (entry + Vue chunk and what it imports);
-//   - react:  what a React page downloads on first load.
+//   - vue:    the largest first load of a Vue page;
+//   - react:  the largest first load of a React page.
+// A first load is the entry, the framework chunk and what they import, plus the lazy chunk of the
+// route being opened and what it imports. Lazy routes are the dynamic imports reachable from the
+// framework chunk. The entry's dynamic import of the other framework is not followed. Each measure
+// takes its largest value over the routes, so it is an upper bound.
 // Fonts and images are not counted. Sizes are bytes, and gzip uses level 9.
 //
 // Usage:
@@ -53,38 +57,64 @@ const measure = (files) => {
   return result;
 };
 
-/** Files of the chunks in `keys` and of everything they import statically. */
+/** Manifest keys of the chunks in `keys` and of everything they import statically. */
 const closure = (keys) => {
   const seen = new Set();
-  const files = [];
   const visit = (key) => {
     if (seen.has(key)) {
       return;
     }
-    seen.add(key);
     const chunk = manifest[key];
     if (!chunk) {
       fail(`manifest has no chunk "${key}". Update ROOTS in scripts/check-bundle-size.mjs.`);
     }
-    files.push(chunk.file, ...(chunk.css ?? []));
+    seen.add(key);
     (chunk.imports ?? []).forEach(visit);
   };
   keys.forEach(visit);
-  return files;
+  return seen;
 };
+
+const filesOf = (keys) => [...keys].flatMap((key) => [manifest[key].file, ...(manifest[key].css ?? [])]);
 
 const entry = Object.keys(manifest).find((key) => manifest[key].isEntry);
 if (!entry) {
   fail('manifest has no entry chunk.');
 }
 
+const frameworkRoots = new Set(Object.values(ROOTS));
+
+/** Largest first load of a page of the framework that starts at `rootKey`, per measure. */
+const largestFirstLoad = (rootKey) => {
+  const base = closure([entry, rootKey]);
+  const routes = new Set(
+    [...base]
+      .flatMap((key) => manifest[key].dynamicImports ?? [])
+      .filter((key) => !frameworkRoots.has(key) && !base.has(key)),
+  );
+  const loads = [
+    { route: null, sizes: measure(filesOf(base)) },
+    ...[...routes].map((route) => ({
+      route,
+      sizes: measure(filesOf(new Set([...base, ...closure([route])]))),
+    })),
+  ];
+  const sizes = Object.fromEntries(
+    MEASURES.map((name) => [name, Math.max(...loads.map((load) => load.sizes[name]))]),
+  );
+  const heaviest = loads.reduce((a, b) => (b.sizes.jsGzip > a.sizes.jsGzip ? b : a));
+  return { sizes, routes: routes.size, heaviestRoute: heaviest.route };
+};
+
 const allAssets = readdirSync(join(dist, 'assets')).map((name) => `assets/${name}`);
+
+const firstLoads = Object.fromEntries(
+  Object.entries(ROOTS).map(([name, key]) => [name, largestFirstLoad(key)]),
+);
 
 const measured = {
   total: measure(allAssets),
-  ...Object.fromEntries(
-    Object.entries(ROOTS).map(([name, key]) => [name, measure(closure([entry, key]))]),
-  ),
+  ...Object.fromEntries(Object.entries(firstLoads).map(([name, load]) => [name, load.sizes])),
 };
 
 if (process.argv.includes('--update')) {
@@ -108,6 +138,11 @@ if (!existsSync(budgetFile)) {
 const budget = JSON.parse(readFileSync(budgetFile, 'utf8'));
 
 const kb = (bytes) => `${(bytes / 1000).toFixed(2)} kB`;
+for (const [name, load] of Object.entries(firstLoads)) {
+  console.log(
+    `bundle-size: ${name} first load checked over ${load.routes} lazy route chunk(s); heaviest: ${load.heaviestRoute ?? 'none (framework only)'}`,
+  );
+}
 let failed = false;
 console.log('bundle-size: scope  measure   size  /  limit');
 for (const [scope, sizes] of Object.entries(measured)) {

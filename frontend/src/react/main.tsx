@@ -15,3 +15,7 @@ createRoot(container).render(
     <SmokePage />
   </StrictMode>,
 );
+
+// The smoke page has no lazy routes, so the app is started once it rendered. The router added in
+// #2686 must resolve this after its first navigation, like `ready` in src/mainVue.ts.
+export const ready = Promise.resolve();

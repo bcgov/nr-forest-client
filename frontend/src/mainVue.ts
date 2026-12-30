@@ -45,7 +45,10 @@ for (const directiveName in directivesMap) {
 app.config.globalProperties.$session = ForestClientUserSession;
 app.config.globalProperties.$features = featureFlags;
 app.config.globalProperties.$backend = backendUrl;
-router.isReady().then(() => {
+// Resolves once the first navigation finished and the app is mounted, and rejects when that
+// navigation failed, for example because a lazy route chunk could not be downloaded.
+// src/main.ts waits for it before it considers the app started.
+export const ready = router.isReady().then(() => {
   app.mount("#app");
 });
 

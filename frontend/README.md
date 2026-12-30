@@ -49,7 +49,7 @@ Each path of the app belongs to either Vue or React, never both. `src/main.ts` r
 - **Where the code is:** Vue code stays where it is. React code lives in `src/react/` (import it with `@react/...`) and its tests in `tests/unittests/react/`. No new Vue code is added.
 - **Moving a path to React:** change its `owner` in the ownership table, in the PR of the task listed in `movedBy`. A unit test fails if a path of `src/routes.ts` is missing from the table.
 - **Navigating between the two:** a link or router call that crosses frameworks must load the whole document, because `vue-router` and TanStack Router each manage the browser history. The Vue router does it for you (`src/routes.ts` hands the path over), and `handOffIfNeeded` in `src/react/routing/handOff.ts` does it from React.
-- **After a deployment:** if the browser cached an old `index.html`, a chunk can be missing. The page reloads once to get the new one, and shows the error instead of looping if that fails too (`src/react/routing/bootstrap.ts`).
+- **After a deployment:** if the browser cached an old `index.html`, a chunk can be missing, either a framework chunk or the chunk of the first route. The page reloads once to get the new one. If that fails too, it shows a plain "could not be loaded" message with a reload link instead of looping or staying blank (`src/react/routing/bootstrap.ts`). `src/mainVue.ts` and `src/react/main.tsx` each export a `ready` promise that settles after the first navigation, so the app only counts as started once it is mounted.
 - **Trying the React entry:** React owns no path yet. Build with `VITE_REACT_SMOKE=true` (for example `VITE_REACT_SMOKE=true npm start`) to open `/_react-smoke`. Normal builds never route that path to React.
 
 | Command | What it does |
@@ -62,7 +62,7 @@ Each path of the app belongs to either Vue or React, never both. `src/main.ts` r
 
 ### **Bundle size budget**
 
-`bundle-budget.json` holds the limits. They cover the whole build, and what a Vue page and a React page download on first load. When a change makes a size grow on purpose, run `node scripts/check-bundle-size.mjs --update` and explain the increase in the PR. The `baseline` in the file is the Vue-only build before the React work: the final React-only build must not be bigger than it.
+`bundle-budget.json` holds the limits. They cover the whole build, and the largest first load of a Vue page and of a React page: the framework plus the heaviest lazy route chunk it can open first. When a change makes a size grow on purpose, run `node scripts/check-bundle-size.mjs --update` and explain the increase in the PR. The `baseline` in the file is the Vue-only build before the React work: the final React-only build must not be bigger than it.
 
 ## **Setup visual studio code**
 
