@@ -12,7 +12,6 @@ FROM caddy:2.11.9-alpine
 COPY --from=build /app/dist /srv
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY robots.txt /srv/robots.txt
-COPY setenv.sh /app/setenv.sh
 
 # Packages and caddy format
 RUN apk add --no-cache ca-certificates coreutils && \
@@ -26,4 +25,4 @@ HEALTHCHECK --interval=30s --timeout=3s CMD ["curl", "-f", "http://localhost:300
 
 USER 1001
 
-CMD ["/bin/sh", "-c", ". /app/setenv.sh; caddy run --config /etc/caddy/Caddyfile --adapter caddyfile"]
+CMD ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
