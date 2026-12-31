@@ -28,7 +28,7 @@ jobs:
           fetch-depth: 2
       - name: API Diff Triggers
         id: triggers
-        uses: bcgov/actions/diff-triggers@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
+        uses: bcgov/actions/diff-triggers@0517d370207236f6552f6967916985c9c8f3b30d # v1.1.0
         with:
           triggers: |
             api/
